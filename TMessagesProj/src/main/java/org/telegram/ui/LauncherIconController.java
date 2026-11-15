@@ -83,8 +83,9 @@ public class LauncherIconController {
     public static void applySplashThemeIfNeeded(LaunchActivity activity) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return;
         SharedPreferences preferences = MessagesController.getGlobalMainSettings();
+        LauncherIcon icon = getCurrentIcon();
         if (preferences.getInt(SPLASH_THEME_VERSION_KEY, 0) == BuildVars.BUILD_VERSION) return;
-        if (setSplashTheme(activity, getCurrentIcon())) {
+        if (setSplashTheme(activity, icon)) {
             preferences.edit().putInt(SPLASH_THEME_VERSION_KEY, BuildVars.BUILD_VERSION).apply();
         }
     }
@@ -121,16 +122,16 @@ public class LauncherIconController {
         BLUE("BlueIcon", R.drawable.ic_launcher_nagram_blue_background, R.drawable.ic_launcher_nagram_blue_foreground, R.string.AppIconBlue, R.style.Theme_Nagram_Splash_Blue),
         DARKBLUE("DarkBlueIcon", R.drawable.ic_launcher_nagram_darkblue_background, R.drawable.ic_launcher_nagram_darkblue_foreground, R.string.AppIconDarkBlue, R.style.Theme_Nagram_Splash_DarkBlue),
         OUTLINE("OutlineIcon", R.drawable.ic_launcher_nagram_outline_background, R.drawable.ic_launcher_nagram_outline_foreground, R.string.AppIconOutline, R.style.Theme_Nagram_Splash_Outline),
-        BLOCKGOOGLE("BlockGoogleIcon", R.drawable.ic_launcher_nagram_blockgoogle_background, R.drawable.ic_launcher_nagram_blockgoogle_foreground, R.string.AppIconBlockGoogle, R.style.Theme_Nagram_Splash_Google),
+        BLOCKGOOGLE("BlockGoogleIcon", R.drawable.ic_launcher_nagram_blockgoogle_background, R.drawable.ic_launcher_nagram_blockgoogle_foreground, R.string.AppIconBlockGoogle, R.style.Theme_Nagram_Splash_BlockGoogle),
         // Glass icons rendered from the iOS Icon Composer sources ship as a single full-bleed layer, so they
         // have no separate foreground (Resources.ID_NULL).
-        GLASS_DEFAULT("GlassDefaultIcon", R.mipmap.ic_launcher_nagram_glass_classic_background, Resources.ID_NULL, R.string.AppIconGlassDefault, Resources.ID_NULL),
-        GLASS_BLURBLUE("GlassBlurBlueIcon", R.mipmap.ic_launcher_nagram_glass_blue_background, Resources.ID_NULL, R.string.AppIconGlassBlurBlue, R.style.Theme_Nagram_Splash_BlurBlue),
-        GLASS_GOOGLE("GlassGoogleIcon", R.mipmap.ic_launcher_nagram_glass_colorful_background, Resources.ID_NULL, R.string.AppIconGlassGoogle, R.style.Theme_Nagram_Splash_Google),
-        GLASS_DARKGREEN("DarkGreenIcon", R.mipmap.ic_launcher_nagram_glass_cyan_background, Resources.ID_NULL, R.string.AppIconGlassDarkGreen, R.style.Theme_Nagram_Splash_DarkGreen),
-        GLASS_NIELLO("GlassNielloIcon", R.mipmap.ic_launcher_nagram_glass_niello_background, Resources.ID_NULL, R.string.AppIconGlassNiello, R.style.Theme_Nagram_Splash_Niello),
-        GLASS_BLUE("GlassBlueIcon", R.mipmap.ic_launcher_nagram_glass_block_background, Resources.ID_NULL, R.string.AppIconGlassBlue, R.style.Theme_Nagram_Splash_Blue),
-        GLASS_DARKBLUE("GlassDarkBlueIcon", R.mipmap.ic_launcher_nagram_glass_blockblue_background, Resources.ID_NULL, R.string.AppIconGlassDarkBlue, R.style.Theme_Nagram_Splash_DarkBlue),
+        GLASS_DEFAULT("GlassDefaultIcon", R.mipmap.ic_launcher_nagram_glass_classic_background, Resources.ID_NULL, R.string.AppIconGlassDefault, R.style.Theme_Nagram_Splash_GlassDefault),
+        GLASS_BLURBLUE("GlassBlurBlueIcon", R.mipmap.ic_launcher_nagram_glass_blue_background, Resources.ID_NULL, R.string.AppIconGlassBlurBlue, R.style.Theme_Nagram_Splash_GlassBlurBlue),
+        GLASS_GOOGLE("GlassGoogleIcon", R.mipmap.ic_launcher_nagram_glass_colorful_background, Resources.ID_NULL, R.string.AppIconGlassGoogle, R.style.Theme_Nagram_Splash_GlassGoogle),
+        GLASS_DARKGREEN("DarkGreenIcon", R.mipmap.ic_launcher_nagram_glass_cyan_background, Resources.ID_NULL, R.string.AppIconGlassDarkGreen, R.style.Theme_Nagram_Splash_GlassDarkGreen),
+        GLASS_NIELLO("GlassNielloIcon", R.mipmap.ic_launcher_nagram_glass_niello_background, Resources.ID_NULL, R.string.AppIconGlassNiello, R.style.Theme_Nagram_Splash_GlassNiello),
+        GLASS_BLUE("GlassBlueIcon", R.mipmap.ic_launcher_nagram_glass_block_background, Resources.ID_NULL, R.string.AppIconGlassBlue, R.style.Theme_Nagram_Splash_GlassBlue),
+        GLASS_DARKBLUE("GlassDarkBlueIcon", R.mipmap.ic_launcher_nagram_glass_blockblue_background, Resources.ID_NULL, R.string.AppIconGlassDarkBlue, R.style.Theme_Nagram_Splash_GlassDarkBlue),
         BLACK("BlackIcon", R.mipmap.ic_launcher_nagram_glass_black_background, Resources.ID_NULL, R.string.AppIconBlack, R.style.Theme_Nagram_Splash_Black),
         BLOCKBLACK("BlockBlackIcon", R.mipmap.ic_launcher_nagram_glass_blockblack_background, Resources.ID_NULL, R.string.AppIconBlockBlack, R.style.Theme_Nagram_Splash_BlockBlack),
         BLOCKPURPLE("BlockPurpleIcon", R.mipmap.ic_launcher_nagram_glass_blockpurple_background, Resources.ID_NULL, R.string.AppIconBlockPurple, R.style.Theme_Nagram_Splash_BlockPurple);

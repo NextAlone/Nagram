@@ -1,83 +1,84 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Per launcher icon splash themes, applied via SplashScreen.setSplashScreenTheme().
-     Each icon reuses the default N animation recolored to the icon palette. The icon background
-     color is used as the full screen splash background rather than windowSplashScreenIconBackgroundColor,
-     which some launchers (e.g. HyperOS) draw as a small square behind the icon. -->
+     Every icon shares the app window background (white, or the dark window color in dark mode) and
+     brings its own background as the circle its animated icon grows from; the icon background is not
+     set through windowSplashScreenIconBackgroundColor, which some launchers (e.g. HyperOS) draw as a
+     small square behind the icon. -->
 <resources>
-    <style name="Theme.Nagram.Splash.Google" parent="Theme.TMessages.Start">
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_nagram_animated_google</item>
-        <item name="android:windowSplashScreenBackground">#FFFFFF</item>
+    <style name="Theme.Nagram.Splash" parent="Theme.TMessages.Start">
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
     </style>
 
-    <style name="Theme.Nagram.Splash.Colorful" parent="Theme.TMessages.Start">
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_nagram_animated_colorful</item>
-        <item name="android:windowSplashScreenBackground">#FFFFFF</item>
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowLightNavigationBar">true</item>
-    </style>
-
-    <style name="Theme.Nagram.Splash.DarkGreen" parent="Theme.TMessages.Start">
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_nagram_animated_darkgreen</item>
-        <item name="android:windowSplashScreenBackground">#41867F</item>
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
-    </style>
-
-    <style name="Theme.Nagram.Splash.Niello" parent="Theme.TMessages.Start">
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_nagram_animated_niello</item>
-        <item name="android:windowSplashScreenBackground">#2E3134</item>
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
-    </style>
-
-    <style name="Theme.Nagram.Splash.Blue" parent="Theme.TMessages.Start">
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_nagram_animated_blue</item>
-        <item name="android:windowSplashScreenBackground">#FFFFFF</item>
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowLightNavigationBar">true</item>
-    </style>
-
-    <style name="Theme.Nagram.Splash.DarkBlue" parent="Theme.TMessages.Start">
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_nagram_animated_darkblue</item>
-        <item name="android:windowSplashScreenBackground">#3C95FC</item>
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
-    </style>
-
-    <style name="Theme.Nagram.Splash.BlurBlue" parent="Theme.TMessages.Start">
+    <style name="Theme.Nagram.Splash.BlurBlue">
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_nagram_animated_blurblue</item>
-        <item name="android:windowSplashScreenBackground">#388CFB</item>
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
     </style>
 
-    <style name="Theme.Nagram.Splash.Outline" parent="Theme.TMessages.Start">
+    <style name="Theme.Nagram.Splash.Google">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_nagram_animated_google</item>
+    </style>
+
+    <style name="Theme.Nagram.Splash.Colorful">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_nagram_animated_colorful</item>
+    </style>
+
+    <style name="Theme.Nagram.Splash.Niello">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_nagram_animated_niello</item>
+    </style>
+
+    <style name="Theme.Nagram.Splash.Blue">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_nagram_animated_blue</item>
+    </style>
+
+    <style name="Theme.Nagram.Splash.DarkBlue">
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_nagram_animated_darkblue</item>
-        <item name="android:windowSplashScreenBackground">#0095FF</item>
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
     </style>
 
-    <style name="Theme.Nagram.Splash.Black" parent="Theme.TMessages.Start">
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_nagram_animated_black</item>
-        <item name="android:windowSplashScreenBackground">#2E3134</item>
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
+    <style name="Theme.Nagram.Splash.Outline">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_nagram_animated_outline</item>
     </style>
 
-    <style name="Theme.Nagram.Splash.BlockBlack" parent="Theme.TMessages.Start">
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_nagram_animated_blockblack</item>
-        <item name="android:windowSplashScreenBackground">#2E3134</item>
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
+    <style name="Theme.Nagram.Splash.BlockGoogle">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_nagram_animated_blockgoogle</item>
     </style>
 
-    <style name="Theme.Nagram.Splash.BlockPurple" parent="Theme.TMessages.Start">
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_nagram_animated_blockpurple</item>
-        <item name="android:windowSplashScreenBackground">#7B5AB9</item>
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
+    <style name="Theme.Nagram.Splash.GlassDefault">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_nagram_animated_glass_classic</item>
+    </style>
+
+    <style name="Theme.Nagram.Splash.GlassBlurBlue">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_nagram_animated_glass_blue</item>
+    </style>
+
+    <style name="Theme.Nagram.Splash.GlassGoogle">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_nagram_animated_glass_colorful</item>
+    </style>
+
+    <style name="Theme.Nagram.Splash.GlassDarkGreen">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_nagram_animated_glass_cyan</item>
+    </style>
+
+    <style name="Theme.Nagram.Splash.GlassNiello">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_nagram_animated_glass_niello</item>
+    </style>
+
+    <style name="Theme.Nagram.Splash.GlassBlue">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_nagram_animated_glass_block</item>
+    </style>
+
+    <style name="Theme.Nagram.Splash.GlassDarkBlue">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_nagram_animated_glass_blockblue</item>
+    </style>
+
+    <style name="Theme.Nagram.Splash.Black">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_nagram_animated_glass_black</item>
+    </style>
+
+    <style name="Theme.Nagram.Splash.BlockBlack">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_nagram_animated_glass_blockblack</item>
+    </style>
+
+    <style name="Theme.Nagram.Splash.BlockPurple">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_nagram_animated_glass_blockpurple</item>
     </style>
 </resources>

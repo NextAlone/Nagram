@@ -1,158 +1,179 @@
-<animated-vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt">
+<animated-vector xmlns:aapt="http://schemas.android.com/aapt" xmlns:android="http://schemas.android.com/apk/res/android">
     <aapt:attr name="android:drawable">
-        <vector
-            android:name="vector"
-            android:width="512dp"
-            android:height="512dp"
-            android:viewportWidth="512"
-            android:viewportHeight="512">
-            <group android:name="group">
-                <path
-                    android:name="path_2"
-                    android:fillColor="#34A853"
-                    android:fillAlpha="0"
-                    android:pathData="M 151.986 131.307 C 160.138 123.156 171.206 118.571 182.735 118.571 C 194.264 118.571 205.332 123.156 213.484 131.307 C 221.635 139.459 226.22 150.527 226.22 162.056 C 226.22 224.687 226.22 287.317 226.22 349.948 C 226.22 361.477 221.635 372.545 213.484 380.697 C 205.332 388.848 194.264 393.433 182.735 393.433 C 171.206 393.433 160.138 388.848 151.986 380.697 C 143.835 372.545 139.25 361.477 139.25 349.948 C 139.25 287.317 139.25 224.687 139.25 162.056 C 139.25 150.527 143.835 139.459 151.986 131.307"
-                    android:strokeWidth="1" />
-                <path
-                    android:name="path_3"
-                    android:fillColor="#4285F4"
-                    android:fillAlpha="0"
-                    android:pathData="M 329.216 393.431 C 317.687 393.431 306.619 388.846 298.467 380.695 C 290.316 372.543 285.731 361.475 285.731 349.946 L 285.731 162.056 C 285.731 150.527 290.316 139.459 298.467 131.307 C 306.619 123.156 317.687 118.571 329.216 118.571 C 340.745 118.571 351.813 123.156 359.965 131.307 C 368.116 139.459 372.701 150.527 372.701 162.056 L 372.701 349.946 C 372.701 361.475 368.116 372.543 359.965 380.695 C 351.813 388.846 340.745 393.431 329.216 393.431"
-                    android:strokeWidth="1" />
-                <path
-                    android:name="path_4"
-                    android:fillColor="#EA4335"
-                    android:pathData="M 148.842 188.117 C 141.792 178.996 138.651 167.435 140.116 156 C 141.581 144.565 147.535 134.169 156.656 127.119 C 162.695 122.451 169.858 119.455 177.422 118.432 C 184.986 117.41 192.687 118.396 199.749 121.292 C 206.811 124.189 212.987 128.894 217.655 134.933 C 266.323 197.901 314.99 260.87 363.658 323.838 C 370.708 332.96 373.849 344.521 372.384 355.956 C 370.919 367.391 364.965 377.787 355.844 384.837 C 346.722 391.887 335.161 395.028 323.726 393.563 C 312.291 392.098 301.895 386.144 294.845 377.023 L 148.842 188.117"
-                    android:strokeWidth="1" />
-                <group android:name="group_google_yellow">
-                    <clip-path
-                        android:name="clip_google_yellow"
-                        android:pathData="M 180.844 163.229 C 180.844 163.229 180.844 163.229 180.844 163.229 C 180.844 159.987 182.684 157.358 184.954 157.358 C 187.224 157.358 189.064 159.987 189.064 163.229 C 189.064 166.472 187.224 169.101 184.954 169.101 C 184.576 169.101 184.209 169.028 183.861 168.891 C 183.513 168.755 183.184 168.554 182.88 168.299 C 182.575 168.044 182.296 167.735 182.048 167.381 C 181.8 167.027 181.583 166.628 181.405 166.193 C 181.227 165.758 181.087 165.287 180.991 164.79 C 180.895 164.293 180.844 163.769 180.844 163.229" />
-                    <group android:translateX="50.848" android:translateY="3290.614">
-                        <path
-                            android:name="path_google_yellow"
-                            android:fillAlpha="0"
-                            android:fillColor="#FBBC04"
-                            android:pathData="M97.383 -3103.288a43.289 43.289 0 0 1 -8.981 -23.617v-5.892a43.38 43.38 0 0 1 16.795 -31.49 43.484 43.484 0 0 1 61 7.814l9.176 11.873v142.217Z" />
+        <vector android:width="512dp" android:height="512dp" android:viewportWidth="512" android:viewportHeight="512">
+            <group android:name="icon" android:pivotX="256" android:pivotY="256" android:scaleX="0.64" android:scaleY="0.64">
+                <group android:name="bg_move" android:translateX="237" android:translateY="237">
+                    <group android:name="bg_scale" android:pivotX="256" android:pivotY="256" android:scaleX="0.117188" android:scaleY="0.117188">
+                        <path android:pathData="M256,0A256,256,0,1,1,256,512A256,256,0,1,1,256,0Z" android:fillColor="#FFFFFFFF" android:name="bg0" android:fillAlpha="0" />
                     </group>
                 </group>
-                <group android:name="group_google_shade">
-                    <clip-path
-                        android:name="clip_google_shade"
-                        android:pathData="M 333.505 352.881 C 333.505 352.881 333.505 352.881 333.505 352.881 C 333.505 348.665 335.082 345.248 337.028 345.248 C 337.352 345.248 337.666 345.343 337.964 345.521 C 338.262 345.698 338.545 345.959 338.806 346.29 C 339.066 346.621 339.306 347.023 339.518 347.483 C 339.731 347.944 339.916 348.463 340.069 349.028 C 340.222 349.594 340.342 350.206 340.424 350.852 C 340.506 351.498 340.55 352.178 340.55 352.881 C 340.55 357.096 338.973 360.514 337.028 360.514 C 335.082 360.514 333.505 357.096 333.505 352.881" />
-                    <group android:translateX="50.848" android:translateY="3290.614">
-                        <path
-                            android:name="path_google_shade"
-                            android:fillAlpha="0"
-                            android:fillColor="#C5221F"
-                            android:pathData="M244 -2913.592l-9.114 -11.792V-3067.6l77.927 100.825a43.286 43.286 0 0 1 9.043 24.747v3.63A43.4 43.4 0 0 1 305 -2905.778a43.3 43.3 0 0 1 -26.561 9.081A43.408 43.408 0 0 1 244 -2913.592Z" />
+                <group android:name="p0_move" android:translateX="-0.00" android:translateY="227.20">
+                    <group android:pivotX="179.00" android:pivotY="278.50" android:rotation="0">
+                        <group android:pivotX="179.00" android:pivotY="278.50" android:name="p0_scale" android:scaleY="0.393">
+                            <group android:pivotX="179.00" android:pivotY="278.50" android:rotation="-0">
+                                <group android:translateX="11237.3" android:translateY="5828.83">
+                                    <path android:pathData="M-11058.345-5428.284a45.363,45.363,0,0,1-17.771-3.588,45.514,45.514,0,0,1-14.512-9.784,45.5,45.5,0,0,1-9.784-14.512,45.364,45.364,0,0,1-3.588-17.771v-197.268c0-1.021.035-2.062.1-3.094a45.835,45.835,0,0,0,9.53,29.895l81.674,105.673v64.794a45.359,45.359,0,0,1-3.588,17.771,45.5,45.5,0,0,1-9.783,14.512,45.506,45.506,0,0,1-14.512,9.784A45.363,45.363,0,0,1-11058.345-5428.284Z" android:fillColor="#FF34A853" android:name="p0_a0" android:fillAlpha="0" />
+                                </group>
+                            </group>
+                        </group>
+                    </group>
+                </group>
+                <group android:name="p1_move" android:translateX="0.00" android:translateY="-227.20">
+                    <group android:pivotX="333.00" android:pivotY="232.50" android:rotation="0">
+                        <group android:pivotX="333.00" android:pivotY="232.50" android:name="p1_scale" android:scaleY="0.393">
+                            <group android:pivotX="333.00" android:pivotY="232.50" android:rotation="-0">
+                                <group android:translateX="11219" android:translateY="5810.38">
+                                    <path android:pathData="M-10840.561-5457.142a45.566,45.566,0,0,0-9.526-25.807l-81.782-105.814v-63.924a45.5,45.5,0,0,1,3.588-17.8,45.587,45.587,0,0,1,9.783-14.537,45.512,45.512,0,0,1,14.514-9.8,45.3,45.3,0,0,1,17.771-3.594,45.3,45.3,0,0,1,17.771,3.594,45.509,45.509,0,0,1,14.512,9.8,45.579,45.579,0,0,1,9.784,14.537,45.5,45.5,0,0,1,3.588,17.8v195.545Z" android:fillColor="#FF4285F4" android:name="p1_a0" android:fillAlpha="0" />
+                                </group>
+                            </group>
+                        </group>
+                    </group>
+                </group>
+                <group android:name="p2_move" android:translateX="-357.80" android:translateY="-338.90">
+                    <group android:pivotX="256.00" android:pivotY="256.00" android:rotation="-37.7">
+                        <group android:pivotX="256.00" android:pivotY="256.00" android:name="p2_scale" android:scaleY="0.528">
+                            <group android:pivotX="256.00" android:pivotY="256.00" android:rotation="37.7">
+                                <group android:translateX="11219.1" android:translateY="5810.56">
+                                    <path android:pathData="M-10923.312-5428.379l-71.177-92.09v-133.647a45.707,45.707,0,0,0-8.5-26.672l70.985,91.846v133.7a45.446,45.446,0,0,0,8.7,26.857Z" android:fillColor="#FFEA4335" android:name="p2_a0" android:fillAlpha="0" />
+                                </group>
+                            </group>
+                        </group>
+                    </group>
+                </group>
+                <group android:name="p3_move" android:translateX="-357.80" android:translateY="-338.90">
+                    <group android:pivotX="256.00" android:pivotY="256.00" android:rotation="-37.7">
+                        <group android:pivotX="256.00" android:pivotY="256.00" android:name="p3_scale" android:scaleY="0.528">
+                            <group android:pivotX="256.00" android:pivotY="256.00" android:rotation="37.7">
+                                <group android:translateX="11219.1" android:translateY="5810.56">
+                                    <path android:pathData="M-11076.162-5626.144a45.7,45.7,0,0,1,8.145-64.118,45.707,45.707,0,0,1,64.1,8.278l.929,1.2a45.817,45.817,0,0,1,8.5,26.662v133.65Z" android:fillColor="#FFFBBC04" android:name="p3_a0" android:fillAlpha="0" />
+                                </group>
+                            </group>
+                        </group>
+                    </group>
+                </group>
+                <group android:name="p4_move" android:translateX="-357.80" android:translateY="-338.90">
+                    <group android:pivotX="256.00" android:pivotY="256.00" android:rotation="-37.7">
+                        <group android:pivotX="256.00" android:pivotY="256.00" android:name="p4_scale" android:scaleY="0.528">
+                            <group android:pivotX="256.00" android:pivotY="256.00" android:rotation="37.7">
+                                <group android:translateX="11219.1" android:translateY="5810.56">
+                                    <path android:pathData="M-10895.635-5410.311a45.645,45.645,0,0,1-26.7-16.8l-1.909-2.47a45.623,45.623,0,0,1-7.767-25.538v-133.824l81.922,105.994a45.643,45.643,0,0,1,9.389,23.856v3.974a45.706,45.706,0,0,1-45.656,45.756A45.755,45.755,0,0,1-10895.635-5410.311Z" android:fillColor="#FFC5221F" android:name="p4_a0" android:fillAlpha="0" />
+                                </group>
+                            </group>
+                        </group>
                     </group>
                 </group>
             </group>
         </vector>
     </aapt:attr>
-    <target android:name="path_4">
-        <aapt:attr name="android:animation">
-            <objectAnimator
-                android:duration="300"
-                android:interpolator="@android:interpolator/fast_out_slow_in"
-                android:propertyName="pathData"
-                android:startOffset="100"
-                android:valueFrom="M 254.826 258.349 C 254.826 257.96 254.9 257.585 255.036 257.235 C 255.171 256.885 255.37 256.56 255.619 256.268 C 255.868 255.977 256.169 255.719 256.509 255.506 C 256.849 255.292 257.229 255.122 257.637 255.006 C 258.045 254.889 258.482 254.826 258.936 254.826 C 261.206 254.826 263.046 256.403 263.046 258.349 C 263.046 258.997 262.842 259.605 262.485 260.127 C 262.128 260.649 261.619 261.085 261.01 261.391 C 260.402 261.697 259.693 261.872 258.936 261.872 C 256.666 261.872 254.826 260.294 254.826 258.349 L 254.826 258.349"
-                android:valueTo="M 148.842 188.117 C 141.792 178.996 138.651 167.435 140.116 156 C 141.581 144.565 147.535 134.169 156.656 127.119 C 162.695 122.451 169.858 119.455 177.422 118.432 C 184.986 117.41 192.687 118.396 199.749 121.292 C 206.811 124.189 212.987 128.894 217.655 134.933 C 266.323 197.901 314.99 260.87 363.658 323.838 C 370.708 332.96 373.849 344.521 372.384 355.956 C 370.919 367.391 364.965 377.787 355.844 384.837 C 346.722 391.887 335.161 395.028 323.726 393.563 C 312.291 392.098 301.895 386.144 294.845 377.023 L 148.842 188.117"
-                android:valueType="pathType" />
-        </aapt:attr>
-    </target>
-    <target android:name="path_2">
+    <target android:name="bg_move">
         <aapt:attr name="android:animation">
             <set>
-                <objectAnimator
-                    android:duration="300"
-                    android:interpolator="@android:interpolator/fast_out_slow_in"
-                    android:propertyName="pathData"
-                    android:startOffset="267"
-                    android:valueFrom="M 180.844 163.229 C 180.844 163.229 180.844 163.229 180.844 163.229 C 180.844 159.987 182.684 157.358 184.954 157.358 C 187.224 157.358 189.064 159.987 189.064 163.229 C 189.064 166.472 187.224 169.101 184.954 169.101 C 184.576 169.101 184.209 169.028 183.861 168.891 C 183.513 168.755 183.184 168.554 182.88 168.299 C 182.575 168.044 182.296 167.735 182.048 167.381 C 181.8 167.027 181.583 166.628 181.405 166.193 C 181.227 165.758 181.087 165.287 180.991 164.79 C 180.895 164.293 180.844 163.769 180.844 163.229"
-                    android:valueTo="M 151.986 131.307 C 160.138 123.156 171.206 118.571 182.735 118.571 C 194.264 118.571 205.332 123.156 213.484 131.307 C 221.635 139.459 226.22 150.527 226.22 162.056 C 226.22 224.687 226.22 287.317 226.22 349.948 C 226.22 361.477 221.635 372.545 213.484 380.697 C 205.332 388.848 194.264 393.433 182.735 393.433 C 171.206 393.433 160.138 388.848 151.986 380.697 C 143.835 372.545 139.25 361.477 139.25 349.948 C 139.25 287.317 139.25 224.687 139.25 162.056 C 139.25 150.527 143.835 139.459 151.986 131.307"
-                    android:valueType="pathType" />
-                <objectAnimator
-                    android:duration="7"
-                    android:interpolator="@android:interpolator/fast_out_slow_in"
-                    android:propertyName="fillAlpha"
-                    android:startOffset="267"
-                    android:valueFrom="0"
-                    android:valueTo="1"
-                    android:valueType="floatType" />
+                <objectAnimator android:propertyName="translateX" android:duration="372" android:valueFrom="237" android:valueTo="0" android:valueType="floatType" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                <objectAnimator android:propertyName="translateY" android:duration="372" android:valueFrom="237" android:valueTo="0" android:valueType="floatType" android:interpolator="@android:interpolator/fast_out_slow_in" />
             </set>
         </aapt:attr>
     </target>
-    <target android:name="path_3">
+    <target android:name="bg_scale">
         <aapt:attr name="android:animation">
             <set>
-                <objectAnimator
-                    android:duration="300"
-                    android:interpolator="@android:interpolator/fast_out_slow_in"
-                    android:propertyName="pathData"
-                    android:startOffset="267"
-                    android:valueFrom="M 333.505 352.881 C 333.505 352.881 333.505 352.881 333.505 352.881 C 333.505 348.665 335.082 345.248 337.028 345.248 C 337.352 345.248 337.666 345.343 337.964 345.521 C 338.262 345.698 338.545 345.959 338.806 346.29 C 339.066 346.621 339.306 347.023 339.518 347.483 C 339.731 347.944 339.916 348.463 340.069 349.028 C 340.222 349.594 340.342 350.206 340.424 350.852 C 340.506 351.498 340.55 352.178 340.55 352.881 C 340.55 357.096 338.973 360.514 337.028 360.514 C 335.082 360.514 333.505 357.096 333.505 352.881"
-                    android:valueTo="M 298.467 380.695 C 290.316 372.543 285.731 361.475 285.731 349.946 C 285.731 287.316 285.731 224.686 285.731 162.056 C 285.731 150.527 290.316 139.459 298.467 131.307 C 306.619 123.156 317.687 118.571 329.216 118.571 C 340.745 118.571 351.813 123.156 359.965 131.307 C 368.116 139.459 372.701 150.527 372.701 162.056 C 372.701 224.686 372.701 287.316 372.701 349.946 C 372.701 361.475 368.116 372.543 359.965 380.695 C 351.813 388.846 340.745 393.431 329.216 393.431 C 317.687 393.431 306.619 388.846 298.467 380.695"
-                    android:valueType="pathType" />
-                <objectAnimator
-                    android:duration="7"
-                    android:interpolator="@android:interpolator/fast_out_slow_in"
-                    android:propertyName="fillAlpha"
-                    android:startOffset="267"
-                    android:valueFrom="0"
-                    android:valueTo="1"
-                    android:valueType="floatType" />
+                <objectAnimator android:propertyName="scaleX" android:duration="372" android:valueFrom="0.117188" android:valueTo="1" android:valueType="floatType" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                <objectAnimator android:propertyName="scaleY" android:duration="372" android:valueFrom="0.117188" android:valueTo="1" android:valueType="floatType" android:interpolator="@android:interpolator/fast_out_slow_in" />
             </set>
         </aapt:attr>
     </target>
-    <target android:name="clip_google_yellow">
+    <target android:name="bg0">
         <aapt:attr name="android:animation">
-            <objectAnimator
-                    android:duration="300"
-                    android:interpolator="@android:interpolator/fast_out_slow_in"
-                    android:propertyName="pathData"
-                    android:startOffset="267"
-                    android:valueFrom="M 180.844 163.229 C 180.844 163.229 180.844 163.229 180.844 163.229 C 180.844 159.987 182.684 157.358 184.954 157.358 C 187.224 157.358 189.064 159.987 189.064 163.229 C 189.064 166.472 187.224 169.101 184.954 169.101 C 184.576 169.101 184.209 169.028 183.861 168.891 C 183.513 168.755 183.184 168.554 182.88 168.299 C 182.575 168.044 182.296 167.735 182.048 167.381 C 181.8 167.027 181.583 166.628 181.405 166.193 C 181.227 165.758 181.087 165.287 180.991 164.79 C 180.895 164.293 180.844 163.769 180.844 163.229"
-                    android:valueTo="M 151.986 131.307 C 160.138 123.156 171.206 118.571 182.735 118.571 C 194.264 118.571 205.332 123.156 213.484 131.307 C 221.635 139.459 226.22 150.527 226.22 162.056 C 226.22 224.687 226.22 287.317 226.22 349.948 C 226.22 361.477 221.635 372.545 213.484 380.697 C 205.332 388.848 194.264 393.433 182.735 393.433 C 171.206 393.433 160.138 388.848 151.986 380.697 C 143.835 372.545 139.25 361.477 139.25 349.948 C 139.25 287.317 139.25 224.687 139.25 162.056 C 139.25 150.527 143.835 139.459 151.986 131.307"
-                    android:valueType="pathType" />
+            <objectAnimator android:propertyName="fillAlpha" android:duration="250" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" android:interpolator="@android:interpolator/fast_out_slow_in" android:startOffset="50" />
         </aapt:attr>
     </target>
-    <target android:name="path_google_yellow">
+    <target android:name="p0_move">
         <aapt:attr name="android:animation">
-            <objectAnimator
-                    android:duration="7"
-                    android:interpolator="@android:interpolator/fast_out_slow_in"
-                    android:propertyName="fillAlpha"
-                    android:startOffset="267"
-                    android:valueFrom="0"
-                    android:valueTo="1"
-                    android:valueType="floatType" />
+            <set>
+                <objectAnimator android:propertyName="translateX" android:duration="490" android:valueFrom="-0" android:valueTo="0" android:valueType="floatType" android:interpolator="@android:interpolator/fast_out_slow_in" android:startOffset="60" />
+                <objectAnimator android:propertyName="translateY" android:duration="490" android:valueFrom="227.2" android:valueTo="0" android:valueType="floatType" android:interpolator="@android:interpolator/fast_out_slow_in" android:startOffset="60" />
+            </set>
         </aapt:attr>
     </target>
-    <target android:name="clip_google_shade">
+    <target android:name="p0_scale">
         <aapt:attr name="android:animation">
-            <objectAnimator
-                    android:duration="300"
-                    android:interpolator="@android:interpolator/fast_out_slow_in"
-                    android:propertyName="pathData"
-                    android:startOffset="267"
-                    android:valueFrom="M 333.505 352.881 C 333.505 352.881 333.505 352.881 333.505 352.881 C 333.505 348.665 335.082 345.248 337.028 345.248 C 337.352 345.248 337.666 345.343 337.964 345.521 C 338.262 345.698 338.545 345.959 338.806 346.29 C 339.066 346.621 339.306 347.023 339.518 347.483 C 339.731 347.944 339.916 348.463 340.069 349.028 C 340.222 349.594 340.342 350.206 340.424 350.852 C 340.506 351.498 340.55 352.178 340.55 352.881 C 340.55 357.096 338.973 360.514 337.028 360.514 C 335.082 360.514 333.505 357.096 333.505 352.881"
-                    android:valueTo="M 298.467 380.695 C 290.316 372.543 285.731 361.475 285.731 349.946 C 285.731 287.316 285.731 224.686 285.731 162.056 C 285.731 150.527 290.316 139.459 298.467 131.307 C 306.619 123.156 317.687 118.571 329.216 118.571 C 340.745 118.571 351.813 123.156 359.965 131.307 C 368.116 139.459 372.701 150.527 372.701 162.056 C 372.701 224.686 372.701 287.316 372.701 349.946 C 372.701 361.475 368.116 372.543 359.965 380.695 C 351.813 388.846 340.745 393.431 329.216 393.431 C 317.687 393.431 306.619 388.846 298.467 380.695"
-                    android:valueType="pathType" />
+            <objectAnimator android:propertyName="scaleY" android:duration="490" android:valueFrom="0.393" android:valueTo="1" android:valueType="floatType" android:interpolator="@android:interpolator/fast_out_slow_in" android:startOffset="60" />
         </aapt:attr>
     </target>
-    <target android:name="path_google_shade">
+    <target android:name="p0_a0">
         <aapt:attr name="android:animation">
-            <objectAnimator
-                    android:duration="7"
-                    android:interpolator="@android:interpolator/fast_out_slow_in"
-                    android:propertyName="fillAlpha"
-                    android:startOffset="267"
-                    android:valueFrom="0"
-                    android:valueTo="1"
-                    android:valueType="floatType" />
+            <objectAnimator android:propertyName="fillAlpha" android:duration="250" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" android:interpolator="@android:interpolator/fast_out_slow_in" />
+        </aapt:attr>
+    </target>
+    <target android:name="p1_move">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="translateX" android:duration="490" android:valueFrom="0" android:valueTo="0" android:valueType="floatType" android:interpolator="@android:interpolator/fast_out_slow_in" android:startOffset="60" />
+                <objectAnimator android:propertyName="translateY" android:duration="490" android:valueFrom="-227.2" android:valueTo="0" android:valueType="floatType" android:interpolator="@android:interpolator/fast_out_slow_in" android:startOffset="60" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="p1_scale">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="scaleY" android:duration="490" android:valueFrom="0.393" android:valueTo="1" android:valueType="floatType" android:interpolator="@android:interpolator/fast_out_slow_in" android:startOffset="60" />
+        </aapt:attr>
+    </target>
+    <target android:name="p1_a0">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="fillAlpha" android:duration="250" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" android:interpolator="@android:interpolator/fast_out_slow_in" />
+        </aapt:attr>
+    </target>
+    <target android:name="p2_move">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="translateX" android:duration="400" android:valueFrom="-357.8" android:valueTo="0" android:valueType="floatType" android:interpolator="@android:anim/overshoot_interpolator" />
+                <objectAnimator android:propertyName="translateY" android:duration="400" android:valueFrom="-338.9" android:valueTo="0" android:valueType="floatType" android:interpolator="@android:anim/overshoot_interpolator" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="p2_scale">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="scaleY" android:duration="400" android:valueFrom="0.528" android:valueTo="1" android:valueType="floatType" android:interpolator="@android:anim/overshoot_interpolator" />
+        </aapt:attr>
+    </target>
+    <target android:name="p2_a0">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="fillAlpha" android:duration="250" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" android:interpolator="@android:interpolator/fast_out_slow_in" />
+        </aapt:attr>
+    </target>
+    <target android:name="p3_move">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="translateX" android:duration="400" android:valueFrom="-357.8" android:valueTo="0" android:valueType="floatType" android:interpolator="@android:anim/overshoot_interpolator" />
+                <objectAnimator android:propertyName="translateY" android:duration="400" android:valueFrom="-338.9" android:valueTo="0" android:valueType="floatType" android:interpolator="@android:anim/overshoot_interpolator" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="p3_scale">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="scaleY" android:duration="400" android:valueFrom="0.528" android:valueTo="1" android:valueType="floatType" android:interpolator="@android:anim/overshoot_interpolator" />
+        </aapt:attr>
+    </target>
+    <target android:name="p3_a0">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="fillAlpha" android:duration="250" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" android:interpolator="@android:interpolator/fast_out_slow_in" />
+        </aapt:attr>
+    </target>
+    <target android:name="p4_move">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="translateX" android:duration="400" android:valueFrom="-357.8" android:valueTo="0" android:valueType="floatType" android:interpolator="@android:anim/overshoot_interpolator" />
+                <objectAnimator android:propertyName="translateY" android:duration="400" android:valueFrom="-338.9" android:valueTo="0" android:valueType="floatType" android:interpolator="@android:anim/overshoot_interpolator" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="p4_scale">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="scaleY" android:duration="400" android:valueFrom="0.528" android:valueTo="1" android:valueType="floatType" android:interpolator="@android:anim/overshoot_interpolator" />
+        </aapt:attr>
+    </target>
+    <target android:name="p4_a0">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="fillAlpha" android:duration="250" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" android:interpolator="@android:interpolator/fast_out_slow_in" />
         </aapt:attr>
     </target>
 </animated-vector>
