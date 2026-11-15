@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated splash animation for the slanted N launcher icons (NagramBlock*.icon geometry). -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector
+            android:width="512dp"
+            android:height="512dp"
+            android:viewportWidth="512"
+            android:viewportHeight="512">
+            <group
+                android:scaleX="0.491667"
+                android:scaleY="0.491667"
+                android:translateX="4.2667"
+                android:translateY="4.2667">
+                <group
+                    android:pivotX="366.4"
+                    android:pivotY="511.6"
+                    android:rotation="20.07">
+                    <group
+                        android:name="left"
+                        android:pivotX="366.4"
+                        android:pivotY="511.6"
+                        android:scaleX="0"
+                        android:scaleY="0">
+                        <group
+                            android:pivotX="366.4"
+                            android:pivotY="511.6"
+                            android:rotation="-20.07">
+                            <path android:pathData="M452.493 277.075C470.437 283.607 485.051 296.998 493.122 314.305C501.192 331.611 502.056 351.415 495.525 369.359L373.766 703.889C367.235 721.833 353.843 736.448 336.537 744.518C319.23 752.588 299.427 753.453 281.483 746.922C263.539 740.391 248.924 726.999 240.854 709.692C232.784 692.386 231.919 672.582 238.45 654.638L360.21 320.108C366.741 302.164 380.132 287.549 397.439 279.479C414.745 271.409 434.549 270.544 452.493 277.075Z">
+                            <aapt:attr name="android:fillColor">
+                                <gradient
+                                    android:type="linear"
+                                    android:startX="452.0"
+                                    android:startY="277.2"
+                                    android:endX="280.8"
+                                    android:endY="746.0">
+                                    <item android:offset="0" android:color="#F9F9F9" />
+                                    <item android:offset="1" android:color="#909294" />
+                                </gradient>
+                            </aapt:attr>
+                            </path>
+                        </group>
+                    </group>
+                </group>
+                <group
+                    android:pivotX="656.4"
+                    android:pivotY="511.6"
+                    android:rotation="20.07">
+                    <group
+                        android:name="right"
+                        android:pivotX="656.4"
+                        android:pivotY="511.6"
+                        android:scaleX="0"
+                        android:scaleY="0">
+                        <group
+                            android:pivotX="656.4"
+                            android:pivotY="511.6"
+                            android:rotation="-20.07">
+                            <path android:pathData="M742.516 277.075C760.46 283.607 775.074 296.998 783.145 314.305C791.215 331.611 792.079 351.415 785.548 369.359L663.789 703.889C657.258 721.833 643.866 736.448 626.56 744.518C609.253 752.588 589.45 753.453 571.506 746.922C553.562 740.391 538.947 726.999 530.877 709.692C522.807 692.386 521.942 672.582 528.473 654.638L650.233 320.108C656.764 302.164 670.155 287.549 687.462 279.479C704.768 271.409 724.572 270.544 742.516 277.075Z">
+                            <aapt:attr name="android:fillColor">
+                                <gradient
+                                    android:type="linear"
+                                    android:startX="742.0"
+                                    android:startY="277.2"
+                                    android:endX="570.8"
+                                    android:endY="746.0">
+                                    <item android:offset="0" android:color="#F9F9F9" />
+                                    <item android:offset="1" android:color="#909294" />
+                                </gradient>
+                            </aapt:attr>
+                            </path>
+                        </group>
+                    </group>
+                </group>
+                <group
+                    android:name="conn"
+                    android:pivotX="511.8"
+                    android:pivotY="514.6"
+                    android:scaleX="0"
+                    android:scaleY="0">
+                    <path
+                        android:fillColor="#C9CBCB"
+                        android:pathData="M558.148 453.998L493.485 631.658L465.448 574.183L530.115 396.523L558.148 453.998Z" />
+                </group>
+            </group>
+        </vector>
+    </aapt:attr>
+    <target android:name="left">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator
+                    android:duration="200"
+                    android:interpolator="@android:interpolator/fast_out_slow_in"
+                    android:propertyName="scaleX"
+                    android:startOffset="150"
+                    android:valueFrom="0"
+                    android:valueTo="1"
+                    android:valueType="floatType" />
+                <objectAnimator
+                    android:duration="450"
+                    android:interpolator="@android:interpolator/fast_out_slow_in"
+                    android:propertyName="scaleY"
+                    android:startOffset="150"
+                    android:valueFrom="0"
+                    android:valueTo="1"
+                    android:valueType="floatType" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="right">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator
+                    android:duration="200"
+                    android:interpolator="@android:interpolator/fast_out_slow_in"
+                    android:propertyName="scaleX"
+                    android:startOffset="300"
+                    android:valueFrom="0"
+                    android:valueTo="1"
+                    android:valueType="floatType" />
+                <objectAnimator
+                    android:duration="450"
+                    android:interpolator="@android:interpolator/fast_out_slow_in"
+                    android:propertyName="scaleY"
+                    android:startOffset="300"
+                    android:valueFrom="0"
+                    android:valueTo="1"
+                    android:valueType="floatType" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="conn">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator
+                    android:duration="250"
+                    android:interpolator="@android:interpolator/fast_out_slow_in"
+                    android:propertyName="scaleX"
+                    android:startOffset="550"
+                    android:valueFrom="0"
+                    android:valueTo="1"
+                    android:valueType="floatType" />
+                <objectAnimator
+                    android:duration="250"
+                    android:interpolator="@android:interpolator/fast_out_slow_in"
+                    android:propertyName="scaleY"
+                    android:startOffset="550"
+                    android:valueFrom="0"
+                    android:valueTo="1"
+                    android:valueType="floatType" />
+            </set>
+        </aapt:attr>
+    </target>
+</animated-vector>

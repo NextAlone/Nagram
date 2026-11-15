@@ -1,50 +1,83 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Per launcher icon splash themes, applied via SplashScreen.setSplashScreenTheme().
-     Each icon reuses the default N animation recolored to the icon palette, drawn on the
-     icon background color. The parent resolves per configuration, so night mode inherits
-     values-night-v31. -->
+     Each icon reuses the default N animation recolored to the icon palette. The icon background
+     color is used as the full screen splash background rather than windowSplashScreenIconBackgroundColor,
+     which some launchers (e.g. HyperOS) draw as a small square behind the icon. -->
 <resources>
     <style name="Theme.Nagram.Splash.Google" parent="Theme.TMessages.Start">
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_nagram_animated_google</item>
-        <item name="android:windowSplashScreenIconBackgroundColor">#FFFFFF</item>
+        <item name="android:windowSplashScreenBackground">#FFFFFF</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
     </style>
 
     <style name="Theme.Nagram.Splash.Colorful" parent="Theme.TMessages.Start">
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_nagram_animated_colorful</item>
-        <item name="android:windowSplashScreenIconBackgroundColor">#FFFFFF</item>
+        <item name="android:windowSplashScreenBackground">#FFFFFF</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
     </style>
 
     <style name="Theme.Nagram.Splash.DarkGreen" parent="Theme.TMessages.Start">
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_nagram_animated_darkgreen</item>
-        <item name="android:windowSplashScreenIconBackgroundColor">#019267</item>
-    </style>
-
-    <style name="Theme.Nagram.Splash.Neon" parent="Theme.TMessages.Start">
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_nagram_animated_neon</item>
-        <item name="android:windowSplashScreenIconBackgroundColor">#2E3134</item>
+        <item name="android:windowSplashScreenBackground">#41867F</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
     </style>
 
     <style name="Theme.Nagram.Splash.Niello" parent="Theme.TMessages.Start">
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_nagram_animated_niello</item>
-        <item name="android:windowSplashScreenIconBackgroundColor">#2E3134</item>
+        <item name="android:windowSplashScreenBackground">#2E3134</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
     </style>
 
     <style name="Theme.Nagram.Splash.Blue" parent="Theme.TMessages.Start">
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_nagram_animated_blue</item>
-        <item name="android:windowSplashScreenIconBackgroundColor">#FFFFFF</item>
+        <item name="android:windowSplashScreenBackground">#FFFFFF</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
     </style>
 
     <style name="Theme.Nagram.Splash.DarkBlue" parent="Theme.TMessages.Start">
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_nagram_animated_darkblue</item>
-        <item name="android:windowSplashScreenIconBackgroundColor">#0095FF</item>
+        <item name="android:windowSplashScreenBackground">#3C95FC</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
     </style>
 
     <style name="Theme.Nagram.Splash.BlurBlue" parent="Theme.TMessages.Start">
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_nagram_animated_blurblue</item>
-        <item name="android:windowSplashScreenIconBackgroundColor">#008AFF</item>
+        <item name="android:windowSplashScreenBackground">#388CFB</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
     </style>
 
-    <style name="Theme.Nagram.Splash.Telegram" parent="Theme.TMessages.Start">
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/tg_splash_320</item>
+    <style name="Theme.Nagram.Splash.Outline" parent="Theme.TMessages.Start">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_nagram_animated_darkblue</item>
+        <item name="android:windowSplashScreenBackground">#0095FF</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+
+    <style name="Theme.Nagram.Splash.Black" parent="Theme.TMessages.Start">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_nagram_animated_black</item>
+        <item name="android:windowSplashScreenBackground">#2E3134</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+
+    <style name="Theme.Nagram.Splash.BlockBlack" parent="Theme.TMessages.Start">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_nagram_animated_blockblack</item>
+        <item name="android:windowSplashScreenBackground">#2E3134</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+
+    <style name="Theme.Nagram.Splash.BlockPurple" parent="Theme.TMessages.Start">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_nagram_animated_blockpurple</item>
+        <item name="android:windowSplashScreenBackground">#7B5AB9</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
     </style>
 </resources>
