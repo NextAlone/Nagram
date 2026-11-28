@@ -6,8 +6,10 @@ import android.os.Environment
 import android.os.storage.StorageManager
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.ApplicationLoader
+import org.telegram.messenger.FileLog
 import tw.nekomimi.nekogram.NekoConfig
 import java.io.File
+import java.io.FileOutputStream
 import java.util.*
 
 object EnvUtil {
@@ -53,10 +55,16 @@ object EnvUtil {
             // https://github.com/NekoX-Dev/NekoX/issues/284
             NekoConfig.cachePath.setConfigString(availableDirectories[2])
         }
-        var telegramPath = File(NekoConfig.cachePath.String())
-        if (telegramPath.isDirectory || telegramPath.mkdirs()) {
+        val configuredPath = NekoConfig.cachePath.String()
+        var telegramPath = File(configuredPath)
+        if (configuredPath == writablePath) {
+            return telegramPath
+        }
+        if ((telegramPath.isDirectory || telegramPath.mkdirs()) && isWritable(telegramPath)) {
+            writablePath = configuredPath
             return telegramPath
         } else {
+            FileLog.e("storage path $configuredPath is not writable, resetting to ${availableDirectories[2]}")
             NekoConfig.cachePath.setConfigString(availableDirectories[2])
         }
 
@@ -76,6 +84,25 @@ object EnvUtil {
 
         return telegramPath
 
+    }
+
+    // the configured path that passed isWritable(), so the probe runs once per path
+    @Volatile
+    private var writablePath: String? = null
+
+    // A path kept from an old version (e.g. /sdcard/Android/data/...) may exist but reject writes
+    // with EACCES, which breaks every file Nagram writes into caches/, including shared files.
+    private fun isWritable(dir: File): Boolean {
+        val probe = File(File(dir, "caches"), ".nagram_write_probe")
+        return try {
+            probe.parentFile?.mkdirs()
+            FileOutputStream(probe).use { it.write(0) }
+            probe.delete()
+            true
+        } catch (e: Exception) {
+            FileLog.e(e)
+            false
+        }
     }
 
     @JvmStatic
