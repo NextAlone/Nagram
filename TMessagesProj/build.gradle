@@ -38,7 +38,7 @@ idea {
 }
 
 def verName = APP_VERSION_NAME
-def verCode = 1260
+def verCode = 1261
 
 
 def officialVer = APP_VERSION_NAME
