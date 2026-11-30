@@ -41,12 +41,24 @@
     <string name="ShowPremiumAvatarAnimation">Show Premium Avatar Animation</string>
     <string name="AlwaysSaveChatOffset">AlwaysSaveChatOffset</string>
     <string name="AutoReplaceRepeat">Auto Replace Repeat to Repeat As Copy</string>
-    <string name="AppIconGoogle">Google</string>
-    <string name="AppIconColorful">Colorful</string>
+    <string name="AppIconGoogle">Colorful</string>
+    <string name="AppIconColorful">Vivid</string>
     <string name="AppIconNiello">Niello</string>
     <string name="AppIconBlue">Blue</string>
     <string name="AppIconDarkBlue">Dark Blue</string>
     <string name="AppIconBlurBlue">Blur Blue</string>
+    <string name="AppIconOutline">Outline</string>
+    <string name="AppIconBlockGoogle">Block Colorful</string>
+    <string name="AppIconGlassDefault">Glass Default</string>
+    <string name="AppIconGlassGoogle">Glass Colorful</string>
+    <string name="AppIconGlassDarkGreen">Glass Dark Green</string>
+    <string name="AppIconGlassNiello">Glass Niello</string>
+    <string name="AppIconGlassBlue">Glass Blue</string>
+    <string name="AppIconGlassDarkBlue">Glass Dark Blue</string>
+    <string name="AppIconGlassBlurBlue">Glass Blur Blue</string>
+    <string name="AppIconBlack">Glass Dark</string>
+    <string name="AppIconBlockBlack">Glass Block Black</string>
+    <string name="AppIconBlockPurple">Glass Block Purple</string>
     <string name="AutoInsertGIFCaption">Auto insert caption before GIF send</string>
     <string name="DefaultMonoLanguage">Custom default code language</string>
     <string name="DisableGlobalSearch">Disable Global Search</string>
@@ -158,6 +170,8 @@
     <string name="RegexFiltersAddDescription">You can use site <![CDATA[<a href="https://regex101.com">regex101.com</a>]]> to fully test your regular expression.
     You can also use plain text, but don\'t forget to escape brackets.</string>
     <string name="RegexFiltersAddError">Regex syntax error</string>
+    <string name="RegexFiltersTooComplex">This expression is too slow and may freeze the app. Please use simple keywords, for example (advertisement|discount) instead of (?:(?:[\s\S]*?advertisement|discount))</string>
+    <string name="RegexFiltersTooComplexTimeout">This expression never finishes matching and would freeze the app. Please use simple keywords instead</string>
     <string name="ShowTimeHint">Click message time to display details</string>
     <string name="SearchHashtagDefaultPageChannel">Channel Click Hashtag Default Search Page</string>
     <string name="SearchHashtagDefaultPageChat">Chat Click Hashtag Default Search Page</string>
@@ -219,8 +233,6 @@
     <string name="UseSystemAiService">Use System Ai Service</string>
     <string name="UseSystemAiServiceDesc">Only support HyperOS and ColorOS</string>
     <string name="NavigationAnimationSpring">Navigation spring animation</string>
-    <string name="ForceEdgeToEdge">Force edge to edge</string>
-    <string name="ForceEdgeToEdgeDesc">Dapat mengakibatkan ketidakteraturan tata letak halaman, konten yang tumpang tindih, dan kegagalan tindakan klik.</string>
     <string name="UseSystemPhotoPicker">System photo picker compatibility</string>
     <string name="UseSystemPhotoPickerDesc">On Android 13 and later, use the system photo picker for gallery attachments without requesting full photo and video access.</string>
     <string name="TabStyle">Gaya Tab</string>
@@ -412,4 +424,5 @@
     <string name="HideChannelGiftButton">Hide channel gift button</string>
     <string name="IgnoreBlockedReplies">Also hide replies to blocked users</string>
     <string name="RemoveMessageTail">Remove message tail</string>
+    <string name="BackupThemeData">Backup theme data</string>
 </resources>

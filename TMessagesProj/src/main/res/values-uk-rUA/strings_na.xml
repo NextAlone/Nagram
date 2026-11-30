@@ -41,12 +41,24 @@
     <string name="ShowPremiumAvatarAnimation">Показувати анімацію преміум аватара</string>
     <string name="AlwaysSaveChatOffset">AlwaysSaveChatOffset</string>
     <string name="AutoReplaceRepeat">Автозаміна повторення як копіювання</string>
-    <string name="AppIconGoogle">Гугл</string>
-    <string name="AppIconColorful">Кольорова</string>
+    <string name="AppIconGoogle">Кольорова</string>
+    <string name="AppIconColorful">Яскравий</string>
     <string name="AppIconNiello">Ньєлло</string>
     <string name="AppIconBlue">Синій</string>
     <string name="AppIconDarkBlue">Темно-синій</string>
     <string name="AppIconBlurBlue">Синій колір</string>
+    <string name="AppIconOutline">Контур</string>
+    <string name="AppIconBlockGoogle">Колір блока</string>
+    <string name="AppIconGlassDefault">Скло за замовчуванням</string>
+    <string name="AppIconGlassGoogle">Скло кольорове</string>
+    <string name="AppIconGlassDarkGreen">Скло темний зелений</string>
+    <string name="AppIconGlassNiello">Скло Ньєлло</string>
+    <string name="AppIconGlassBlue">Скляний синій</string>
+    <string name="AppIconGlassDarkBlue">Скло темний синій</string>
+    <string name="AppIconGlassBlurBlue">Синє розмиття скла</string>
+    <string name="AppIconBlack">Скло темне</string>
+    <string name="AppIconBlockBlack">Чорний скляний блок</string>
+    <string name="AppIconBlockPurple">Скло блок фіолетовий</string>
     <string name="AutoInsertGIFCaption">Автоматично вставляти підпис до GIF</string>
     <string name="DefaultMonoLanguage">Власна мова коду за замовчуванням</string>
     <string name="DisableGlobalSearch">Вимкнути глобальний пошук</string>
@@ -158,6 +170,8 @@
     <string name="RegexFiltersAddDescription">Ви можете використовувати сайт <![CDATA[<a href="https://regex101.com">regex101.com</a>]]> щоб повністю перевірити свій регулярний вираз.
     Ви також можете використовувати звичайний текст, але не забудьте уникнути дужок.</string>
     <string name="RegexFiltersAddError">Помилка синтаксису регулярного виразу</string>
+    <string name="RegexFiltersTooComplex">Цей вираз занадто повільний і може заморозити додаток. Будь ласка, використовуйте прості ключові слова, наприклад (реклама|знижка) замість (?:(?:[\s\S]*?advertisement|discount))</string>
+    <string name="RegexFiltersTooComplexTimeout">Цей вираз ніколи не завершиться придатним для пошуку та може заморозити додаток. Будь ласка, використовуйте прості ключові слова</string>
     <string name="ShowTimeHint">Натисніть час повідомлення для відображення подробиць</string>
     <string name="SearchHashtagDefaultPageChannel">Знайти сторінку пошуку по каналу натисніть хештеґ за замовчуванням</string>
     <string name="SearchHashtagDefaultPageChat">Знайти сторінку пошуку при чаті натисніть хештеґ за замовчуванням</string>
@@ -219,8 +233,6 @@
     <string name="UseSystemAiService">Використовувати системний Ai Service</string>
     <string name="UseSystemAiServiceDesc">Підтримка лише HyperOS та ColorOS</string>
     <string name="NavigationAnimationSpring">Анімація вежі навігації</string>
-    <string name="ForceEdgeToEdge">Примусово до ребра</string>
-    <string name="ForceEdgeToEdgeDesc">Може викликати нерегулярність макету сторінок, перекриття вмісту та відмову при натисканні дій.</string>
     <string name="UseSystemPhotoPicker">Сумісність з фоторедактором</string>
     <string name="UseSystemPhotoPickerDesc">З Android 13 і пізніше, використовуйте системний вибір фотоакордів для галереї без запиту повного доступу до фотографій та відео.</string>
     <string name="TabStyle">Стиль вкладок</string>
@@ -412,4 +424,5 @@
     <string name="HideChannelGiftButton">Приховати кнопку подарунку каналу</string>
     <string name="IgnoreBlockedReplies">Також приховувати відповіді для заблокованих користувачів</string>
     <string name="RemoveMessageTail">Видалити хвіст повідомлення</string>
+    <string name="BackupThemeData">Резервне копіювання даних теми</string>
 </resources>

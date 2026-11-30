@@ -41,12 +41,24 @@
     <string name="ShowPremiumAvatarAnimation">Premium Avatar Animasyonunu Göster</string>
     <string name="AlwaysSaveChatOffset">AlwaysSaveChatOffset</string>
     <string name="AutoReplaceRepeat">Kopyalama Olarak Tekrarlamak için Tekrarlamayı Otomatik Değiştir</string>
-    <string name="AppIconGoogle">Google</string>
-    <string name="AppIconColorful">Renkli</string>
+    <string name="AppIconGoogle">Renkli</string>
+    <string name="AppIconColorful">Vivid</string>
     <string name="AppIconNiello">Niello</string>
     <string name="AppIconBlue">Mavi</string>
     <string name="AppIconDarkBlue">Koyu Mavi</string>
     <string name="AppIconBlurBlue">Mavi Bulanıklaştır</string>
+    <string name="AppIconOutline">Outline</string>
+    <string name="AppIconBlockGoogle">Block Colorful</string>
+    <string name="AppIconGlassDefault">Glass Default</string>
+    <string name="AppIconGlassGoogle">Glass Colorful</string>
+    <string name="AppIconGlassDarkGreen">Glass Dark Green</string>
+    <string name="AppIconGlassNiello">Glass Niello</string>
+    <string name="AppIconGlassBlue">Glass Blue</string>
+    <string name="AppIconGlassDarkBlue">Glass Dark Blue</string>
+    <string name="AppIconGlassBlurBlue">Glass Blur Blue</string>
+    <string name="AppIconBlack">Glass Dark</string>
+    <string name="AppIconBlockBlack">Glass Block Black</string>
+    <string name="AppIconBlockPurple">Glass Block Purple</string>
     <string name="AutoInsertGIFCaption">GIF gönderilmeden önce otomatik olarak resim yazısı ekle</string>
     <string name="DefaultMonoLanguage">Özel varsayılan kod dili</string>
     <string name="DisableGlobalSearch">Global Aramayı Devre Dışı Bırak</string>
@@ -158,6 +170,8 @@
     <string name="RegexFiltersAddDescription">You can use site <![CDATA[<a href="https://regex101.com">regex101.com</a>]]> to fully test your regular expression.
     You can also use plain text, but don\'t forget to escape brackets.</string>
     <string name="RegexFiltersAddError">Regex syntax error</string>
+    <string name="RegexFiltersTooComplex">This expression is too slow and may freeze the app. Please use simple keywords, for example (advertisement|discount) instead of (?:(?:[\s\S]*?advertisement|discount))</string>
+    <string name="RegexFiltersTooComplexTimeout">This expression never finishes matching and would freeze the app. Please use simple keywords instead</string>
     <string name="ShowTimeHint">Click message time to display details</string>
     <string name="SearchHashtagDefaultPageChannel">Channel Click Hashtag Default Search Page</string>
     <string name="SearchHashtagDefaultPageChat">Chat Click Hashtag Default Search Page</string>
@@ -219,8 +233,6 @@
     <string name="UseSystemAiService">Use System Ai Service</string>
     <string name="UseSystemAiServiceDesc">Only support HyperOS and ColorOS</string>
     <string name="NavigationAnimationSpring">Navigation spring animation</string>
-    <string name="ForceEdgeToEdge">Force edge to edge</string>
-    <string name="ForceEdgeToEdgeDesc">May result in page layout irregularities, content overlapping, and failure of click actions.</string>
     <string name="UseSystemPhotoPicker">System photo picker compatibility</string>
     <string name="UseSystemPhotoPickerDesc">On Android 13 and later, use the system photo picker for gallery attachments without requesting full photo and video access.</string>
     <string name="TabStyle">Tab Style</string>
@@ -412,4 +424,5 @@
     <string name="HideChannelGiftButton">Hide channel gift button</string>
     <string name="IgnoreBlockedReplies">Also hide replies to blocked users</string>
     <string name="RemoveMessageTail">Remove message tail</string>
+    <string name="BackupThemeData">Backup theme data</string>
 </resources>

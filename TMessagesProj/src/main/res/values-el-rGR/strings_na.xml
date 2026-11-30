@@ -41,12 +41,24 @@
     <string name="ShowPremiumAvatarAnimation">Εμφάνιση Premium Avatar Εφέ</string>
     <string name="AlwaysSaveChatOffset">Πάντα Αποθ. Offset συνομιλίας</string>
     <string name="AutoReplaceRepeat">Αυτόματη αντικατάσταση επανάληψης για επανάληψη ως αντιγραφή</string>
-    <string name="AppIconGoogle">Google</string>
-    <string name="AppIconColorful">Πολύχρωμο</string>
+    <string name="AppIconGoogle">Πολύχρωμο</string>
+    <string name="AppIconColorful">Ζωντανό</string>
     <string name="AppIconNiello">Niello</string>
     <string name="AppIconBlue">Μπλε</string>
     <string name="AppIconDarkBlue">Σκούρο Μπλε</string>
     <string name="AppIconBlurBlue">Θόλωμα Μπλε</string>
+    <string name="AppIconOutline">Περίγραμμα</string>
+    <string name="AppIconBlockGoogle">Μπλοκάρισμα Πολύχρωμο</string>
+    <string name="AppIconGlassDefault">Προεπιλογή Γυαλιού</string>
+    <string name="AppIconGlassGoogle">Γυαλί Πολύχρωμο</string>
+    <string name="AppIconGlassDarkGreen">Γυάλινο Σκούρο Πράσινο</string>
+    <string name="AppIconGlassNiello">Γυαλί Niello</string>
+    <string name="AppIconGlassBlue">Γυάλινο Μπλε</string>
+    <string name="AppIconGlassDarkBlue">Γυάλινο Σκούρο Μπλε</string>
+    <string name="AppIconGlassBlurBlue">Γυάλινο Θόλωμα Μπλε</string>
+    <string name="AppIconBlack">Σκούρο Γυαλί</string>
+    <string name="AppIconBlockBlack">Γυάλινο Μπλοκ Μαύρο</string>
+    <string name="AppIconBlockPurple">Γυάλινο Μπλοκ Μωβ</string>
     <string name="AutoInsertGIFCaption">Αυτόματη εισαγωγή τίτλου πριν από την αποστολή GIF</string>
     <string name="DefaultMonoLanguage">Προσαρμ. προεπιλ. Κωδικό γλώσσας</string>
     <string name="DisableGlobalSearch">Απενεργ/ση Καθολικής Αναζήτησης</string>
@@ -158,6 +170,8 @@
     <string name="RegexFiltersAddDescription">Μπορείτε τη χρήση του ιστότοπου <![CDATA[<a href="https://regex101.com">regex101.com</a>]]> για να ελέγξετε πλήρως την κανονική σας έκφραση.
     Μπορείτε επίσης να χρησιμοποιήσετε απλό κείμενο, αλλά μην ξεχάσετε να αποφύγετε τις παρενθέσεις.</string>
     <string name="RegexFiltersAddError">Κανονικό συντακτικό σφάλμα</string>
+    <string name="RegexFiltersTooComplex">Αυτή η έκφραση είναι πολύ αργή και μπορεί να παγώσει την εφαρμογή. Παρακαλούμε χρησιμοποιήστε απλές λέξεις-κλειδιά, για παράδειγμα (αγγελία/έκπτωση) αντί για (?:(?:[\s\S]*?advertisementολανζαπίνη έκπτωση))</string>
+    <string name="RegexFiltersTooComplexTimeout">Αυτή η έκφραση δεν ολοκληρώνει ποτέ το ταίριασμα και θα παγώσει την εφαρμογή. Παρακαλούμε χρησιμοποιήστε απλές λέξεις-κλειδιά αντί</string>
     <string name="ShowTimeHint">Κάντε κλικ στο μήνυμα για να εμφανίσετε λεπτομέρειες</string>
     <string name="SearchHashtagDefaultPageChannel">Κανάλι Κάντε Κλικ Hashtag Προεπιλεγμένη Σελίδα Αναζήτησης</string>
     <string name="SearchHashtagDefaultPageChat">Chat Click Hashtag Προεπιλεγμένη Σελίδα Αναζήτησης</string>
@@ -219,8 +233,6 @@
     <string name="UseSystemAiService">Χρήση Υπηρεσίας Συστήματος Ai</string>
     <string name="UseSystemAiServiceDesc">Υποστήριξη μόνο HyperOS και ColorOS</string>
     <string name="NavigationAnimationSpring">Εφέ ελατηρίου πλοήγησης</string>
-    <string name="ForceEdgeToEdge">Εξαναγκασμός ακμής στην άκρη</string>
-    <string name="ForceEdgeToEdgeDesc">Μπορεί να έχει ως αποτέλεσμα παρατυπίες στη διάταξη της σελίδας, επικάλυψη περιεχομένου, και αποτυχία των ενεργειών κλικ</string>
     <string name="UseSystemPhotoPicker">Συμβατότητα επιλογέα φωτογραφιών συστήματος</string>
     <string name="UseSystemPhotoPickerDesc">Στο Android 13 και αργότερα, χρησιμοποιήστε τον επιλογέα φωτογραφιών συστήματος για συνημμένα γκαλερί χωρίς να ζητήσετε πλήρη πρόσβαση σε φωτογραφίες και βίντεο.</string>
     <string name="TabStyle">Tab Style</string>
@@ -412,4 +424,5 @@
     <string name="HideChannelGiftButton">Απόκρυψη κουμπιού δώρου καναλιού</string>
     <string name="IgnoreBlockedReplies">Επίσης απόκρυψη απαντήσεων στους αποκλεισμένους χρήστες</string>
     <string name="RemoveMessageTail">Αφαίρεση ουράς μηνυμάτων</string>
+    <string name="BackupThemeData">Αντίγραφο δεδομένων θέματος</string>
 </resources>

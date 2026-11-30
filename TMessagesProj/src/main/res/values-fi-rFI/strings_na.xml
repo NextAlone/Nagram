@@ -41,12 +41,24 @@
     <string name="ShowPremiumAvatarAnimation">Näytä Premium-Profiilikuvan Animaatio</string>
     <string name="AlwaysSaveChatOffset">AlwaysSaveChatOffset</string>
     <string name="AutoReplaceRepeat">Korvaa automaattisesti toistaaksesi kopiona</string>
-    <string name="AppIconGoogle">Google</string>
-    <string name="AppIconColorful">Värikäs</string>
+    <string name="AppIconGoogle">Värikäs</string>
+    <string name="AppIconColorful">Elävä</string>
     <string name="AppIconNiello">Niello</string>
     <string name="AppIconBlue">Sininen</string>
     <string name="AppIconDarkBlue">Tumma Sininen</string>
     <string name="AppIconBlurBlue">Sumennus Sininen</string>
+    <string name="AppIconOutline">Ääriviiva</string>
+    <string name="AppIconBlockGoogle">Estä Värikäs</string>
+    <string name="AppIconGlassDefault">Lasi Oletus</string>
+    <string name="AppIconGlassGoogle">Lasi Värikäs</string>
+    <string name="AppIconGlassDarkGreen">Lasi Tumma Vihreä</string>
+    <string name="AppIconGlassNiello">Lasi Niello</string>
+    <string name="AppIconGlassBlue">Lasi Sininen</string>
+    <string name="AppIconGlassDarkBlue">Lasi Tummansininen</string>
+    <string name="AppIconGlassBlurBlue">Lasinen Sumennus Sininen</string>
+    <string name="AppIconBlack">Lasi Tumma</string>
+    <string name="AppIconBlockBlack">Lasi Lohko Musta</string>
+    <string name="AppIconBlockPurple">Lasi Lohko Violetti</string>
     <string name="AutoInsertGIFCaption">Lisää kuvateksti automaattisesti ennen GIF-lähetystä</string>
     <string name="DefaultMonoLanguage">Mukautetun koodin oletuskieli</string>
     <string name="DisableGlobalSearch">Poista Globaali Haku Käytöstä</string>
@@ -158,6 +170,8 @@
     <string name="RegexFiltersAddDescription">Voit käyttää sivustoa <![CDATA[<a href="https://regex101.com">regex101.com</a>]]> testataksesi täysin säännöllisen lausekkeen.
     Voit myös käyttää pelkkää tekstiä, mutta älä unohda paeta suluita.</string>
     <string name="RegexFiltersAddError">Regex syntaksivirhe</string>
+    <string name="RegexFiltersTooComplex">Tämä lauseke on liian hidas ja voi jäädyttää sovelluksen. Ole hyvä ja käytä yksinkertaisia avainsanoja, esimerkiksi (mainokset alennus) (?:(?:[\s\S]*?mainokset alennettu))</string>
+    <string name="RegexFiltersTooComplexTimeout">Tämä lauseke ei koskaan viimeistele ja jäädytä sovellus. Käytä sen sijaan yksinkertaisia avainsanoja</string>
     <string name="ShowTimeHint">Valitse viestin aika näyttääksesi tiedot</string>
     <string name="SearchHashtagDefaultPageChannel">Kanavan Napsauta Hashtag Oletus Hakusivu</string>
     <string name="SearchHashtagDefaultPageChat">Chatti Klikkaa Hashtag Oletus Hakusivu</string>
@@ -219,8 +233,6 @@
     <string name="UseSystemAiService">Käytä System Ai -palvelua</string>
     <string name="UseSystemAiServiceDesc">Vain tuki HyperOS ja ColorOS</string>
     <string name="NavigationAnimationSpring">Navigointijousen animaatio</string>
-    <string name="ForceEdgeToEdge">Pakota reuna reunaan</string>
-    <string name="ForceEdgeToEdgeDesc">Voi johtaa sivujen ulkoasun epäsäännöllisyyksiin, sisällön päällekkäisyyteen ja napsautuksen epäonnistumiseen.</string>
     <string name="UseSystemPhotoPicker">Järjestelmän valokuvanvalitsimen yhteensopivuus</string>
     <string name="UseSystemPhotoPickerDesc">Android-laitteessa 13 ja myöhemmin, käytä järjestelmän valokuvien kerääjää gallerian liitteisiin pyytämättä täydellistä valokuvien ja videoiden käyttöoikeutta.</string>
     <string name="TabStyle">Tab Style</string>
@@ -412,4 +424,5 @@
     <string name="HideChannelGiftButton">Piilota kanava lahjapainike</string>
     <string name="IgnoreBlockedReplies">Piilota myös vastaukset estetyille käyttäjille</string>
     <string name="RemoveMessageTail">Poista viesti häneltä</string>
+    <string name="BackupThemeData">Varmuuskopioi teeman tiedot</string>
 </resources>

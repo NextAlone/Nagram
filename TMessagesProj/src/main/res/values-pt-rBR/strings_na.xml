@@ -41,12 +41,24 @@
     <string name="ShowPremiumAvatarAnimation">Mostrar Animação de Avatar Premium</string>
     <string name="AlwaysSaveChatOffset">AlwaysSaveChatOffset</string>
     <string name="AutoReplaceRepeat">Auto substituir Repetir para Repetir Como Copiar</string>
-    <string name="AppIconGoogle">Google</string>
-    <string name="AppIconColorful">Colorido</string>
+    <string name="AppIconGoogle">Colorido</string>
+    <string name="AppIconColorful">Vivo</string>
     <string name="AppIconNiello">Niello</string>
     <string name="AppIconBlue">azul</string>
     <string name="AppIconDarkBlue">Azul Escuro</string>
     <string name="AppIconBlurBlue">Azul desfocado</string>
+    <string name="AppIconOutline">Contorno</string>
+    <string name="AppIconBlockGoogle">Bloco colorido</string>
+    <string name="AppIconGlassDefault">Padrão de Vidro</string>
+    <string name="AppIconGlassGoogle">Colorido de Vidro</string>
+    <string name="AppIconGlassDarkGreen">Verde Vidro Escuro</string>
+    <string name="AppIconGlassNiello">Niello Vidro</string>
+    <string name="AppIconGlassBlue">Azul Vidro</string>
+    <string name="AppIconGlassDarkBlue">Azul Vidro Escuro</string>
+    <string name="AppIconGlassBlurBlue">Azul Vidro Desfoque</string>
+    <string name="AppIconBlack">Vidro Escuro</string>
+    <string name="AppIconBlockBlack">Bloco de Vidro Preto</string>
+    <string name="AppIconBlockPurple">Bloco de vidro roxo</string>
     <string name="AutoInsertGIFCaption">Inserir legenda automaticamente antes de enviar GIF</string>
     <string name="DefaultMonoLanguage">Idioma de código padrão personalizado</string>
     <string name="DisableGlobalSearch">Desativar Pesquisa Global</string>
@@ -158,6 +170,8 @@
     <string name="RegexFiltersAddDescription">You can use site <![CDATA[<a href="https://regex101.com">regex101.com</a>]]> to fully test your regular expression.
     You can also use plain text, but don\'t forget to escape brackets.</string>
     <string name="RegexFiltersAddError">Erro de sintaxe Regex</string>
+    <string name="RegexFiltersTooComplex">Esta expressão está muito lenta e pode congelar o aplicativo. Por favor, use palavras-chave simples, por exemplo (propaganda/discount) em vez de (?:(?:[\s\S]*?advertisement├discount))</string>
+    <string name="RegexFiltersTooComplexTimeout">Esta expressão nunca termina a correspondência e congelaria o aplicativo. Em vez disso, use palavras-chave simples</string>
     <string name="ShowTimeHint">Clique no horário da mensagem para exibir detalhes</string>
     <string name="SearchHashtagDefaultPageChannel">Página Padrão de Pesquisa no Hashtag do Canal</string>
     <string name="SearchHashtagDefaultPageChat">Página de pesquisa padrão do Click Chat Hashtag</string>
@@ -219,8 +233,6 @@
     <string name="UseSystemAiService">Usar sistema Ai Service</string>
     <string name="UseSystemAiServiceDesc">Apenas apoiem o HyperOS e o ColorOS</string>
     <string name="NavigationAnimationSpring">Animação de mola de navegação</string>
-    <string name="ForceEdgeToEdge">Força a aresta a aresta</string>
-    <string name="ForceEdgeToEdgeDesc">Pode resultar no layout da página, sobreposição de conteúdo e falha na ação de ações de clique.</string>
     <string name="UseSystemPhotoPicker">Compatibilidade com fotos do sistema</string>
     <string name="UseSystemPhotoPickerDesc">No Android 13 e posterior, use o seletor de fotos do sistema para anexos da galeria sem solicitar acesso completo a fotos e vídeos.</string>
     <string name="TabStyle">Tab Style</string>
@@ -412,4 +424,5 @@
     <string name="HideChannelGiftButton">Ocultar botão do canal de presente</string>
     <string name="IgnoreBlockedReplies">Ocultar também respostas para usuários bloqueados</string>
     <string name="RemoveMessageTail">Remover cauda da mensagem</string>
+    <string name="BackupThemeData">Backup dos dados do tema</string>
 </resources>

@@ -41,12 +41,24 @@
     <string name="ShowPremiumAvatarAnimation">Pokaż animację awatara premium</string>
     <string name="AlwaysSaveChatOffset">AlwaysSaveChatOffset</string>
     <string name="AutoReplaceRepeat">Automatyczna zamiana powtórzeń jako kopia</string>
-    <string name="AppIconGoogle">Google</string>
-    <string name="AppIconColorful">Kolorowe</string>
+    <string name="AppIconGoogle">Kolorowe</string>
+    <string name="AppIconColorful">Vivid</string>
     <string name="AppIconNiello">Niello</string>
     <string name="AppIconBlue">Niebieski</string>
     <string name="AppIconDarkBlue">Ciemnoniebieski</string>
     <string name="AppIconBlurBlue">Rozmycie niebieskie</string>
+    <string name="AppIconOutline">Kontury</string>
+    <string name="AppIconBlockGoogle">Kolorowy blok</string>
+    <string name="AppIconGlassDefault">Domyślne szkło</string>
+    <string name="AppIconGlassGoogle">Szklany kolor</string>
+    <string name="AppIconGlassDarkGreen">Szklany ciemnozielony</string>
+    <string name="AppIconGlassNiello">Szklany Niello</string>
+    <string name="AppIconGlassBlue">Szklany niebieski</string>
+    <string name="AppIconGlassDarkBlue">Szklany ciemnoniebieski</string>
+    <string name="AppIconGlassBlurBlue">Szklany niebieski rozmycie</string>
+    <string name="AppIconBlack">Ciemny Szklany</string>
+    <string name="AppIconBlockBlack">Szklany blok czarny</string>
+    <string name="AppIconBlockPurple">Fioletowy Blok Szklany</string>
     <string name="AutoInsertGIFCaption">Automatycznie wstaw podpis przed wysłaniem GIF</string>
     <string name="DefaultMonoLanguage">Własny domyślny język kodu</string>
     <string name="DisableGlobalSearch">Wyłącz wyszukiwanie globalne</string>
@@ -158,6 +170,8 @@
     <string name="RegexFiltersAddDescription">Możesz użyć witryny <![CDATA[<a href="https://regex101.com">regex101.com</a>]]> do pełnego przetestowania wyrażenia regularnego.
     Możesz również użyć zwykłego tekstu, ale nie zapomnij o nawiasach ucieczki.</string>
     <string name="RegexFiltersAddError">Błąd składni Regex</string>
+    <string name="RegexFiltersTooComplex">To wyrażenie jest zbyt wolne i może zamrozić aplikację. Użyj prostych słów kluczowych, na przykład (reklama|rabat) zamiast (?:(?:[\s\S]*?reklama|zniżka))</string>
+    <string name="RegexFiltersTooComplexTimeout">To wyrażenie nigdy nie kończy dopasowania i zamrozi aplikację. Zamiast tego użyj prostych słów kluczowych</string>
     <string name="ShowTimeHint">Kliknij czas wiadomości aby wyświetlić szczegóły</string>
     <string name="SearchHashtagDefaultPageChannel">Kliknięcie kanału Hashtag domyślna strona wyszukiwania</string>
     <string name="SearchHashtagDefaultPageChat">Domyślna strona wyszukiwania Hashtag</string>
@@ -219,8 +233,6 @@
     <string name="UseSystemAiService">Użyj usługi systemowej Ai</string>
     <string name="UseSystemAiServiceDesc">Wspieraj tylko HyperOS i ColorOS</string>
     <string name="NavigationAnimationSpring">Animacja źródła nawigacji</string>
-    <string name="ForceEdgeToEdge">Wymuś krawędź do krawędzi</string>
-    <string name="ForceEdgeToEdgeDesc">Może skutkować nieprawidłowościami układu strony, nakładaniem się treści i błędem akcji kliknięcia.</string>
     <string name="UseSystemPhotoPicker">Systemowa kompatybilność selektora zdjęć</string>
     <string name="UseSystemPhotoPickerDesc">Na Androidzie 13 i później użyj systemowego selektora zdjęć do załączników galerii bez żądania pełnego dostępu do zdjęć i wideo.</string>
     <string name="TabStyle">Tab Style</string>
@@ -412,4 +424,5 @@
     <string name="HideChannelGiftButton">Ukryj przycisk podarunkowy</string>
     <string name="IgnoreBlockedReplies">Ukryj również odpowiedzi dla zablokowanych użytkowników</string>
     <string name="RemoveMessageTail">Usuń ogon wiadomości</string>
+    <string name="BackupThemeData">Kopia zapasowa danych motywu</string>
 </resources>

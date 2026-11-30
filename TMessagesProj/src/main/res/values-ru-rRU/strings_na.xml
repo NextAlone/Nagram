@@ -41,12 +41,24 @@
     <string name="ShowPremiumAvatarAnimation">Показывать анимацию Premium аватаров</string>
     <string name="AlwaysSaveChatOffset">Всегда сохранять смещение чата</string>
     <string name="AutoReplaceRepeat">Автозамена повтора для повтора как копия</string>
-    <string name="AppIconGoogle">Google</string>
-    <string name="AppIconColorful">Цветная</string>
+    <string name="AppIconGoogle">Цветная</string>
+    <string name="AppIconColorful">Вивид</string>
     <string name="AppIconNiello">Ниелло</string>
     <string name="AppIconBlue">Синяя</string>
     <string name="AppIconDarkBlue">Тёмно-синяя</string>
     <string name="AppIconBlurBlue">Размытая синяя</string>
+    <string name="AppIconOutline">Контур</string>
+    <string name="AppIconBlockGoogle">Блок красочный</string>
+    <string name="AppIconGlassDefault">Стекло по умолчанию</string>
+    <string name="AppIconGlassGoogle">Стекло цветное</string>
+    <string name="AppIconGlassDarkGreen">Стеклянный тёмно-Зеленый</string>
+    <string name="AppIconGlassNiello">Стеклянный Ниэлло</string>
+    <string name="AppIconGlassBlue">Стеклянный синий</string>
+    <string name="AppIconGlassDarkBlue">Стеклянный тёмно-синий</string>
+    <string name="AppIconGlassBlurBlue">Стеклянное размытие синего</string>
+    <string name="AppIconBlack">Темный Стеклянный</string>
+    <string name="AppIconBlockBlack">Чёрный Стеклянный Блок</string>
+    <string name="AppIconBlockPurple">Фиолетовый Стеклянный Блок</string>
     <string name="AutoInsertGIFCaption">Автоматическая вставка подписи перед отправкой GIF</string>
     <string name="DefaultMonoLanguage">Пользовательский язык кода по умолчанию</string>
     <string name="DisableGlobalSearch">Отключить глобальный поиск</string>
@@ -158,6 +170,8 @@
     <string name="RegexFiltersAddDescription">Вы можете использовать сайт <![CDATA[<a href="https://regex101.com">regex101.com</a>]]> для полного тестирования вашего регулярного выражения.
     Вы также можете использовать простой текст, но не забудьте убрать скобки.</string>
     <string name="RegexFiltersAddError">Синтаксическая ошибка регулярного выражения</string>
+    <string name="RegexFiltersTooComplex">Это выражение слишком медленное и может заморозить приложение. Используйте простые ключевые слова, например, (реклама|скидка) вместо (?:(?:[\s\S]*?реклама|скидка))</string>
+    <string name="RegexFiltersTooComplexTimeout">Это выражение никогда не заканчивает сопоставление и замораживает приложение. Используйте простые ключевые слова</string>
     <string name="ShowTimeHint">Показывать подробную информацию при нажатии на время сообщения</string>
     <string name="SearchHashtagDefaultPageChannel">Страница поиска по умолчанию при нажатии на хештеги каналов</string>
     <string name="SearchHashtagDefaultPageChat">Страница поиска по умолчанию при нажатии на хештеги чатов</string>
@@ -219,8 +233,6 @@
     <string name="UseSystemAiService">Использовать системный Ai сервис</string>
     <string name="UseSystemAiServiceDesc">Поддерживать только HyperOS и ColorOS</string>
     <string name="NavigationAnimationSpring">Анимация источника навигации</string>
-    <string name="ForceEdgeToEdge">Принудительно к краю</string>
-    <string name="ForceEdgeToEdgeDesc">Может привести к неправильным разметкам страниц, дублированию контента и сбою действий кликов.</string>
     <string name="UseSystemPhotoPicker">Совместимость с выбором фото системы</string>
     <string name="UseSystemPhotoPickerDesc">На Android 13 и более поздней версии, используйте системный выбор для вложений галереи без запроса полного доступа к фото и видео.</string>
     <string name="TabStyle">Tab Style</string>
@@ -412,4 +424,5 @@
     <string name="HideChannelGiftButton">Скрыть кнопку подарка канала</string>
     <string name="IgnoreBlockedReplies">Также скрыть ответы заблокированным пользователям</string>
     <string name="RemoveMessageTail">Удалить хвост сообщения</string>
+    <string name="BackupThemeData">Резервное копирование данных темы</string>
 </resources>

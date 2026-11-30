@@ -41,12 +41,24 @@
     <string name="ShowPremiumAvatarAnimation">إظهار الصورة الرمزية المميزة</string>
     <string name="AlwaysSaveChatOffset">حفظ الدردشة دائمًا</string>
     <string name="AutoReplaceRepeat">استبدال التكرار التلقائي للتكرار كنسخ</string>
-    <string name="AppIconGoogle">جوجل</string>
-    <string name="AppIconColorful">ملونة</string>
+    <string name="AppIconGoogle">ملونة</string>
+    <string name="AppIconColorful">حيّ</string>
     <string name="AppIconNiello">نيلو</string>
     <string name="AppIconBlue">أزرق</string>
     <string name="AppIconDarkBlue">أزرق داكن</string>
     <string name="AppIconBlurBlue">طمس الأزرق</string>
+    <string name="AppIconOutline">مخطط</string>
+    <string name="AppIconBlockGoogle">حظر اللون</string>
+    <string name="AppIconGlassDefault">الزجاج الافتراضي</string>
+    <string name="AppIconGlassGoogle">لون زجاج</string>
+    <string name="AppIconGlassDarkGreen">أخضر زجاج الظلام</string>
+    <string name="AppIconGlassNiello">زجاج نيلو</string>
+    <string name="AppIconGlassBlue">زجاج أزرق</string>
+    <string name="AppIconGlassDarkBlue">زجاج أزرق داكن</string>
+    <string name="AppIconGlassBlurBlue">زجاج ضبابي أزرق</string>
+    <string name="AppIconBlack">زجاج داكن</string>
+    <string name="AppIconBlockBlack">كتلة زجاج أسود</string>
+    <string name="AppIconBlockPurple">كتلة زجاجية بنفسجية</string>
     <string name="AutoInsertGIFCaption">إدراج عنوان تلقائي قبل إرسال GIF</string>
     <string name="DefaultMonoLanguage">لغة الكود الافتراضي المخصصة</string>
     <string name="DisableGlobalSearch">تعطيل البحث العالمي</string>
@@ -158,6 +170,8 @@
     <string name="RegexFiltersAddDescription">يمكنك استخدام الموقع <![CDATA[<a href="https://regex101.com">regex101.com</a>]]> لاختبار التعبير العادي الخاص بك بشكل كامل.
     يمكنك أيضًا استخدام نص عادي، ولكن لا تنسى أن تخرج من الأقواس المعقوفة.</string>
     <string name="RegexFiltersAddError">خطأ في صيغة Regex</string>
+    <string name="RegexFiltersTooComplex">هذا التعبير بطيء جدا وقد يجمد التطبيق. الرجاء استخدام كلمات مفتاحية بسيطة، على سبيل المثال (advertisement&lt;unk&gt; خصم) بدلا من (?:(?:[\s\S]*?advertisement&lt;unk&gt; خصم))</string>
+    <string name="RegexFiltersTooComplexTimeout">هذا التعبير لا ينتهي أبدا من المطابقة وسوف يجمد التطبيق. الرجاء استخدام الكلمات المفتاحية البسيطة بدلا من ذلك</string>
     <string name="ShowTimeHint">انقر فوق وقت الرسالة لعرض التفاصيل</string>
     <string name="SearchHashtagDefaultPageChannel">قناة النقر فوق هاشتاج صفحة البحث الافتراضية</string>
     <string name="SearchHashtagDefaultPageChat">صفحة البحث الافتراضية للدردشة بنقرة هاشتاج</string>
@@ -219,8 +233,6 @@
     <string name="UseSystemAiService">استخدام خدمة النظام Ai</string>
     <string name="UseSystemAiServiceDesc">فقط دعم HyperOS و ColorOS</string>
     <string name="NavigationAnimationSpring">حركة ربيع التنقل</string>
-    <string name="ForceEdgeToEdge">إجبار الحافة على الحافة</string>
-    <string name="ForceEdgeToEdgeDesc">قد يؤدي إلى حدوث مخالفات في تخطيط الصفحات، وتداخل المحتوى، وفشل إجراءات النقر.</string>
     <string name="UseSystemPhotoPicker">توافق منتقي صور النظام</string>
     <string name="UseSystemPhotoPickerDesc">على أندرويد 13 وما بعده، استخدم منتقي صور النظام لمرفقات معرض الصور دون طلب الوصول إلى الصور والفيديو.</string>
     <string name="TabStyle">Tab Style</string>
@@ -412,4 +424,5 @@
     <string name="HideChannelGiftButton">إخفاء زر هدية القناة</string>
     <string name="IgnoreBlockedReplies">أيضا إخفاء الردود على المستخدمين المحظورين</string>
     <string name="RemoveMessageTail">إزالة ذيل الرسالة</string>
+    <string name="BackupThemeData">النسخ الاحتياطي لبيانات السمة</string>
 </resources>

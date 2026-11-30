@@ -41,12 +41,24 @@
     <string name="ShowPremiumAvatarAnimation">Premium Avatar Animation anzeigen</string>
     <string name="AlwaysSaveChatOffset">Chat-Offset immer speichern</string>
     <string name="AutoReplaceRepeat">Wiederholen als Kopie automatisch ersetzen</string>
-    <string name="AppIconGoogle">Google</string>
-    <string name="AppIconColorful">Bunt</string>
+    <string name="AppIconGoogle">Bunt</string>
+    <string name="AppIconColorful">Lebhaft</string>
     <string name="AppIconNiello">Niello</string>
     <string name="AppIconBlue">Blau</string>
     <string name="AppIconDarkBlue">Dunkelblau</string>
     <string name="AppIconBlurBlue">Hellblau</string>
+    <string name="AppIconOutline">Umriss</string>
+    <string name="AppIconBlockGoogle">Blöcke farbig</string>
+    <string name="AppIconGlassDefault">Glas Standard</string>
+    <string name="AppIconGlassGoogle">Glas farbig</string>
+    <string name="AppIconGlassDarkGreen">Glas Dunkelgrün</string>
+    <string name="AppIconGlassNiello">Glas Niello</string>
+    <string name="AppIconGlassBlue">Glasblau</string>
+    <string name="AppIconGlassDarkBlue">Glas Dunkelblau</string>
+    <string name="AppIconGlassBlurBlue">Glas Unschärfe Blau</string>
+    <string name="AppIconBlack">Glas dunkel</string>
+    <string name="AppIconBlockBlack">Glasblock Schwarz</string>
+    <string name="AppIconBlockPurple">Glasblock Violett</string>
     <string name="AutoInsertGIFCaption">Überschrift automatisch einfügen bevor GIF gesendet wird</string>
     <string name="DefaultMonoLanguage">Eigene Standard-Code-Sprache</string>
     <string name="DisableGlobalSearch">Globale Suche deaktivieren</string>
@@ -158,6 +170,8 @@
     <string name="RegexFiltersAddDescription">Sie können die Seite <![CDATA[<a href="https://regex101.com">regex101.com</a>]]> verwenden, um Ihren regulären Ausdruck vollständig zu testen.
     Sie können auch reinen Text verwenden, aber vergessen Sie nicht, Klammern zu maskieren.</string>
     <string name="RegexFiltersAddError">Regex-Syntaxfehler</string>
+    <string name="RegexFiltersTooComplex">Dieser Ausdruck ist zu langsam und kann die App einfrieren. Bitte verwenden Sie einfache Stichwörter, zum Beispiel (Anzeige|Rabatt) anstelle von (?:(?:[\s\S]*?Inserat|Rabatt))</string>
+    <string name="RegexFiltersTooComplexTimeout">Dieser Ausdruck endet nie und würde die App einfrieren. Bitte verwenden Sie stattdessen einfache Stichwörter</string>
     <string name="ShowTimeHint">Nachrichtenzeit anklicken, um Details anzuzeigen</string>
     <string name="SearchHashtagDefaultPageChannel">Kanal Klick auf Hashtag Standard-Suchseite</string>
     <string name="SearchHashtagDefaultPageChat">Chat Klick auf Hashtag Standard-Suchseite</string>
@@ -219,8 +233,6 @@
     <string name="UseSystemAiService">System Ai Service verwenden</string>
     <string name="UseSystemAiServiceDesc">Nur HyperOS und ColorOS unterstützen</string>
     <string name="NavigationAnimationSpring">Animation für Navigationsfedern</string>
-    <string name="ForceEdgeToEdge">Rand erzwingen</string>
-    <string name="ForceEdgeToEdgeDesc">Kann zu Seitenlayout-Unregelmäßigkeiten, Inhaltsüberlappungen und Fehlern von Klick-Aktionen führen.</string>
     <string name="UseSystemPhotoPicker">Systemfotoauswahl Kompatibilität</string>
     <string name="UseSystemPhotoPickerDesc">Auf Android 13 und höher verwenden Sie die System-Fotoauswahl für Galerieanhänge, ohne vollen Foto- und Videozugriff zu verlangen.</string>
     <string name="TabStyle">Tab Style</string>
@@ -412,4 +424,5 @@
     <string name="HideChannelGiftButton">Geschenkschaltfläche ausblenden</string>
     <string name="IgnoreBlockedReplies">Auch Antworten an gesperrte Benutzer ausblenden</string>
     <string name="RemoveMessageTail">Nachrichtentail entfernen</string>
+    <string name="BackupThemeData">Template-Daten sichern</string>
 </resources>

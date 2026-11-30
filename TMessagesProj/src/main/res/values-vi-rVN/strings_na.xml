@@ -41,12 +41,24 @@
     <string name="ShowPremiumAvatarAnimation">Hiển thị hình đại diện động Premium</string>
     <string name="AlwaysSaveChatOffset">Luôn lưu phần bù của lịch sử trò chuyện</string>
     <string name="AutoReplaceRepeat">Tự động thay thế sự lặp lại bằng sự lặp lại không có tham chiếu</string>
-    <string name="AppIconGoogle">Google</string>
-    <string name="AppIconColorful">Đa sắc</string>
+    <string name="AppIconGoogle">Đa sắc</string>
+    <string name="AppIconColorful">Vivid</string>
     <string name="AppIconNiello">Vàng đen</string>
     <string name="AppIconBlue">Xanh dương</string>
     <string name="AppIconDarkBlue">Xanh dương đậm</string>
     <string name="AppIconBlurBlue">Xanh dương mờ</string>
+    <string name="AppIconOutline">Outline</string>
+    <string name="AppIconBlockGoogle">Block Colorful</string>
+    <string name="AppIconGlassDefault">Glass Default</string>
+    <string name="AppIconGlassGoogle">Glass Colorful</string>
+    <string name="AppIconGlassDarkGreen">Glass Dark Green</string>
+    <string name="AppIconGlassNiello">Glass Niello</string>
+    <string name="AppIconGlassBlue">Glass Blue</string>
+    <string name="AppIconGlassDarkBlue">Glass Dark Blue</string>
+    <string name="AppIconGlassBlurBlue">Glass Blur Blue</string>
+    <string name="AppIconBlack">Glass Dark</string>
+    <string name="AppIconBlockBlack">Glass Block Black</string>
+    <string name="AppIconBlockPurple">Glass Block Purple</string>
     <string name="AutoInsertGIFCaption">Tự động chèn chú thích khi gửi GIF</string>
     <string name="DefaultMonoLanguage">Tùy chỉnh ngôn ngữ mã cú pháp mặc định</string>
     <string name="DisableGlobalSearch">Tắt tìm kiếm toàn cầu</string>
@@ -158,6 +170,8 @@
     <string name="RegexFiltersAddDescription">Bạn có thể sử dụng trang web <![CDATA[<a href="https://regex101.com">regex101.com</a>]]> để kiểm tra đầy đủ biểu thức chính quy của mình.
      Bạn cũng có thể sử dụng văn bản thuần túy nhưng đừng quên thoát khỏi dấu ngoặc.</string>
     <string name="RegexFiltersAddError">Lỗi cú pháp biểu thức chính quy</string>
+    <string name="RegexFiltersTooComplex">This expression is too slow and may freeze the app. Please use simple keywords, for example (advertisement|discount) instead of (?:(?:[\s\S]*?advertisement|discount))</string>
+    <string name="RegexFiltersTooComplexTimeout">This expression never finishes matching and would freeze the app. Please use simple keywords instead</string>
     <string name="ShowTimeHint">Bấm vào thời gian tin nhắn để hiển thị thông tin chi tiết</string>
     <string name="SearchHashtagDefaultPageChannel">Bấm vào nhãn trên kênh để tìm trang tìm kiếm mặc định</string>
     <string name="SearchHashtagDefaultPageChat">Nhấp vào nhãn trong các cuộc hội thoại khác để mặc định trang tìm kiếm</string>
@@ -219,8 +233,6 @@
     <string name="UseSystemAiService">Use System Ai Service</string>
     <string name="UseSystemAiServiceDesc">Only support HyperOS and ColorOS</string>
     <string name="NavigationAnimationSpring">Navigation spring animation</string>
-    <string name="ForceEdgeToEdge">Force edge to edge</string>
-    <string name="ForceEdgeToEdgeDesc">May result in page layout irregularities, content overlapping, and failure of click actions.</string>
     <string name="UseSystemPhotoPicker">System photo picker compatibility</string>
     <string name="UseSystemPhotoPickerDesc">On Android 13 and later, use the system photo picker for gallery attachments without requesting full photo and video access.</string>
     <string name="TabStyle">Tab Style</string>
@@ -412,4 +424,5 @@
     <string name="HideChannelGiftButton">Hide channel gift button</string>
     <string name="IgnoreBlockedReplies">Also hide replies to blocked users</string>
     <string name="RemoveMessageTail">Remove message tail</string>
+    <string name="BackupThemeData">Backup theme data</string>
 </resources>

@@ -41,12 +41,24 @@
     <string name="ShowPremiumAvatarAnimation">Arată animația avatarului Premium</string>
     <string name="AlwaysSaveChatOffset">AlwaysSaveChatOffset</string>
     <string name="AutoReplaceRepeat">Înlocuirea automată a repetării ca și copie</string>
-    <string name="AppIconGoogle">Google</string>
-    <string name="AppIconColorful">Colorant</string>
+    <string name="AppIconGoogle">Colorant</string>
+    <string name="AppIconColorful">Vivior</string>
     <string name="AppIconNiello">Nielo</string>
     <string name="AppIconBlue">Albastru</string>
     <string name="AppIconDarkBlue">Albastru închis</string>
     <string name="AppIconBlurBlue">Blur albastru</string>
+    <string name="AppIconOutline">Conturul</string>
+    <string name="AppIconBlockGoogle">Bloc colorat</string>
+    <string name="AppIconGlassDefault">Sticlă Implicită</string>
+    <string name="AppIconGlassGoogle">Colorant din sticlă</string>
+    <string name="AppIconGlassDarkGreen">Sticlă întunecată verde</string>
+    <string name="AppIconGlassNiello">Sticlă Niello</string>
+    <string name="AppIconGlassBlue">Sticlă albastră</string>
+    <string name="AppIconGlassDarkBlue">Sticlă albastră întunecată</string>
+    <string name="AppIconGlassBlurBlue">Albastru de sticlă</string>
+    <string name="AppIconBlack">Sticlă întunecată</string>
+    <string name="AppIconBlockBlack">Bloc de sticlă Negru</string>
+    <string name="AppIconBlockPurple">Bloc de sticlă violet</string>
     <string name="AutoInsertGIFCaption">Auto inserare legendă înainte de trimitere GIF</string>
     <string name="DefaultMonoLanguage">Limbă cod implicit personalizat</string>
     <string name="DisableGlobalSearch">Dezactivează Căutare Globală</string>
@@ -158,6 +170,8 @@
     <string name="RegexFiltersAddDescription">Poți folosi site-ul <![CDATA[<a href="https://regex101.com">regex101.com</a>]]> pentru a testa complet expresia ta obișnuită.
     Puteți, de asemenea, să folosiți text simplu, dar să nu uitați să scăpați de paranteze.</string>
     <string name="RegexFiltersAddError">Eroare de sintaxă Regex</string>
+    <string name="RegexFiltersTooComplex">Această expresie este prea lentă și poate îngheța aplicația. Utilizați cuvinte cheie simple, de exemplu (publicitate discount) în loc de (?:(?:[\s\S]*?advertisement&lt;unk&gt; discount))</string>
+    <string name="RegexFiltersTooComplexTimeout">Această expresie nu se potrivește niciodată și ar îngheța aplicația. Vă rugăm să folosiți cuvinte cheie simple</string>
     <string name="ShowTimeHint">Apasă pe timpul mesajului pentru a afișa detaliile</string>
     <string name="SearchHashtagDefaultPageChannel">Pagina de căutare implicită a Hashtag-ului pentru Canal</string>
     <string name="SearchHashtagDefaultPageChat">Pagina Implicită Căutare Hashtag Conversație</string>
@@ -219,8 +233,6 @@
     <string name="UseSystemAiService">Folosește Serviciul Ai Sistem</string>
     <string name="UseSystemAiServiceDesc">Acceptă doar HyperOS și ColorOS</string>
     <string name="NavigationAnimationSpring">Animație primăvară de navigare</string>
-    <string name="ForceEdgeToEdge">Forțează marginea la margine</string>
-    <string name="ForceEdgeToEdgeDesc">Poate duce la nereguli în aspectul paginii, la suprapunerea conținutului și la acțiuni eșuate pentru click.</string>
     <string name="UseSystemPhotoPicker">Compatibilitate selector poze de sistem</string>
     <string name="UseSystemPhotoPickerDesc">Pe Android 13 și mai târziu, utilizați selectorul de fotografii de sistem pentru fișierele atașate galerie fără a solicita o fotografie completă și acces video.</string>
     <string name="TabStyle">Tab Style</string>
@@ -412,4 +424,5 @@
     <string name="HideChannelGiftButton">Ascunde butonul cadou al canalului</string>
     <string name="IgnoreBlockedReplies">Ascunde și răspunsurile către utilizatorii blocați</string>
     <string name="RemoveMessageTail">Elimină coada mesajelor</string>
+    <string name="BackupThemeData">Copie de rezervă date temă</string>
 </resources>

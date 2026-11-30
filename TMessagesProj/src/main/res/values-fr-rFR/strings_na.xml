@@ -41,12 +41,24 @@
     <string name="ShowPremiumAvatarAnimation">Afficher l\'animation de l\'avatar premium</string>
     <string name="AlwaysSaveChatOffset">AlwaysSaveChatOffset</string>
     <string name="AutoReplaceRepeat">Remplacer automatiquement la répétition pour répéter en tant que copie</string>
-    <string name="AppIconGoogle">Google</string>
-    <string name="AppIconColorful">Coloré</string>
+    <string name="AppIconGoogle">Coloré</string>
+    <string name="AppIconColorful">Vif</string>
     <string name="AppIconNiello">Niello</string>
     <string name="AppIconBlue">Bleu</string>
     <string name="AppIconDarkBlue">Bleu foncé</string>
     <string name="AppIconBlurBlue">Bleu flou</string>
+    <string name="AppIconOutline">Contour</string>
+    <string name="AppIconBlockGoogle">Bloc Coloré</string>
+    <string name="AppIconGlassDefault">Verre par défaut</string>
+    <string name="AppIconGlassGoogle">Verre coloré</string>
+    <string name="AppIconGlassDarkGreen">Verre foncé</string>
+    <string name="AppIconGlassNiello">Niello en verre</string>
+    <string name="AppIconGlassBlue">Bleu Verre</string>
+    <string name="AppIconGlassDarkBlue">Bleu foncé en verre</string>
+    <string name="AppIconGlassBlurBlue">Bleu flou de verre</string>
+    <string name="AppIconBlack">Verre sombre</string>
+    <string name="AppIconBlockBlack">Bloc de verre noir</string>
+    <string name="AppIconBlockPurple">Bloc de verre violet</string>
     <string name="AutoInsertGIFCaption">Insérer automatiquement la légende avant l\'envoi du GIF</string>
     <string name="DefaultMonoLanguage">Langue du code par défaut personnalisée</string>
     <string name="DisableGlobalSearch">Désactiver la recherche globale</string>
@@ -158,6 +170,8 @@
     <string name="RegexFiltersAddDescription">You can use site <![CDATA[<a href="https://regex101.com">regex101.com</a>]]> to fully test your regular expression.
     You can also use plain text, but don\'t forget to escape brackets.</string>
     <string name="RegexFiltersAddError">Erreur de syntaxe Regex</string>
+    <string name="RegexFiltersTooComplex">Cette expression est trop lente et peut bloquer l\'application. Veuillez utiliser des mots clés simples, par exemple (publicité|remise) au lieu de (?:[\s\S]*?advertisement|discount))</string>
+    <string name="RegexFiltersTooComplexTimeout">Cette expression ne termine jamais la correspondance et bloquerait l\'application. Veuillez utiliser des mots-clés simples à la place</string>
     <string name="ShowTimeHint">Cliquez sur l\'heure du message pour afficher les détails</string>
     <string name="SearchHashtagDefaultPageChannel">Page de recherche par défaut du canal cliqué sur Hashtag</string>
     <string name="SearchHashtagDefaultPageChat">Page de recherche par défaut pour les clics de chat</string>
@@ -219,8 +233,6 @@
     <string name="UseSystemAiService">Utiliser le service système Ai</string>
     <string name="UseSystemAiServiceDesc">Ne prend en charge que HyperOS et ColorOS</string>
     <string name="NavigationAnimationSpring">Animation du ressort de navigation</string>
-    <string name="ForceEdgeToEdge">Forcer l\'arête à l\'arête</string>
-    <string name="ForceEdgeToEdgeDesc">Peut entraîner des irrégularités de mise en page, des chevauchements de contenu et un échec des actions de clic.</string>
     <string name="UseSystemPhotoPicker">Compatibilité avec le sélecteur de photos du système</string>
     <string name="UseSystemPhotoPickerDesc">Sur Android 13 et plus tard, utilisez le sélecteur de photos système pour les pièces jointes de la galerie sans demander un accès complet aux photos et aux vidéos.</string>
     <string name="TabStyle">Tab Style</string>
@@ -412,4 +424,5 @@
     <string name="HideChannelGiftButton">Masquer le bouton cadeau de la chaîne</string>
     <string name="IgnoreBlockedReplies">Masquer également les réponses aux utilisateurs bloqués</string>
     <string name="RemoveMessageTail">Supprimer la queue du message</string>
+    <string name="BackupThemeData">Sauvegarder les données du thème</string>
 </resources>

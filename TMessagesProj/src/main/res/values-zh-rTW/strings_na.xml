@@ -41,24 +41,24 @@
     <string name="ShowPremiumAvatarAnimation">顯示 Premium 動態頭像</string>
     <string name="AlwaysSaveChatOffset">總是儲存聊天記錄的偏移量</string>
     <string name="AutoReplaceRepeat">自動替換復讀為無引用復讀</string>
-    <string name="AppIconGoogle">多彩</string>
-    <string name="AppIconColorful">繽紛</string>
+    <string name="AppIconGoogle">繽紛</string>
+    <string name="AppIconColorful">Vivid</string>
     <string name="AppIconNiello">黑金</string>
     <string name="AppIconBlue">藍色</string>
     <string name="AppIconDarkBlue">幾何藍色</string>
     <string name="AppIconBlurBlue">輕盈</string>
-    <string name="AppIconOutline">線條</string>
-    <string name="AppIconBlockGoogle">幾何多彩</string>
-    <string name="AppIconGlassDefault">玻璃預設</string>
-    <string name="AppIconGlassGoogle">玻璃多彩</string>
-    <string name="AppIconGlassDarkGreen">玻璃深翠</string>
-    <string name="AppIconGlassNiello">玻璃黑金</string>
-    <string name="AppIconGlassBlue">玻璃藍色</string>
-    <string name="AppIconGlassDarkBlue">玻璃幾何藍色</string>
-    <string name="AppIconGlassBlurBlue">玻璃輕盈</string>
-    <string name="AppIconBlack">玻璃暗黑</string>
-    <string name="AppIconBlockBlack">玻璃幾何黑</string>
-    <string name="AppIconBlockPurple">玻璃幾何紫</string>
+    <string name="AppIconOutline">Outline</string>
+    <string name="AppIconBlockGoogle">Block Colorful</string>
+    <string name="AppIconGlassDefault">Glass Default</string>
+    <string name="AppIconGlassGoogle">Glass Colorful</string>
+    <string name="AppIconGlassDarkGreen">Glass Dark Green</string>
+    <string name="AppIconGlassNiello">Glass Niello</string>
+    <string name="AppIconGlassBlue">Glass Blue</string>
+    <string name="AppIconGlassDarkBlue">Glass Dark Blue</string>
+    <string name="AppIconGlassBlurBlue">Glass Blur Blue</string>
+    <string name="AppIconBlack">Glass Dark</string>
+    <string name="AppIconBlockBlack">Glass Block Black</string>
+    <string name="AppIconBlockPurple">Glass Block Purple</string>
     <string name="AutoInsertGIFCaption">在 GIF 傳送時自動插入草稿</string>
     <string name="DefaultMonoLanguage">自訂預設語法高亮語言</string>
     <string name="DisableGlobalSearch">禁用全域性搜尋</string>
@@ -170,6 +170,8 @@
     <string name="RegexFiltersAddDescription">您可以使用網站 <![CDATA[<a href="https://regex101.com">regex101.com</a>]]> 來測試您的正則表達式。
     您也可以使用純文本，但請不要忘記使用轉義符號。</string>
     <string name="RegexFiltersAddError">正則表達式語法錯誤</string>
+    <string name="RegexFiltersTooComplex">This expression is too slow and may freeze the app. Please use simple keywords, for example (advertisement|discount) instead of (?:(?:[\s\S]*?advertisement|discount))</string>
+    <string name="RegexFiltersTooComplexTimeout">This expression never finishes matching and would freeze the app. Please use simple keywords instead</string>
     <string name="ShowTimeHint">點擊消息時間顯示詳細信息</string>
     <string name="SearchHashtagDefaultPageChannel">Channel Click Hashtag Default Search Page</string>
     <string name="SearchHashtagDefaultPageChat">Chat Click Hashtag Default Search Page</string>
@@ -231,8 +233,6 @@
     <string name="UseSystemAiService">Use System Ai Service</string>
     <string name="UseSystemAiServiceDesc">Only support HyperOS and ColorOS</string>
     <string name="NavigationAnimationSpring">Navigation spring animation</string>
-    <string name="ForceEdgeToEdge">Force edge to edge</string>
-    <string name="ForceEdgeToEdgeDesc">May result in page layout irregularities, content overlapping, and failure of click actions.</string>
     <string name="UseSystemPhotoPicker">系統照片選擇器相容模式</string>
     <string name="UseSystemPhotoPickerDesc">在 Android 13 及以上版本中，傳送相簿附件時使用系統照片選擇器，無需授予完整的照片和影片存取權限。</string>
     <string name="TabStyle">Tab Style</string>
@@ -424,4 +424,5 @@
     <string name="HideChannelGiftButton">隱藏頻道禮物按鈕</string>
     <string name="IgnoreBlockedReplies">同時隱藏回覆已封鎖使用者的訊息</string>
     <string name="RemoveMessageTail">Remove message tail</string>
+    <string name="BackupThemeData">Backup theme data</string>
 </resources>

@@ -233,8 +233,6 @@
     <string name="UseSystemAiService">使用系统 AI 服务</string>
     <string name="UseSystemAiServiceDesc">当前仅支持 HyperOS 和 ColorOS</string>
     <string name="NavigationAnimationSpring">页面切换弹簧动画</string>
-    <string name="ForceEdgeToEdge">强制无边框显示</string>
-    <string name="ForceEdgeToEdgeDesc">可能导致页面布局异常、内容重叠及点击失效</string>
     <string name="UseSystemPhotoPicker">系统照片选择器兼容模式</string>
     <string name="UseSystemPhotoPickerDesc">在 Android 13 及以上版本中，发送相册附件时使用系统照片选择器，无需授予完整的照片和视频访问权限。</string>
     <string name="TabStyle">文件夹标签样式</string>
@@ -417,13 +415,14 @@
     <string name="AdminActionsOnMentionLongPress">长按用户名显示管理操作</string>
     <string name="DeleteMessagesWhenRemovingMembers">移除成员时可删除其消息</string>
     <string name="BanOrDeleteMessages">封禁或删除消息</string>
-    <string name="StickerShape">貼圖形状</string>
+    <string name="StickerShape">贴纸形状</string>
     <string name="StickerShapeRounded">圆角</string>
-    <string name="StickerShapeRoundedMsg">留言</string>
-    <string name="ActionBar">操作栏</string>
+    <string name="StickerShapeRoundedMsg">消息</string>
+    <string name="ActionBar">顶栏</string>
     <string name="UserRestrictedBy">由 %1$s 限制</string>
     <string name="ChannelBottomButton">频道底栏按钮</string>
     <string name="HideChannelGiftButton">隐藏频道礼物按钮</string>
     <string name="IgnoreBlockedReplies">同时隐藏回复被拉黑用户的消息</string>
     <string name="RemoveMessageTail">删除消息底部小尾巴</string>
+    <string name="BackupThemeData">备份主题数据</string>
 </resources>

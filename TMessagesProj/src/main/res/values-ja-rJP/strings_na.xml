@@ -41,12 +41,24 @@
     <string name="ShowPremiumAvatarAnimation">プレミアムアバターのアニメーションを表示</string>
     <string name="AlwaysSaveChatOffset">常に保存のチャットオフセット</string>
     <string name="AutoReplaceRepeat">コピーとして繰り返しを自動置換する</string>
-    <string name="AppIconGoogle">Google</string>
-    <string name="AppIconColorful">カラフルな</string>
+    <string name="AppIconGoogle">カラフルな</string>
+    <string name="AppIconColorful">鮮やかに</string>
     <string name="AppIconNiello">Niello</string>
     <string name="AppIconBlue">青</string>
     <string name="AppIconDarkBlue">ダークブルー</string>
     <string name="AppIconBlurBlue">ぼかし青</string>
+    <string name="AppIconOutline">概要</string>
+    <string name="AppIconBlockGoogle">色鮮やかなブロック</string>
+    <string name="AppIconGlassDefault">ガラスのデフォルト</string>
+    <string name="AppIconGlassGoogle">色鮮やかなガラス</string>
+    <string name="AppIconGlassDarkGreen">ガラスの濃い緑</string>
+    <string name="AppIconGlassNiello">Glass Niello</string>
+    <string name="AppIconGlassBlue">ガラス ブルー</string>
+    <string name="AppIconGlassDarkBlue">ガラス ダークブルー</string>
+    <string name="AppIconGlassBlurBlue">ガラスのぼかし青</string>
+    <string name="AppIconBlack">ガラスのダーク</string>
+    <string name="AppIconBlockBlack">ガラスブロックブラック</string>
+    <string name="AppIconBlockPurple">ガラスブロックパープル</string>
     <string name="AutoInsertGIFCaption">GIF 送信前にキャプションを自動的に挿入する</string>
     <string name="DefaultMonoLanguage">カスタムデフォルトのコード言語</string>
     <string name="DisableGlobalSearch">グローバル検索を無効にする</string>
@@ -158,6 +170,8 @@
     <string name="RegexFiltersAddDescription">You can use site <![CDATA[<a href="https://regex101.com">regex101.com</a>]]> to fully test your regular expression.
     You can also use plain text, but don\'t forget to escape brackets.</string>
     <string name="RegexFiltersAddError">正規表現の構文エラー</string>
+    <string name="RegexFiltersTooComplex">この式は遅すぎるため、アプリをフリーズさせる可能性があります。(?:(?:[\s\S]*?adversement|discount) の代わりに、単純なキーワード（広告|割引）を使用してください。</string>
+    <string name="RegexFiltersTooComplexTimeout">この式は一致が終わらず、アプリを凍結します。代わりに単純なキーワードを使用してください</string>
     <string name="ShowTimeHint">詳細を表示するメッセージ時間をクリックしてください</string>
     <string name="SearchHashtagDefaultPageChannel">チャンネルをタップでハッシュタグのデフォルト検索ページ</string>
     <string name="SearchHashtagDefaultPageChat">チャットクリック ハッシュタグ デフォルト検索ページ</string>
@@ -219,8 +233,6 @@
     <string name="UseSystemAiService">システムAIサービスを使用する</string>
     <string name="UseSystemAiServiceDesc">HyperOSとColorOSのみをサポートします</string>
     <string name="NavigationAnimationSpring">ナビゲーションスプリングアニメーション</string>
-    <string name="ForceEdgeToEdge">エッジを強制する</string>
-    <string name="ForceEdgeToEdgeDesc">ページレイアウトの不規則性、コンテンツの重複、クリックアクションの失敗を引き起こす可能性があります。</string>
     <string name="UseSystemPhotoPicker">システム写真ピッカーの互換性</string>
     <string name="UseSystemPhotoPickerDesc">Android 13以降では、完全な写真とビデオアクセスを要求せずに、ギャラリーの添付ファイルにシステムフォトピッカーを使用します。</string>
     <string name="TabStyle">Tab Style</string>
@@ -412,4 +424,5 @@
     <string name="HideChannelGiftButton">チャンネルのギフトボタンを非表示</string>
     <string name="IgnoreBlockedReplies">ブロックしたユーザーへの返信も非表示</string>
     <string name="RemoveMessageTail">メッセージのテールを削除</string>
+    <string name="BackupThemeData">テーマデータのバックアップ</string>
 </resources>

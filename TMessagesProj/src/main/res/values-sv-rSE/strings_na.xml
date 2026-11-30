@@ -41,12 +41,24 @@
     <string name="ShowPremiumAvatarAnimation">Visa premiumavatar animation</string>
     <string name="AlwaysSaveChatOffset">AlwaysSaveChatOffset</string>
     <string name="AutoReplaceRepeat">Ersätt Repeat för att upprepa som kopia</string>
-    <string name="AppIconGoogle">Google</string>
-    <string name="AppIconColorful">Färgglad</string>
+    <string name="AppIconGoogle">Färgglad</string>
+    <string name="AppIconColorful">Levande</string>
     <string name="AppIconNiello">Niello</string>
     <string name="AppIconBlue">Blå</string>
     <string name="AppIconDarkBlue">Mörkblå</string>
     <string name="AppIconBlurBlue">Oskärpa Blå</string>
+    <string name="AppIconOutline">Kontur</string>
+    <string name="AppIconBlockGoogle">Blockera färgglada</string>
+    <string name="AppIconGlassDefault">Glas standard</string>
+    <string name="AppIconGlassGoogle">Glas färgglad</string>
+    <string name="AppIconGlassDarkGreen">Mörkgrön glas</string>
+    <string name="AppIconGlassNiello">Glas Niello</string>
+    <string name="AppIconGlassBlue">Blå glas</string>
+    <string name="AppIconGlassDarkBlue">Mörkblå glas</string>
+    <string name="AppIconGlassBlurBlue">Blå glasoskärpa</string>
+    <string name="AppIconBlack">Mörk glas</string>
+    <string name="AppIconBlockBlack">Glasblock Svart</string>
+    <string name="AppIconBlockPurple">Glas Block Lila</string>
     <string name="AutoInsertGIFCaption">Sätt automatiskt in bildtext innan GIF skickar</string>
     <string name="DefaultMonoLanguage">Anpassat standardkodspråk</string>
     <string name="DisableGlobalSearch">Inaktivera global sökning</string>
@@ -158,6 +170,8 @@
     <string name="RegexFiltersAddDescription">Du kan använda webbplatsen <![CDATA[<a href="https://regex101.com">regex101.com</a>]]> för att testa ditt reguljära uttryck.
     Du kan också använda ren text, men glöm inte att fly parenteser.</string>
     <string name="RegexFiltersAddError">Regex syntaxfel</string>
+    <string name="RegexFiltersTooComplex">Detta uttryck är för långsamt och kan frysa appen. Använd enkla nyckelord, till exempel (annons&lt;unk&gt; rabatt) istället för (?:(?:[\s\S]*?advertisement&lt;unk&gt; discount))</string>
+    <string name="RegexFiltersTooComplexTimeout">Detta uttryck slutar aldrig matcha och skulle frysa appen. Använd enkla sökord istället</string>
     <string name="ShowTimeHint">Klicka på meddelandetid för att visa detaljer</string>
     <string name="SearchHashtagDefaultPageChannel">Kanal Klicka på Hashtag standard söksida</string>
     <string name="SearchHashtagDefaultPageChat">Chatt Klicka Hashtag standard söksida</string>
@@ -219,8 +233,6 @@
     <string name="UseSystemAiService">Använd tjänsten System Ai</string>
     <string name="UseSystemAiServiceDesc">Stöder endast HyperOS och ColorOS</string>
     <string name="NavigationAnimationSpring">Navigeringens fjäderanimering</string>
-    <string name="ForceEdgeToEdge">Tvinga kant till kant</string>
-    <string name="ForceEdgeToEdgeDesc">Kan resultera i sidan layout oegentligheter, innehåll överlappning, och fel i klickåtgärder.</string>
     <string name="UseSystemPhotoPicker">Kompatibilitet för systemfotopickare</string>
     <string name="UseSystemPhotoPickerDesc">På Android 13 och senare, använda systemet foto plockare för galleri bilagor utan att begära full foto och video tillgång.</string>
     <string name="TabStyle">Tab Style</string>
@@ -412,4 +424,5 @@
     <string name="HideChannelGiftButton">Dölj kanal presentknapp</string>
     <string name="IgnoreBlockedReplies">Dölj också svar till blockerade användare</string>
     <string name="RemoveMessageTail">Ta bort meddelande svans</string>
+    <string name="BackupThemeData">Säkerhetskopiera temadata</string>
 </resources>

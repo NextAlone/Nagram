@@ -41,12 +41,24 @@
     <string name="ShowPremiumAvatarAnimation">Vis Premium Avatar Animation</string>
     <string name="AlwaysSaveChatOffset">AlwaysSaveChatOffset</string>
     <string name="AutoReplaceRepeat">Gentag automatisk Gentag at gentage som kopi</string>
-    <string name="AppIconGoogle">Google</string>
-    <string name="AppIconColorful">Farverig</string>
+    <string name="AppIconGoogle">Farverig</string>
+    <string name="AppIconColorful">Levende</string>
     <string name="AppIconNiello">Niello</string>
     <string name="AppIconBlue">Blå</string>
     <string name="AppIconDarkBlue">Mørk Blå</string>
     <string name="AppIconBlurBlue">Slør Blå</string>
+    <string name="AppIconOutline">Kontur</string>
+    <string name="AppIconBlockGoogle">Blokér Farverig</string>
+    <string name="AppIconGlassDefault">Standard Glas</string>
+    <string name="AppIconGlassGoogle">Glas Farverige</string>
+    <string name="AppIconGlassDarkGreen">Glas Mørkegrøn</string>
+    <string name="AppIconGlassNiello">Glas Niello</string>
+    <string name="AppIconGlassBlue">Glas Blå</string>
+    <string name="AppIconGlassDarkBlue">Glas Mørkeblå</string>
+    <string name="AppIconGlassBlurBlue">Glas Blur Blå</string>
+    <string name="AppIconBlack">Glas Mørk</string>
+    <string name="AppIconBlockBlack">Glas Blok Sort</string>
+    <string name="AppIconBlockPurple">Glas Blok Lilla</string>
     <string name="AutoInsertGIFCaption">Indsæt billedtekst automatisk før GIF sender</string>
     <string name="DefaultMonoLanguage">Brugerdefineret standard kodesprog</string>
     <string name="DisableGlobalSearch">Deaktiver Global Søgning</string>
@@ -158,6 +170,8 @@
     <string name="RegexFiltersAddDescription">Du kan bruge <![CDATA[<a href="https://regex101.com">regex101.com</a>]]> til at teste dit regulære udtryk fuldt ud.
     Du kan også bruge almindelig tekst, men glem ikke at undslippe parenteser.</string>
     <string name="RegexFiltersAddError">Regex syntaksfejl</string>
+    <string name="RegexFiltersTooComplex">Dette udtryk er for langsomt og kan fryse appen. Brug enkle søgeord, for eksempel (reklame-rabat) i stedet for (?:(?:[\s\S]*?advertisement-discount))</string>
+    <string name="RegexFiltersTooComplexTimeout">Dette udtryk afslutter aldrig matchende og ville fryse app\'en. Brug simple søgeord i stedet</string>
     <string name="ShowTimeHint">Klik på beskedtid for at vise detaljer</string>
     <string name="SearchHashtagDefaultPageChannel">Kanal Klik Hashtag Standard Søgeside</string>
     <string name="SearchHashtagDefaultPageChat">Chat Klik Hashtag Standard Søgeside</string>
@@ -219,8 +233,6 @@
     <string name="UseSystemAiService">Brug System Ai Service</string>
     <string name="UseSystemAiServiceDesc">Understøtter kun HyperOS og ColorOS</string>
     <string name="NavigationAnimationSpring">Navigation fjeder animation</string>
-    <string name="ForceEdgeToEdge">Gennemtving kant til kant</string>
-    <string name="ForceEdgeToEdgeDesc">Kan resultere i fejl i sidelayout uregelmæssigheder, indhold overlapping, og fejl i klik handlinger.</string>
     <string name="UseSystemPhotoPicker">System fotovælger kompatibilitet</string>
     <string name="UseSystemPhotoPickerDesc">På Android 13 og senere, bruge systemet foto picker til galleri vedhæftede filer uden at anmode om fuld foto og video adgang.</string>
     <string name="TabStyle">Tab Style</string>
@@ -412,4 +424,5 @@
     <string name="HideChannelGiftButton">Skjul kanal gaveknap</string>
     <string name="IgnoreBlockedReplies">Skjul også svar til blokerede brugere</string>
     <string name="RemoveMessageTail">Fjern besked hale</string>
+    <string name="BackupThemeData">Sikkerhedskopiér temadata</string>
 </resources>

@@ -41,12 +41,24 @@
     <string name="ShowPremiumAvatarAnimation">Zobrazit animaci Prémiového avataru</string>
     <string name="AlwaysSaveChatOffset">AlwaysSaveChatOffset</string>
     <string name="AutoReplaceRepeat">Automaticky nahradit opakování jako kopírování</string>
-    <string name="AppIconGoogle">Google</string>
-    <string name="AppIconColorful">Barevné</string>
+    <string name="AppIconGoogle">Barevné</string>
+    <string name="AppIconColorful">Živý</string>
     <string name="AppIconNiello">Niello</string>
     <string name="AppIconBlue">Modrá</string>
     <string name="AppIconDarkBlue">Tmavě modrá</string>
     <string name="AppIconBlurBlue">Modré rozostření</string>
+    <string name="AppIconOutline">Obrys</string>
+    <string name="AppIconBlockGoogle">Barevný blok</string>
+    <string name="AppIconGlassDefault">Výchozí sklo</string>
+    <string name="AppIconGlassGoogle">Barevné sklo</string>
+    <string name="AppIconGlassDarkGreen">Skleněná tmavě zelená</string>
+    <string name="AppIconGlassNiello">Sklo Niello</string>
+    <string name="AppIconGlassBlue">Skleněná modrá</string>
+    <string name="AppIconGlassDarkBlue">Skleněná tmavě modrá</string>
+    <string name="AppIconGlassBlurBlue">Skleněné rozostření modrá</string>
+    <string name="AppIconBlack">Tmavé sklo</string>
+    <string name="AppIconBlockBlack">Černý skleněný blok</string>
+    <string name="AppIconBlockPurple">Fialový blok skla</string>
     <string name="AutoInsertGIFCaption">Automaticky vkládat titulek před odesláním GIF</string>
     <string name="DefaultMonoLanguage">Vlastní výchozí jazyk kódu</string>
     <string name="DisableGlobalSearch">Zakázat globální vyhledávání</string>
@@ -158,6 +170,8 @@
     <string name="RegexFiltersAddDescription">Můžete použít web <![CDATA[<a href="https://regex101.com">regex101.com</a>]]> a vyzkoušet váš regulární výraz.
     Můžete také použít prostý text, ale nezapomeňte uniknout závorky.</string>
     <string name="RegexFiltersAddError">Syntaktická chyba Regex</string>
+    <string name="RegexFiltersTooComplex">Tento výraz je příliš pomalý a může aplikaci zmrazit. Použijte prosím jednoduchá klíčová slova, například (reklama|sleva) namísto (?:(?:[\s\S]*?advertisement|discount))</string>
+    <string name="RegexFiltersTooComplexTimeout">Tento výraz nikdy nedokončí shodu a zmrazí aplikaci. Použijte prosím jednoduchá klíčová slova</string>
     <string name="ShowTimeHint">Pro zobrazení podrobností klikněte na čas zprávy</string>
     <string name="SearchHashtagDefaultPageChannel">Výchozí vyhledávací stránka Hashtag kliknutím na kanál</string>
     <string name="SearchHashtagDefaultPageChat">Výchozí stránka hledání kliknutím na hashtag</string>
@@ -219,8 +233,6 @@
     <string name="UseSystemAiService">Použít System Ai Service</string>
     <string name="UseSystemAiServiceDesc">Podpora pouze HyperOS a ColorOS</string>
     <string name="NavigationAnimationSpring">Animace pružiny navigace</string>
-    <string name="ForceEdgeToEdge">Vynutit okraj k hraně</string>
-    <string name="ForceEdgeToEdgeDesc">Může mít za následek nesrovnalosti rozložení stránek, překrývání obsahu a selhání akcí kliknutí.</string>
     <string name="UseSystemPhotoPicker">Kompatibilita se zvolením systémové fotografie</string>
     <string name="UseSystemPhotoPickerDesc">Na Androidu 13 a později použijte systémový výběr fotek pro galerie příloh bez požadavku plného přístupu k fotkám a videu.</string>
     <string name="TabStyle">Tab Style</string>
@@ -412,4 +424,5 @@
     <string name="HideChannelGiftButton">Skrýt dárkové tlačítko kanálu</string>
     <string name="IgnoreBlockedReplies">Také skrýt odpovědi pro blokované uživatele</string>
     <string name="RemoveMessageTail">Odstranit konec zprávy</string>
+    <string name="BackupThemeData">Zálohovat data motivu</string>
 </resources>

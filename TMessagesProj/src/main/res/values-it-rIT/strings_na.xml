@@ -41,12 +41,24 @@
     <string name="ShowPremiumAvatarAnimation">Mostra Animazione Avatar Premium</string>
     <string name="AlwaysSaveChatOffset">AlwaysSaveChatOffset</string>
     <string name="AutoReplaceRepeat">Sostituisci automaticamente ripeti per ripetere come copia</string>
-    <string name="AppIconGoogle">Google</string>
-    <string name="AppIconColorful">Colorato</string>
+    <string name="AppIconGoogle">Colorato</string>
+    <string name="AppIconColorful">Vivido</string>
     <string name="AppIconNiello">Niello</string>
     <string name="AppIconBlue">Blu</string>
     <string name="AppIconDarkBlue">Blu Scuro</string>
     <string name="AppIconBlurBlue">Blu Sfocatura</string>
+    <string name="AppIconOutline">Contorno</string>
+    <string name="AppIconBlockGoogle">Blocco Colorato</string>
+    <string name="AppIconGlassDefault">Vetro Predefinito</string>
+    <string name="AppIconGlassGoogle">Vetro Colorato</string>
+    <string name="AppIconGlassDarkGreen">Verde Scuro Di Vetro</string>
+    <string name="AppIconGlassNiello">Niello Di Vetro</string>
+    <string name="AppIconGlassBlue">Blu Di Vetro</string>
+    <string name="AppIconGlassDarkBlue">Blu Scuro Di Vetro</string>
+    <string name="AppIconGlassBlurBlue">Blu Sfocatura Di Vetro</string>
+    <string name="AppIconBlack">Vetro Scuro</string>
+    <string name="AppIconBlockBlack">Blocco Di Vetro Nero</string>
+    <string name="AppIconBlockPurple">Blocco Di Vetro Viola</string>
     <string name="AutoInsertGIFCaption">Inserisci automaticamente la didascalia prima dell\'invio del GIF</string>
     <string name="DefaultMonoLanguage">Lingua di codice predefinita personalizzata</string>
     <string name="DisableGlobalSearch">Disabilita Ricerca Globale</string>
@@ -158,6 +170,8 @@
     <string name="RegexFiltersAddDescription">Puoi usare il sito <![CDATA[<a href="https://regex101.com">regex101.com</a>]]> per testare completamente la tua espressione regolare.
     È anche possibile utilizzare il testo semplice, ma non dimenticare di sfuggire alle parentesi.</string>
     <string name="RegexFiltersAddError">Errore di sintassi Regex</string>
+    <string name="RegexFiltersTooComplex">Questa espressione è troppo lenta e può congelare l\'app. Si prega di utilizzare parole chiave semplici, per esempio (pubblicità sconto) invece di (?:(?:[\s\S]*?advertisement&lt;unk&gt; sconto))</string>
+    <string name="RegexFiltersTooComplexTimeout">Questa espressione non finisce mai con la corrispondenza e congelerebbe l\'app. Si prega di utilizzare parole chiave semplici invece</string>
     <string name="ShowTimeHint">Fare clic sull\'ora del messaggio per visualizzare i dettagli</string>
     <string name="SearchHashtagDefaultPageChannel">Pagina Di Ricerca Predefinita Hashtag Click Canale</string>
     <string name="SearchHashtagDefaultPageChat">Clicca Su Hashtag Pagina Di Ricerca Predefinita</string>
@@ -219,8 +233,6 @@
     <string name="UseSystemAiService">Usa Il Servizio Di System Ai</string>
     <string name="UseSystemAiServiceDesc">Supporta solo HyperOS e ColorOS</string>
     <string name="NavigationAnimationSpring">Animazione primavera navigazione</string>
-    <string name="ForceEdgeToEdge">Forza bordo al bordo</string>
-    <string name="ForceEdgeToEdgeDesc">Può causare irregolarità nel layout della pagina, sovrapposizione di contenuti e fallimento delle azioni di clic.</string>
     <string name="UseSystemPhotoPicker">Compatibilità foto di sistema</string>
     <string name="UseSystemPhotoPickerDesc">Su Android 13 e successivamente, utilizzare il selettore di foto di sistema per gli allegati galleria senza richiedere l\'accesso completo di foto e video.</string>
     <string name="TabStyle">Stile pannelli</string>
@@ -412,4 +424,5 @@
     <string name="HideChannelGiftButton">Nascondi pulsante regalo canale</string>
     <string name="IgnoreBlockedReplies">Nascondi anche le risposte agli utenti bloccati</string>
     <string name="RemoveMessageTail">Rimuovi coda messaggio</string>
+    <string name="BackupThemeData">Backup dei dati del tema</string>
 </resources>
