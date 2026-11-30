@@ -27,7 +27,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Stack;
 
-import xyz.nextalone.nagram.helper.ColorOsHelper;
 import xyz.nextalone.nagram.ui.Components.InputTextAnimation;
 
 public class EditTextEffects extends EditText {
@@ -318,7 +317,9 @@ public class EditTextEffects extends EditText {
                 !Build.MANUFACTURER.toLowerCase().contains("huawei") &&
                 !Build.MANUFACTURER.toLowerCase().contains("alps") &&
                 !Build.MANUFACTURER.toLowerCase().contains("vivo") &&
-                !ColorOsHelper.INSTANCE.isColorOS()
+                !Build.MANUFACTURER.toLowerCase().contains("oppo") &&
+                !Build.MANUFACTURER.toLowerCase().contains("oneplus") &&
+                !Build.MANUFACTURER.toLowerCase().contains("realme")
             ) && (
                 Build.MODEL == null ||
                 !Build.MODEL.toLowerCase().contains("mediapad")

@@ -84,7 +84,7 @@ public interface IMapsProvider {
         void setTag(Object tag);
         LatLng getPosition();
         void setPosition(LatLng latLng);
-        void setRotation(int rotation);
+        void setRotation(float rotation);
         void setIcon(Resources resources, Bitmap bitmap);
         void setIcon(Resources resources, int resId);
         void remove();

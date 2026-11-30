@@ -509,7 +509,7 @@ public class LibreMapsProvider implements IMapsProvider {
         private final MapPin pin;
         private Object tag;
         private LatLng position;
-        private int rotation;
+        private float rotation;
         private android.graphics.drawable.Drawable icon;
         private final java.util.concurrent.atomic.AtomicReference<LibreMarkerOptions> optionsRef;
 
@@ -542,7 +542,7 @@ public class LibreMapsProvider implements IMapsProvider {
         }
 
         @Override
-        public void setRotation(int rotation) {
+        public void setRotation(float rotation) {
             this.rotation = rotation;
             pin.setRotation(rotation);
         }
