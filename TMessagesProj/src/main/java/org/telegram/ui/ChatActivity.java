@@ -10717,6 +10717,7 @@ public class ChatActivity extends BaseFragment implements
     private void updateSideButtonsForAttach() {
         if (chatActivityEnterView == null) return;
         chatActivityEnterView.setSideButtonsForAttach(isAttachInSideButtons() ? sideControlsButtonsLayout : null);
+        chatActivityEnterView.setSideButtonsForNaMenu(NekoConfig.useChatAttachMediaMenu.Bool() ? sideControlsButtonsLayout : null);
         final boolean sidebarAttach = isSidebarAttach();
         if (lastSidebarAttach != sidebarAttach) {
             lastSidebarAttach = sidebarAttach;
@@ -51132,6 +51133,10 @@ public class ChatActivity extends BaseFragment implements
                 chatAttachAlert.setEditingMessageObject(0, null);
             }
             openAttachMenu();
+        } else if (buttonId == ChatActivitySideControlsButtonsLayout.BUTTON_NA_MENU) {
+            if (chatActivityEnterView != null) {
+                chatActivityEnterView.onMenuClick(v, true);
+            }
         }
     }
 

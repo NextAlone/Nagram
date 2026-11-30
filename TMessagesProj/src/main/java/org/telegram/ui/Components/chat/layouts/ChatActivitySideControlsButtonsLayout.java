@@ -34,8 +34,9 @@ public class ChatActivitySideControlsButtonsLayout extends FrameLayout implement
     public static final int BUTTON_POLL_VOTES = 4;
     public static final int BUTTON_SEARCH_DOWN = 5;
     public static final int BUTTON_SEARCH_UP = 6;
+    public static final int BUTTON_NA_MENU = 7;
 
-    private static final int BUTTONS_COUNT = 7;
+    private static final int BUTTONS_COUNT = 8;
 
     private static final int ANIMATOR_ID_VISIBILITY = 1;
     private static final int ANIMATOR_ID_COUNTER_VISIBILITY = 2;
@@ -47,7 +48,8 @@ public class ChatActivitySideControlsButtonsLayout extends FrameLayout implement
         R.drawable.reactionbutton,
         R.drawable.menu_poll_notify,
         R.drawable.pagedown,
-        R.drawable.pagedown
+        R.drawable.pagedown,
+        R.drawable.ic_ab_other,
     };
 
     private final String[] buttonDescriptions = new String[] {
@@ -57,7 +59,8 @@ public class ChatActivitySideControlsButtonsLayout extends FrameLayout implement
         LocaleController.getString(R.string.AccDescrReactionMentionDown),
         LocaleController.getString(R.string.AccDescrPollVotesMentionDown),
         LocaleController.getString(R.string.AccDescrSearchPrev),
-        LocaleController.getString(R.string.AccDescrSearchNext)
+        LocaleController.getString(R.string.AccDescrSearchNext),
+        LocaleController.getString(R.string.UseChatAttachEnterMenu),
     };
 
     private final Theme.ResourcesProvider resourcesProvider;
@@ -214,17 +217,17 @@ public class ChatActivitySideControlsButtonsLayout extends FrameLayout implement
 
             final BoolAnimator visibilityAnimator = new BoolAnimator(
                 (buttonId << 16) | ANIMATOR_ID_VISIBILITY, this,
-                buttonId == BUTTON_ATTACH ? CubicBezierInterpolator.EASE_OUT_QUINT : AnimatorUtils.DECELERATE_INTERPOLATOR,
-                buttonId == BUTTON_ATTACH ? 300 : 280
+                isAttachButton(buttonId) ? CubicBezierInterpolator.EASE_OUT_QUINT : AnimatorUtils.DECELERATE_INTERPOLATOR,
+                isAttachButton(buttonId) ? 300 : 280
             );
 
             final BoolAnimator counterVisibilityAnimator = new BoolAnimator(
                 (buttonId << 16) | ANIMATOR_ID_COUNTER_VISIBILITY, this,
-                buttonId == BUTTON_ATTACH ? CubicBezierInterpolator.EASE_OUT_QUINT : AnimatorUtils.DECELERATE_INTERPOLATOR,
-                buttonId == BUTTON_ATTACH ? 300 : 280);
+                isAttachButton(buttonId) ? CubicBezierInterpolator.EASE_OUT_QUINT : AnimatorUtils.DECELERATE_INTERPOLATOR,
+                isAttachButton(buttonId) ? 300 : 280);
 
             int size = 56, iconSize = 48;
-            if (buttonId == BUTTON_ATTACH) {
+            if (isAttachButton(buttonId)) {
                 size = 50;
                 iconSize = 32;
             }
@@ -300,5 +303,9 @@ public class ChatActivitySideControlsButtonsLayout extends FrameLayout implement
         public int count = 0;
         public boolean loading = false;
         public boolean enabled = true;
+    }
+
+    private boolean isAttachButton(int buttonId) {
+        return buttonId == BUTTON_ATTACH || buttonId == BUTTON_NA_MENU;
     }
 }
