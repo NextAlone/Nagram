@@ -26,6 +26,7 @@ default:
 .fetch-status: &fetch-status |
   sed -i -E 's#https://github\.com/[^/]+/#https://gitlab.com/xtao-labs/mirrors/#g' .gitmodules
   sed -i 's|https://chromium\.googlesource\.com/libyuv/libyuv|https://gitlab.com/xtao-labs/mirrors/libyuv.git|g' .gitmodules
+  sed -i 's|https://chromium\.googlesource\.com/chromium/deps/libsrtp|https://gitlab.com/xtao-labs/mirrors/libsrtp.git|g' .gitmodules
   bash bin/scripts/submodule.sh
 
 .setup-ccache: &setup-ccache |
