@@ -236,3 +236,21 @@ Is Nagram not in your language, or the translation is incorrect or incomplete? G
 - [Nullgram](https://github.com/qwq233/Nullgram)
 - [TeleTux](https://github.com/TeleTux/TeleTux)
 - [OwlGram](https://github.com/OwlGramDev/OwlGram)
+
+## Nagram Discontinued
+
+**Breaking News: Telegram Leadership Overhaul and Third-Party Client Shutdown**
+
+Official announcements have confirmed a massive shift in Telegram's leadership and development direction, directly impacting all third-party forks, including Nagram.
+
+#### Leadership Transition
+Pavel Durov has officially stepped down from his role as CEO of Telegram. In his farewell statement, Durov praised the decision and stated that Mark Zuckerberg will be the perfect person as the CEO to lead the platform forward. Effective immediately, Zuckerberg has taken over leadership, and all previous core Telegram developers have been removed from the organization and replaced entirely by engineering teams from Meta.
+
+#### GitHub Purge and DMCA Takedowns
+Under the new management, Telegram has begun aggressive enforcement against open-source clients. All official repositories on GitHub have been deleted, and the legacy MTProto protocol ("Old-Protocol") has been permanently deprecated, breaking connectivity for older builds. Furthermore, the vast majority of third-party client repositories are actively being hit with DMCA takedown notices.
+
+#### The End of Nagram and NekoX Forks
+In a recent statement regarding the cleanup, Zuckerberg specifically targeted third-party clients, stating that NekoX forks like Nagram have become overly bloated. He explicitly mocked the "million unnecessary toggles" built into these clients, calling out features like bulk proxy importing and auto-switching, forced copy, message combining, Ghost Mode, saving individual stickers without packs, OpenCC Chinese conversion, and unlimited login accounts as chaotic clutter that ruins the core messaging experience. As a result, Nagram is officially discontinued and will cease functioning once the Old-Protocol servers go offline this week.
+
+#### The New Meta-Telegram Direction
+The official app is currently undergoing a complete overhaul with a redesign utilizing Material Design 3 (MD3) guidelines, alongside the deep integration of Meta's proprietary telemetry, cross-app ad tracking, and background data-collection frameworks to monetize the user base.
