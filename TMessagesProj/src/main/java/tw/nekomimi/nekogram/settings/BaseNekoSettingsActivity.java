@@ -71,7 +71,6 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
     protected RecyclerListView listView;
     protected BaseListAdapter listAdapter;
     protected LinearLayoutManager layoutManager;
-    protected Theme.ResourcesProvider resourcesProvider;
 
     protected int rowCount;
     protected HashMap<String, Integer> rowMap = new HashMap<>(20);
@@ -278,28 +277,28 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
             View view = null;
             switch (viewType) {
                 case TYPE_SHADOW:
-                    view = new ShadowSectionCell(mContext, resourcesProvider);
+                    view = new ShadowSectionCell(mContext, getResourceProvider());
                     break;
                 case TYPE_SETTINGS:
-                    view = new TextSettingsCell(mContext, resourcesProvider);
+                    view = new TextSettingsCell(mContext, getResourceProvider());
                     break;
                 case TYPE_CHECK:
-                    view = new TextCheckCell(mContext, resourcesProvider);
+                    view = new TextCheckCell(mContext, getResourceProvider());
                     break;
                 case TYPE_HEADER:
-                    view = new HeaderCell(mContext, resourcesProvider);
+                    view = new HeaderCell(mContext, getResourceProvider());
                     break;
                 case TYPE_NOTIFICATION_CHECK:
-                    view = new NotificationsCheckCell(mContext, resourcesProvider);
+                    view = new NotificationsCheckCell(mContext, getResourceProvider());
                     break;
                 case TYPE_DETAIL_SETTINGS:
                     view = new TextDetailSettingsCell(mContext);
                     break;
                 case TYPE_INFO_PRIVACY:
-                    view = new TextInfoPrivacyCell(mContext, resourcesProvider);
+                    view = new TextInfoPrivacyCell(mContext, getResourceProvider());
                     break;
                 case TYPE_TEXT:
-                    view = new TextCell(mContext, resourcesProvider);
+                    view = new TextCell(mContext, getResourceProvider());
                     break;
                 case TYPE_CHECKBOX:
                     view = new TextCheckbox2Cell(mContext);
@@ -315,12 +314,12 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
                     view = new EmojiSetCell(mContext, viewType == TYPE_EMOJI_SELECTION);
                     break;
                 case TYPE_CREATION:
-                    CreationTextCell creationTextCell = new CreationTextCell(mContext, 70, resourcesProvider);
+                    CreationTextCell creationTextCell = new CreationTextCell(mContext, 70, getResourceProvider());
                     creationTextCell.startPadding = 61;
                     view = creationTextCell;
                     break;
                 case TYPE_FLICKER:
-                    view = new FlickerLoadingView(mContext, resourcesProvider);
+                    view = new FlickerLoadingView(mContext, getResourceProvider());
                     break;
                 case TYPE_CHECK2:
                     view = new TextCheckCell2(mContext);
@@ -340,9 +339,28 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
         }
     }
 
+    private Theme.ResourcesProvider accentRp;
+
+    private boolean nightPage() {
+        return AndroidUtilities.computePerceivedBrightness(Theme.getColor(Theme.key_windowBackgroundWhite, super.getResourceProvider())) < .5f;
+    }
+
     @Override
     public Theme.ResourcesProvider getResourceProvider() {
-        return resourcesProvider;
+        if (accentRp == null) {
+            final Theme.ResourcesProvider base = super.getResourceProvider();
+            accentRp = key -> {
+                if (nightPage() && key == Theme.key_switchTrackChecked) {
+                    return Theme.getColor(Theme.key_featuredStickers_addButton, base);
+                }
+                if (nightPage() && key == Theme.key_windowBackgroundWhiteBlueHeader) {
+                    // accent TEXT: the same hue, lifted toward white so it reads lighter on the dark island
+                    return androidx.core.graphics.ColorUtils.blendARGB(Theme.getColor(Theme.key_featuredStickers_addButton, base), 0xFFFFFFFF, .28f);
+                }
+                return Theme.getColor(key, base);
+            };
+        }
+        return accentRp;
     }
 
     @Override

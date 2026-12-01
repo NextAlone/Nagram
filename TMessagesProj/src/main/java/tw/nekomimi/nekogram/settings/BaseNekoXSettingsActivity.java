@@ -362,22 +362,22 @@ public class BaseNekoXSettingsActivity extends BaseFragment {
             View view = null;
             switch (viewType) {
                 case CellGroup.ITEM_TYPE_DIVIDER:
-                    view = new ShadowSectionCell(mContext);
+                    view = new ShadowSectionCell(mContext, getResourceProvider());
                     break;
                 case CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL:
-                    view = new TextSettingsCell(mContext);
+                    view = new TextSettingsCell(mContext, getResourceProvider());
                     break;
                 case CellGroup.ITEM_TYPE_TEXT_CHECK:
-                    view = new TextCheckCell(mContext);
+                    view = new TextCheckCell(mContext, getResourceProvider());
                     break;
                 case CellGroup.ITEM_TYPE_HEADER:
-                    view = new HeaderCell(mContext);
+                    view = new HeaderCell(mContext, getResourceProvider());
                     break;
                 case CellGroup.ITEM_TYPE_TEXT_DETAIL:
                     view = new TextDetailSettingsCell(mContext);
                     break;
                 case CellGroup.ITEM_TYPE_TEXT:
-                    view = new TextInfoPrivacyCell(mContext);
+                    view = new TextInfoPrivacyCell(mContext, getResourceProvider());
                     break;
             }
             return view;
@@ -393,6 +393,30 @@ public class BaseNekoXSettingsActivity extends BaseFragment {
 
             return new RecyclerListView.Holder(view);
         }
+    }
+
+    private Theme.ResourcesProvider accentRp;
+
+    private boolean nightPage() {
+        return AndroidUtilities.computePerceivedBrightness(Theme.getColor(Theme.key_windowBackgroundWhite, super.getResourceProvider())) < .5f;
+    }
+
+    @Override
+    public Theme.ResourcesProvider getResourceProvider() {
+        if (accentRp == null) {
+            final Theme.ResourcesProvider base = super.getResourceProvider();
+            accentRp = key -> {
+                if (nightPage() && key == Theme.key_switchTrackChecked) {
+                    return Theme.getColor(Theme.key_featuredStickers_addButton, base);
+                }
+                if (nightPage() && key == Theme.key_windowBackgroundWhiteBlueHeader) {
+                    // accent TEXT: the same hue, lifted toward white so it reads lighter on the dark island
+                    return androidx.core.graphics.ColorUtils.blendARGB(Theme.getColor(Theme.key_featuredStickers_addButton, base), 0xFFFFFFFF, .28f);
+                }
+                return Theme.getColor(key, base);
+            };
+        }
+        return accentRp;
     }
 
     @Override

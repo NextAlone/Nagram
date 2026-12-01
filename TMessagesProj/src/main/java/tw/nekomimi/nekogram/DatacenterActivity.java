@@ -237,7 +237,7 @@ public class DatacenterActivity extends BaseNekoSettingsActivity implements Noti
             });
             imageView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
 
-            textView = new LinkSpanDrawable.LinksTextView(context, resourcesProvider);
+            textView = new LinkSpanDrawable.LinksTextView(context, getResourceProvider());
             addView(textView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 36, 152, 36, 0));
             textView.setGravity(Gravity.CENTER_HORIZONTAL);
             textView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
