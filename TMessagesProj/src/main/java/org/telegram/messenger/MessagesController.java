@@ -22339,6 +22339,7 @@ public class MessagesController extends BaseController implements NotificationCe
 
     /** The news_feed app config: the News main tab offered to this user (else Contacts, and the optional Calls tab, as before it). */
     public boolean newsFeedAllowed() {
+        if (NaConfig.INSTANCE.getTestNewsFeed().Bool()) return true;
         final String v = config.newsFeed.get();
         if (v == null) return false;
         switch (v) {

@@ -108,6 +108,9 @@ import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
 
+import xyz.nextalone.nagram.NaConfig;
+import xyz.nextalone.nagram.ui.NewsActivityPatch;
+
 public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFragmentDelegate, NotificationCenter.NotificationCenterDelegate, WindowAnimatedInsetsProvider.Listener {
 
     private GlassSourceColor saveInterestsBlurSource;
@@ -185,6 +188,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         int caughtUpMessage = Utilities.random.nextInt(3);
         boolean loading, loaded, endReached, error, refreshPending, refreshing, retryRefresh;
         TL_feed.FeedPosition offset, readPosition;
+        NewsActivityPatch.NewsCursor newsCursor;
         Runnable readRunnable;
     }
 
@@ -211,6 +215,11 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             // An unloaded or refreshing feed will fetch these posts from the server.
             if (!state.loaded || state.loading && state.refreshing) return;
             ArrayList<MessageObject> messages = (ArrayList<MessageObject>) args[1];
+            if (NaConfig.INSTANCE.getTestNewsFeed().Bool()) {
+                // na: skip ArchivedChats
+                TLRPC.Dialog diaLog = getMessagesController().getDialog(dialogId);
+                if (diaLog != null && diaLog.folder_id == 1) return;
+            }
             // RecyclerView anchors to the first visible row, so posts inserted above it stay off-screen.
             boolean atTop = state.list != null && !state.list.canScrollVertically(-1);
             int added = 0;
@@ -654,6 +663,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         state.recs.clear();
         state.postIds.clear();
         state.emptyView = null;
+        state.newsCursor = null;
         state.loaded = false;
         state.error = false;
         state.endReached = false;
@@ -742,7 +752,10 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         state.error = false;
         update(state);
         TLObject request;
-        if (page == 0 || page == SEARCH) {
+        if (NaConfig.INSTANCE.getTestNewsFeed().Bool()) {
+            // 服务端未开放 feed.* 时，用 broadcasts_only 的全局搜索生成 News 数据流。
+            request = NewsActivityPatch.createNewsRequest(currentAccount, page == SEARCH ? query : "", PAGE_SIZE, refresh, state.newsCursor);
+        } else if (page == 0 || page == SEARCH) {
             TL_feed.TL_feed_getForYou req = new TL_feed.TL_feed_getForYou();
             req.limit = PAGE_SIZE;
             if (page == SEARCH) req.query = query;
@@ -770,7 +783,8 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             boolean cascade = refresh || !state.loaded;
             state.loaded = true;
             state.refreshing = false;
-            if (refresh && (response instanceof TL_feed.ForYouFeed || response instanceof TL_feed.TL_feedMessages)) {
+            boolean fresh = NaConfig.INSTANCE.getTestNewsFeed().Bool() ? NewsActivityPatch.isMessagesResponse(response) : response instanceof TL_feed.ForYouFeed || response instanceof TL_feed.TL_feedMessages;
+            if (refresh && fresh) {
                 state.items.clear();
                 state.messageKeys.clear();
                 state.albums.clear();
@@ -779,10 +793,21 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
                 state.emptyView = null;
                 state.caughtUpMessage = Utilities.random.nextInt(3);
                 state.offset = null;
+                state.newsCursor = null;
                 state.endReached = false;
             }
             int count = 0, added = 0;
-            if (response instanceof TL_feed.ForYouFeed) {
+            if (NaConfig.INSTANCE.getTestNewsFeed().Bool()) {
+                NewsActivityPatch.NewsResult result = NewsActivityPatch.parseNewsResult(response);
+                if (result != null) {
+                    cachePeers(result.users, result.chats);
+                    state.newsCursor = result.cursor;
+                    count = result.messages.size();
+                    for (TLRPC.Message message : result.messages) if (addMessage(state, message)) added++;
+                } else {
+                    state.error = true;
+                }
+            } else if (response instanceof TL_feed.ForYouFeed) {
                 TL_feed.ForYouFeed feed = (TL_feed.ForYouFeed) response;
                 Long recommendation = (feed.flags & 1) != 0 ? feed.recommendation_id : null;
                 cachePeers(feed.users, feed.chats);
@@ -824,7 +849,11 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             if (!state.error) {
                 // Recommendations are fresh batches, not fixed-size history pages.
                 // A short batch can still be followed by more recommendations.
-                state.endReached = page == 0 || page == SEARCH ? count == 0 : count < PAGE_SIZE || added == 0;
+                if (NaConfig.INSTANCE.getTestNewsFeed().Bool()) {
+                    state.endReached = count < PAGE_SIZE || added == 0;
+                } else {
+                    state.endReached = page == 0 || page == SEARCH ? count == 0 : count < PAGE_SIZE || added == 0;
+                }
             }
             cascade &= !state.error && state.list != null;
             // Unanimated so the item animator doesn't fight the cascade.
@@ -866,7 +895,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     }
 
     private void markVisibleRead(FeedState state) {
-        if (destroyed || state.list == null) return;
+        if (NaConfig.INSTANCE.getTestNewsFeed().Bool() || destroyed || state.list == null) return;
         int first = state.list.layoutManager.findFirstVisibleItemPosition();
         int last = state.list.layoutManager.findLastVisibleItemPosition();
         if (first < 0) return;
@@ -962,7 +991,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     }
 
     private void loadCategories() {
-        if (categoriesLoading || destroyed) return;
+        if (NaConfig.INSTANCE.getTestNewsFeed().Bool() || categoriesLoading || destroyed) return;
         categoriesLoading = true;
         categoriesError = false;
         int id = getConnectionsManager().sendRequest(new TL_feed.TL_feed_getInterestCategories(), (response, error) -> AndroidUtilities.runOnUIThread(() -> {
@@ -1179,7 +1208,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     private void showPostMenu(int page, FeedItemCell cell, MessageObject message, ArrayList<MessageObject> album) {
         if (isRowMorphing(page, message) || fragmentView == null) return;
         // Added is the user's own channels; only recommendations take feedback.
-        boolean recommended = page != 1;
+        boolean recommended = !NaConfig.INSTANCE.getTestNewsFeed().Bool() && page != 1;
         ArrayList<MessageObject> messages = album != null && !album.isEmpty() ? album : new ArrayList<>(Collections.singletonList(message));
         ItemOptions options = ItemOptions.makeOptions(this, cell);
         if (recommended) {

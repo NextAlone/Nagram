@@ -426,4 +426,5 @@
     <string name="IgnoreBlockedReplies">Also hide replies to blocked users</string>
     <string name="RemoveMessageTail">Remove message tail</string>
     <string name="BackupThemeData">Backup theme data</string>
+    <string name="TestNewsFeed" translatable="false">Test News Feed</string>
 </resources>

@@ -1504,6 +1504,12 @@ object NaConfig {
             ConfigItem.configTypeBool,
             false
         )
+    val testNewsFeed =
+        addConfig(
+            "TestNewsFeed",
+            ConfigItem.configTypeBool,
+            false
+        )
 
     private fun addConfig(
         k: String,
