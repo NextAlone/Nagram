@@ -37,6 +37,7 @@ import org.telegram.messenger.BuildConfig;
 import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.CaptchaController;
 import org.telegram.messenger.EmuDetector;
+import org.telegram.messenger.FeedReports;
 import org.telegram.messenger.FileLoadOperation;
 import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.FileLog;
@@ -983,14 +984,11 @@ public class ConnectionsManager extends BaseController {
     }
 
     public static void onConnectionStateChanged(final int state, final int currentAccount) {
-        try {
-            AndroidUtilities.runOnUIThread(() -> {
-                getInstance(currentAccount).connectionState = state;
-                AccountInstance.getInstance(currentAccount).getNotificationCenter().postNotificationName(NotificationCenter.didUpdateConnectionState);
-            });
-        } catch (Exception e) {
-            FileLog.e(e);
-        }
+        AndroidUtilities.runOnUIThread(() -> {
+            getInstance(currentAccount).connectionState = state;
+            FeedReports.connectionChanged(currentAccount, state); // reads in flight at a drop (O7)
+            AccountInstance.getInstance(currentAccount).getNotificationCenter().postNotificationName(NotificationCenter.didUpdateConnectionState);
+        });
     }
 
     public static boolean reseting;
@@ -1108,7 +1106,7 @@ public class ConnectionsManager extends BaseController {
     }
 
     public static void onInternalPushReceived(final int currentAccount) {
-        if (MessagesController.getInstance(currentAccount).backgroundConnection) {
+        if (MessagesController.getInstance(currentAccount).config.backgroundConnection.get()) {
             KeepAliveJob.startJob();
         }
     }

@@ -320,6 +320,7 @@ public class ApplicationLoader extends Application {
         }
         Utilities.stageQueue.postRunnable(() -> {
             SendMessagesHelper.getInstance(account).checkUnsentMessages();
+            FeedReports.resume(account);
             ContactsController.getInstance(account).checkAppAccount();
             DownloadController.getInstance(account);
         });

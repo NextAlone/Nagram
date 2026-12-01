@@ -193,7 +193,6 @@ public class NekoConfig {
 
     public static ConfigItem enableStickerPin = addConfig("EnableStickerPin", configTypeBool, false);
     public static ConfigItem useMediaStreamInVoip = addConfig("UseMediaStreamInVoip", configTypeBool, false);
-    public static ConfigItem customAudioBitrate = addConfig("customAudioBitrate", configTypeInt, 32);
     public static ConfigItem disableGroupVoipAudioProcessing = addConfig("disableGroupVoipAudioProcessing", configTypeBool, false);
     public static ConfigItem enhancedFileLoader = addConfig("enhancedFileLoader", configTypeBool, false);
     public static ConfigItem useOSMDroidMap = addConfig("useOSMDroidMap", configTypeBool, false);
@@ -521,8 +520,6 @@ public class NekoConfig {
             enableStickerPin.setConfigBool(preferences.getBoolean("enableStickerPin", false));
         if (preferences.contains("useMediaStreamInVoip"))
             useMediaStreamInVoip.setConfigBool(preferences.getBoolean("useMediaStreamInVoip", false));
-        if (preferences.contains("customAudioBitrate"))
-            customAudioBitrate.setConfigInt(preferences.getInt("customAudioBitrate", 32));
         if (preferences.contains("disableGroupVoipAudioProcessing"))
             disableGroupVoipAudioProcessing.setConfigBool(preferences.getBoolean("disableGroupVoipAudioProcessing", false));
     }

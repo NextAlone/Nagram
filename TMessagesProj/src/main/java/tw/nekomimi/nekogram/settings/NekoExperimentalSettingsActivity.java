@@ -91,7 +91,6 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
     private final AbstractConfigCell useMediaStreamInVoipRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.useMediaStreamInVoip));
     private final AbstractConfigCell navigationAnimationSpringRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getNavigationAnimationSpring()));
     private final AbstractConfigCell useSystemPhotoPickerRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getUseSystemPhotoPicker(), LocaleController.getString(R.string.UseSystemPhotoPickerDesc)));
-    private final AbstractConfigCell customAudioBitrateRow = cellGroup.appendCell(new ConfigCellCustom("customGroupVoipAudioBitrate", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
     private final AbstractConfigCell divider0 = cellGroup.appendCell(new ConfigCellDivider());
     
     private final AbstractConfigCell header2 = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString("N_Config")));
@@ -259,48 +258,6 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
                             AndroidUtilities.runOnUIThread(() -> AlertsCreator.processError(currentAccount, error, this, req));
                         }
                     }));
-                } else if (position == cellGroup.rows.indexOf(customAudioBitrateRow)) {
-                    PopupBuilder builder = new PopupBuilder(view);
-                    int currentBitrate = NekoConfig.customAudioBitrate.Int();
-                    int selected = 0;
-                    if (currentBitrate == 64) selected = 1;
-                    if (currentBitrate == 128) selected = 2;
-                    if (currentBitrate == 192) selected = 3;
-                    if (currentBitrate == 256) selected = 4;
-                    if (currentBitrate == 320) selected = 5;
-                    builder.setSelectedItem(selected);
-                    builder.setItems(new String[]{
-                            "32 (" + LocaleController.getString("Default", R.string.Default) + ")",
-                            "64",
-                            "128",
-                            "192",
-                            "256",
-                            "320"
-                    }, (i, __) -> {
-                        switch (i) {
-                            case 0:
-                                NekoConfig.customAudioBitrate.setConfigInt(32);
-                                break;
-                            case 1:
-                                NekoConfig.customAudioBitrate.setConfigInt(64);
-                                break;
-                            case 2:
-                                NekoConfig.customAudioBitrate.setConfigInt(128);
-                                break;
-                            case 3:
-                                NekoConfig.customAudioBitrate.setConfigInt(192);
-                                break;
-                            case 4:
-                                NekoConfig.customAudioBitrate.setConfigInt(256);
-                                break;
-                            case 5:
-                                NekoConfig.customAudioBitrate.setConfigInt(320);
-                                break;
-                        }
-                        listAdapter.notifyItemChanged(position);
-                        return Unit.INSTANCE;
-                    });
-                    builder.show();
                 }
             }
         });
@@ -531,12 +488,6 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
                     } else if (holder.itemView instanceof TextSettingsCell) {
                         TextSettingsCell textCell = (TextSettingsCell) holder.itemView;
                         textCell.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
-                        if (position == cellGroup.rows.indexOf(customAudioBitrateRow)) {
-                            String value = String.valueOf(NekoConfig.customAudioBitrate.Int()) + "kbps";
-                            if (NekoConfig.customAudioBitrate.Int() == 32)
-                                value += " (" + LocaleController.getString(R.string.Default) + ")";
-                            textCell.setTextAndValue(LocaleController.getString(R.string.customGroupVoipAudioBitrate), value, divider);
-                        }
                     }
                 } else {
                     // Default binds

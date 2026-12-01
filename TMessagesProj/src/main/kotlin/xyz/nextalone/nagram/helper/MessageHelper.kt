@@ -642,8 +642,8 @@ object MessageHelper {
         if (context == null || TextUtils.isEmpty(address)) {
             return
         }
-        var baseUrl = MessagesController.getInstance(currentAccount).tonBlockchainExplorerUrl
-        if (TextUtils.isEmpty(baseUrl)) {
+        var baseUrl = MessagesController.getInstance(currentAccount).config.tonBlockchainExplorerUrl.get()
+        if (baseUrl == null || TextUtils.isEmpty(baseUrl)) {
             baseUrl = "https://gram.org/"
         } else if (!baseUrl.endsWith("/")) {
             baseUrl += "/";

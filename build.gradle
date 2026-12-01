@@ -6,18 +6,19 @@ buildscript {
         maven { url "https://plugins.gradle.org/m2/" }
     }
     dependencies {
-        classpath 'com.android.tools.build:gradle:8.13.2'
+        classpath 'com.android.tools.build:gradle:9.5.2'
         classpath 'com.google.gms:google-services:4.5.0'
-//        classpath 'com.huawei.agconnect:agcp:1.9.1.301'
+//        classpath 'com.huawei.agconnect:agcp:1.9.6.301'
         classpath 'com.google.firebase:firebase-crashlytics-gradle:3.0.8'
-        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:2.1.0"
+        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:2.2.10"
 
         //noinspection GradleDependency
-        classpath "io.sentry:sentry-android-gradle-plugin:6.26.0"
+        classpath "io.sentry:sentry-android-gradle-plugin:6.28.0"
         // db
-        classpath "io.objectbox:objectbox-gradle-plugin:5.4.2"
+        classpath "com.google.devtools.ksp:com.google.devtools.ksp.gradle.plugin:2.3.12"
+        classpath "io.objectbox:objectbox-gradle-plugin:6.0.0-rc"
         // json
-        classpath "org.jetbrains.kotlin:kotlin-serialization:2.1.0"
+        classpath "org.jetbrains.kotlin:kotlin-serialization:2.2.21"
     }
 }
 
@@ -34,25 +35,6 @@ subprojects {
         android {
             androidResources {
                 ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:!CVS:!thumbs.db:!picasa.ini:!*~:!optional:!licences:!*stmary*:!*eufb*'
-            }
-        }
-    }
-
-    if (project.projectDir.absolutePath.contains('/TMessagesProj_Modules/media/')) {
-        project.plugins.withId('com.android.library') {
-            project.android {
-                if (namespace == null) {
-                    def manifestFile = file("${project.projectDir}/src/main/AndroidManifest.xml")
-
-                    if (manifestFile.exists()) {
-                        def manifest = new XmlSlurper().parse(manifestFile)
-                        def manifestPackage = manifest.@package.text()
-
-                        if (manifestPackage) {
-                            namespace manifestPackage
-                        }
-                    }
-                }
             }
         }
     }

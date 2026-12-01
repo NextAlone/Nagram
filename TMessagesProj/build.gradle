@@ -4,14 +4,13 @@ import io.sentry.android.gradle.instrumentation.logcat.LogcatLevel
 import java.nio.file.Paths
 
 apply plugin: "com.android.application"
-apply plugin: "kotlin-android"
 apply plugin: "org.jetbrains.kotlin.plugin.serialization"
 apply plugin: "io.sentry.android.gradle"
+apply plugin: "com.google.devtools.ksp"
 apply plugin: "io.objectbox"
 
 apply plugin: 'org.telegram.build-plugin'
 apply plugin: 'org.telegram.build-app-plugin'
-apply plugin: 'xyz.nagram.auto-patch-plugin'
 apply plugin: 'idea'
 
 idea {
@@ -25,8 +24,9 @@ idea {
             file('jni/third_party/libvpx'),
             file('jni/third_party/libyuv'),
             file('jni/third_party/openh264'),
+            file('jni/third_party/libsrtp'),
+            file('jni/third_party/sframe'),
             file('jni/third_party/xiph'),
-            file('jni/third_party/wamr'),
             file('jni/third_party/libprisma'),
             file('jni/third_party/boost-regex'),
             file('jni/tgcalls'),
@@ -38,7 +38,7 @@ idea {
 }
 
 def verName = APP_VERSION_NAME
-def verCode = 1263
+def verCode = 1264
 
 
 def officialVer = APP_VERSION_NAME
@@ -109,217 +109,18 @@ if (nativeTarget == null) nativeTarget = ""
 
 def isWindows = System.getProperties().getProperty("os.name").toUpperCase().indexOf("WINDOWS") != -1
 
-android {
-    compileSdkVersion 36
-    buildToolsVersion '36.0.0'
-    ndkVersion rootProject.ext.ndkVersion // 27.2.12479018
-
-    defaultConfig.applicationId = "xyz.nextalone.nagram"
-
-    sourceSets {
-
-        main {
-            assets.srcDirs = ["src/main/assets"]
-        }
-
-        debug {
-            java {
-                srcDirs "src/main/java"
-            }
-        }
-
-        release {
-            java {
-                srcDirs "src/main/java"
-            }
-        }
-    }
-
-    externalNativeBuild {
-        cmake {
-            path "jni/CMakeLists.txt"
-        }
-    }
-
-    lintOptions {
-        disable 'MissingTranslation'
-        disable 'ExtraTranslation'
-        disable 'BlockedPrivateApi'
-    }
-
-    compileOptions {
-        sourceCompatibility JavaVersion.VERSION_11
-        targetCompatibility JavaVersion.VERSION_11
-
-        coreLibraryDesugaringEnabled true
-    }
-
-    splits {
-
-        abi {
-            if (targetTask.contains("fdroid")) {
-                enable false
-                universalApk true
-            } else {
-                enable true
-                reset()
-                universalApk false
-                if (!nativeTarget.isBlank()) {
-                    include nativeTarget
-                } else {
-                    include 'armeabi-v7a', 'arm64-v8a'
-                }
-            }
-        }
-
-    }
-
-    defaultConfig {
-        minSdkVersion 23
-        //noinspection ExpiredTargetSdkVersion,OldTargetApi
-        targetSdkVersion 36
-
-        versionName verName
-        versionCode verCode
-
-        def appId = "0"
-        def appHash = ""
-
-        //obtain your own keys at https://core.telegram.org/api/obtaining_api_id
-
-        if (properties != null) {
-            appId = properties.getProperty("TELEGRAM_APP_ID") ?: System.getenv("TELEGRAM_APP_ID") ?: appId
-            appHash = properties.getProperty("TELEGRAM_APP_HASH") ?: System.getenv("TELEGRAM_APP_HASH") ?: appHash
-        }
-
-        buildConfigField "String", "BUILD_VERSION_STRING", "\"" + verName + "\""
-        buildConfigField "long", "BUILD_TIMESTAMP", APP_BUILD_TIMESTAMP + ""
-        buildConfigField "String", "OFFICIAL_VERSION", "\"" + officialVer + "\""
-        buildConfigField "int", "OFFICIAL_VERSION_CODE", officialCode + ""
-        buildConfigField "int", "APP_ID", appId
-        buildConfigField "String", "APP_HASH", "\"" + appHash + "\""
-
-        externalNativeBuild {
-            cmake {
-                version '3.22.1'
-                arguments '-DANDROID_STL=c++_static', '-DANDROID_PLATFORM=android-23' //, '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON'
-                System.getenv('PATH').split(File.pathSeparator).any { path ->
-                    var file = Paths.get("${path}${File.separator}ccache${if (isWindows) ".exe" else ""}").toFile()
-                    if (file.exists()) {
-                        println("Using ccache ${file.getAbsolutePath()} isWindows ${isWindows}")
-                        arguments += "-DCMAKE_C_COMPILER_LAUNCHER=${file.getAbsolutePath()}"
-                        arguments += "-DCMAKE_CXX_COMPILER_LAUNCHER=${file.getAbsolutePath()}"
-                        arguments += "-DANDROID_CCACHE=${file.getAbsolutePath()}"
-                        return true
-                    }
-                }
-                targets 'tmessages.49', 'twidget'
-            }
-        }
-    }
-
-    bundle {
-        language {
-            enableSplit = false
-        }
-    }
-
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_11.toString()
-    }
-
-    testOptions {
-        unitTests.includeAndroidResources = true
-    }
-
-    androidResources {
-        noCompress += "pack"
-        localeFilters += ["zz"]
-    }
-
-    signingConfigs {
-        release {
-            storeFile project.file("release.keystore")
-            storePassword keystorePwd
-            keyAlias alias
-            keyPassword pwd
-            enableV1Signing true
-            enableV2Signing true
-            enableV3Signing true
-        }
-    }
-
-    buildTypes {
-        debug {
-            isDefault true
-            debuggable true
-            jniDebuggable true
-            multiDexEnabled true
-            signingConfig signingConfigs.release
-        }
-
-        release {
-            debuggable false
-            jniDebuggable false
-            minifyEnabled true
-            shrinkResources true
-            multiDexEnabled true
-            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
-            matchingFallbacks = ["release", "debug"]
-            signingConfig signingConfigs.release
-        }
-    }
-
-    flavorDimensions "version"
-
-    packagingOptions {
-        jniLibs {
-            excludes += ['/fabric/**', '/META-INF/native-image/**']
-            useLegacyPackaging true
-        }
-        resources {
-            excludes += ['/fabric/**', '/META-INF/*.version', '/META-INF/*.kotlin_module', '/META-INF/native-image/**', '/builddef.lst', '/*.txt', '/DebugProbesKt.bin', '/okhttp3/internal/publicsuffix/NOTICE']
-            excludes += ["META-INF/INDEX.LIST"]  // hutool
-        }
-    }
-
-    buildFeatures {
-        aidl true
-        buildConfig true
-    }
-
-    tasks.configureEach { task ->
-        if (task.name.startsWith("uploadCrashlyticsMappingFile")) {
-            task.enabled = false
-        } else if (task.name.contains("Crashlytics") && task.name.contains("NoGcm")) {
-            task.enabled = false
-        } else if (task.name.endsWith("GoogleServices") && task.name.contains("NoGcm")) {
-            task.enabled = false
-        } else if (task.name.contains("buildCMakeDebug") && nagram_build_args != null && nagram_build_args.contains("skip_buildCMakeDebug")) {
-            task.enabled = false
-        }
-    }
-
-    applicationVariants.configureEach { variant ->
-        variant.outputs.configureEach { output ->
-            String gramName = "Nagram"
-            String first = String.format("%s-v%s(%s)", gramName, versionName, versionCode)
-            String name = outputFileName.replace("TMessagesProj", first)
-            name = name.replace("-release", "")
-            outputFileName = name
-        }
-    }
-
-    namespace "org.telegram.messenger"
-}
-
 dependencies {
-    implementation "androidx.core:core-ktx:1.16.0"
-    implementation "androidx.palette:palette-ktx:1.0.0"
-    implementation "androidx.exifinterface:exifinterface:1.3.7"
-    implementation "androidx.dynamicanimation:dynamicanimation:1.0.0"
+    testImplementation 'junit:junit:4.13.2'
+    implementation 'androidx.core:core-ktx:1.16.0'
+    // Used directly (MutableIntList etc.). Since AGP 9 the compile classpath is no longer aligned
+    // with the runtime one, so the version that ships in the APK has to be declared here.
+    implementation 'androidx.collection:collection:1.4.2'
+    implementation 'androidx.palette:palette-ktx:1.0.0'
+    implementation 'androidx.exifinterface:exifinterface:1.3.6'
+    implementation 'androidx.dynamicanimation:dynamicanimation:1.0.0'
     implementation "androidx.sharetarget:sharetarget:1.2.0"
-    implementation "androidx.interpolator:interpolator:1.0.0"
+    implementation 'androidx.interpolator:interpolator:1.0.0'
+    implementation 'androidx.swiperefreshlayout:swiperefreshlayout:1.0.0'
     implementation 'androidx.biometric:biometric:1.1.0'
     implementation 'androidx.webkit:webkit:1.14.0'
 
@@ -377,12 +178,15 @@ dependencies {
         exclude group: 'ru.noties', module: 'jlatexmath-android'
     }
 
-    api project(":TMessagesProj_Modules:media3:media-lib-exoplayer")
-    api project(":TMessagesProj_Modules:media3:media-lib-exoplayer-dash")
-    api project(":TMessagesProj_Modules:media3:media-lib-exoplayer-hls")
-    api project(":TMessagesProj_Modules:media3:media-lib-decoder-ffmpeg")
-    api project(":TMessagesProj_Modules:media3:media-lib-session")
-    api project(':jlatexmath')
+    // Built from TMessagesProj_Modules/media (included build, see settings.gradle).
+    def media3Version = '1.11.1'
+    api "androidx.media3:media3-exoplayer:$media3Version"
+    api "androidx.media3:media3-exoplayer-dash:$media3Version"
+    api "androidx.media3:media3-exoplayer-hls:$media3Version"
+    api "androidx.media3:media3-decoder-ffmpeg:$media3Version"
+    api "androidx.media3:media3-session:$media3Version"
+    api project(':TMessagesProj_Modules:jlatexmath')
+    api project(':TMessagesProj_Modules:webrtc')
 
 //    implementation 'com.google.mlkit:translate:17.0.3'
 
@@ -432,6 +236,206 @@ dependencies {
     testImplementation "junit:junit:4.13.2"
     testImplementation "androidx.test:core:1.5.0"
     testImplementation "org.robolectric:robolectric:4.16.1"
+}
+
+android {
+    compileSdk 36
+    buildToolsVersion '36.0.0'
+    ndkVersion rootProject.ext.ndkVersion // 27.2.12479018
+
+    defaultConfig.applicationId = "xyz.nextalone.nagram"
+
+    sourceSets {
+
+        main {
+            assets.srcDirs = ["src/main/assets"]
+        }
+
+        debug {
+            java {
+                srcDirs "src/main/java"
+            }
+        }
+
+        release {
+            java {
+                srcDirs "src/main/java"
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path "jni/CMakeLists.txt"
+        }
+    }
+
+    // IWidgetEngine: the widget engine's isolated process (WidgetEngineService).
+    buildFeatures {
+        aidl true
+        buildConfig true
+    }
+
+    lint {
+        disable += ['MissingTranslation', 'ExtraTranslation', 'BlockedPrivateApi']
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+
+        coreLibraryDesugaringEnabled true
+    }
+
+    splits {
+
+        abi {
+            if (targetTask.contains("fdroid")) {
+                enable false
+                universalApk true
+            } else {
+                enable true
+                reset()
+                universalApk false
+                if (!nativeTarget.isBlank()) {
+                    include nativeTarget
+                } else {
+                    include 'armeabi-v7a', 'arm64-v8a'
+                }
+            }
+        }
+
+    }
+
+    defaultConfig {
+        minSdk 23
+
+        versionName verName
+        versionCode verCode
+
+        def appId = "0"
+        def appHash = ""
+
+        //obtain your own keys at https://core.telegram.org/api/obtaining_api_id
+
+        if (properties != null) {
+            appId = properties.getProperty("TELEGRAM_APP_ID") ?: System.getenv("TELEGRAM_APP_ID") ?: appId
+            appHash = properties.getProperty("TELEGRAM_APP_HASH") ?: System.getenv("TELEGRAM_APP_HASH") ?: appHash
+        }
+
+        buildConfigField "String", "BUILD_VERSION_STRING", "\"" + verName + "\""
+        buildConfigField "long", "BUILD_TIMESTAMP", APP_BUILD_TIMESTAMP + ""
+        buildConfigField "String", "OFFICIAL_VERSION", "\"" + officialVer + "\""
+        buildConfigField "int", "OFFICIAL_VERSION_CODE", officialCode + ""
+        buildConfigField "int", "APP_ID", appId
+        buildConfigField "String", "APP_HASH", "\"" + appHash + "\""
+
+        externalNativeBuild {
+            cmake {
+                version '3.22.1'
+                arguments '-DANDROID_STL=c++_static', '-DANDROID_PLATFORM=android-23' //, '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON'
+                System.getenv('PATH').split(File.pathSeparator).any { path ->
+                    var file = Paths.get("${path}${File.separator}ccache${if (isWindows) ".exe" else ""}").toFile()
+                    if (file.exists()) {
+                        println("Using ccache ${file.getAbsolutePath()} isWindows ${isWindows}")
+                        arguments += "-DCMAKE_C_COMPILER_LAUNCHER=${file.getAbsolutePath()}"
+                        arguments += "-DCMAKE_CXX_COMPILER_LAUNCHER=${file.getAbsolutePath()}"
+                        arguments += "-DANDROID_CCACHE=${file.getAbsolutePath()}"
+                        return true
+                    }
+                }
+                targets 'tmessages.49', 'twidget'
+            }
+        }
+    }
+
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
+
+    testOptions {
+        unitTests.includeAndroidResources = true
+    }
+
+    androidResources {
+        noCompress += "pack"
+        localeFilters += ["zz"]
+    }
+
+    signingConfigs {
+        release {
+            storeFile project.file("release.keystore")
+            storePassword keystorePwd
+            keyAlias alias
+            keyPassword pwd
+            enableV1Signing true
+            enableV2Signing true
+            enableV3Signing true
+        }
+    }
+
+    buildTypes {
+        debug {
+            isDefault true
+            debuggable true
+            jniDebuggable true
+            multiDexEnabled true
+            signingConfig signingConfigs.release
+        }
+
+        release {
+            debuggable false
+            jniDebuggable false
+            minifyEnabled true
+            shrinkResources true
+            multiDexEnabled true
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
+            matchingFallbacks = ["release", "debug"]
+            signingConfig signingConfigs.release
+        }
+    }
+
+    flavorDimensions "version"
+
+    packagingOptions {
+        jniLibs {
+            excludes += ['/fabric/**', '/META-INF/native-image/**']
+            useLegacyPackaging true
+        }
+        resources {
+            excludes += ['/fabric/**', '/META-INF/*.version', '/META-INF/*.kotlin_module', '/META-INF/native-image/**', '/builddef.lst', '/*.txt', '/DebugProbesKt.bin', '/okhttp3/internal/publicsuffix/NOTICE']
+            excludes += ["META-INF/INDEX.LIST"]  // hutool
+        }
+    }
+
+    tasks.configureEach { task ->
+        if (task.name.startsWith("uploadCrashlyticsMappingFile")) {
+            task.enabled = false
+        } else if (task.name.contains("Crashlytics") && task.name.contains("NoGcm")) {
+            task.enabled = false
+        } else if (task.name.endsWith("GoogleServices") && task.name.contains("NoGcm")) {
+            task.enabled = false
+        } else if (task.name.contains("buildCMakeDebug") && nagram_build_args != null && nagram_build_args.contains("skip_buildCMakeDebug")) {
+            task.enabled = false
+        }
+    }
+
+    namespace "org.telegram.messenger"
+}
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        variant.outputs.forEach { output ->
+            String first = String.format("Nagram-v%s(%s)", verName, verCode)
+            output.outputFileName.set(
+                    output.outputFileName.get()
+                            .replace("TMessagesProj", first)
+                            .replace("-release", "")
+            )
+        }
+    }
 }
 
 apply plugin: "com.google.gms.google-services"
