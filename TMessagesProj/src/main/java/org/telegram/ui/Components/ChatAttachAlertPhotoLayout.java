@@ -3815,6 +3815,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
                     selectedIds.add(photoEntry.imageId);
                 }
             }
+            savePhotoHighQualityDefault(highQualityEnabled);
 
             gridView.forAllChild(view -> {
                 if (view instanceof PhotoAttachPhotoCell) {
@@ -5761,6 +5762,12 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Activity.MODE_PRIVATE)
             .edit().putBoolean("photoLiveDefault", SharedConfig.photoLiveDefault = enable).apply();
         updateCells();
+    }
+
+    static void savePhotoHighQualityDefault(boolean highQuality) {
+        SharedConfig.photoHighQualityDefault = highQuality;
+        ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Activity.MODE_PRIVATE)
+            .edit().putBoolean("photoHighQualityDefault", highQuality).apply();
     }
 
     private void updateCells() {
