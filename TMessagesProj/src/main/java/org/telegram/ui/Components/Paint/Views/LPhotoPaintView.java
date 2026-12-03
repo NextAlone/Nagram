@@ -1570,7 +1570,6 @@ public class LPhotoPaintView extends SizeNotifierFrameLayoutPhoto implements IPh
             }
 
         }, false, false, false, resourcesProvider);
-        chatAttachAlert.drawNavigationBar = true;
         chatAttachAlert.setupPhotoPicker(LocaleController.getString(R.string.AddImage));
         chatAttachAlert.setDelegate(new ChatAttachAlert.ChatAttachViewDelegate() {
             long start;

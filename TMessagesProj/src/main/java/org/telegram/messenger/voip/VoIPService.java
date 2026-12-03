@@ -3353,7 +3353,7 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 					}
 					broadcastUnknownParticipants(taskPtr, unknown);
 				});
-			}, conference != null, type == CAPTURE_DEVICE_SCREEN ? CallAudioDevice.MODE_LEGACY : CallAudioDevice.getMode(currentAccount), GroupCallEngine.isReference(currentAccount),
+			}, conference != null, groupCall != null && groupCall.call != null && groupCall.call.rtmp_stream ? CallAudioDevice.getMediaMode() : CallAudioDevice.getMode(currentAccount), GroupCallEngine.isReference(currentAccount),
 				type == CAPTURE_DEVICE_SCREEN ? OpusDred.GroupSettings.NONE : OpusDred.forGroupCall(currentAccount));
 			tgVoip[type].setOnStateUpdatedListener((state, inTransition) -> updateConnectionState(type, state, inTransition));
 			if (type == CAPTURE_DEVICE_CAMERA) {
@@ -5090,16 +5090,8 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 	}
 
 	private void loadResources() {
-		if (NekoConfig.useMediaStreamInVoip.Bool()) {
-			currentStreamType = AudioManager.STREAM_MUSIC;
-			if (Build.VERSION.SDK_INT >= 21)
-				CallAudioDevice.setPlayoutUsage(AudioAttributes.USAGE_MEDIA);
-		} else {
-			currentStreamType = AudioManager.STREAM_VOICE_CALL;
-			if (Build.VERSION.SDK_INT >= 21)
-				CallAudioDevice.setPlayoutUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION);
-		}
-		CallAudioDevice.setPlayoutStreamType(currentStreamType);
+		currentStreamType = NekoConfig.useMediaStreamInVoip.Bool() ? AudioManager.STREAM_MUSIC : AudioManager.STREAM_VOICE_CALL;
+		CallAudioDevice.setPlayoutUsage(NekoConfig.useMediaStreamInVoip.Bool() ? AudioAttributes.USAGE_MEDIA : AudioAttributes.USAGE_VOICE_COMMUNICATION);
 		Utilities.globalQueue.postRunnable(() -> {
 			soundPool = new SoundPool(1, currentStreamType, 0);
 			spConnectingId = soundPool.load(this, R.raw.voip_connecting, 1);
@@ -5164,15 +5156,13 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 		}
 
 		if (Build.VERSION.SDK_INT >= 21) {
-			CallAudioDevice.setPlayoutUsage(hasRtmpStream() ? AudioAttributes.USAGE_MEDIA : AudioAttributes.USAGE_VOICE_COMMUNICATION);
-			CallAudioDevice.setPlayoutStreamType(hasRtmpStream() ? AudioManager.USE_DEFAULT_STREAM_TYPE : AudioManager.STREAM_VOICE_CALL);
+			CallAudioDevice.setPlayoutUsage(hasRtmpStream() || NekoConfig.useMediaStreamInVoip.Bool() ? AudioAttributes.USAGE_MEDIA : AudioAttributes.USAGE_VOICE_COMMUNICATION);
 		}
 
 		needPlayEndSound = true;
 		AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
 		if (!USE_CONNECTION_SERVICE) {
 			Utilities.globalQueue.postRunnable(() -> {
-				if(currentStreamType == AudioManager.STREAM_VOICE_CALL) {
 					try {
 						if (hasRtmpStream()) {
 						am.setMode(AudioManager.MODE_NORMAL);
@@ -5187,7 +5177,6 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 					} catch (Exception e) {
 						FileLog.e(e);
 					}
-				}
 				AndroidUtilities.runOnUIThread(() -> {
 					int focusResult = am.requestAudioFocus(VoIPService.this, AudioManager.STREAM_VOICE_CALL, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT);
 					hasAudioFocus = focusResult == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
