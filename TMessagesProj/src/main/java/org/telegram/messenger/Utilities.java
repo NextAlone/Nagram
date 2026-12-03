@@ -86,6 +86,7 @@ public class Utilities {
     public static native void generateQrBackdrop(Bitmap bitmap, Bitmap ringBitmap, float cell, int count, float[] geom, int[] colors, float[] wave);
     public static native boolean applySoftLight(Bitmap inputBitmap, Bitmap outputBitmap, int color);
     public static native boolean applyAlphaInvert(Bitmap inputBitmap, Bitmap outputBitmap, int intensity);
+    public static native boolean applyMultiply(Bitmap inputBitmap, Bitmap outputBitmap, float factor);
     public static native boolean expandAlphaToBlack(Bitmap inputBitmap, Bitmap outputBitmap);
     public static native boolean extractAlpha(Bitmap inputBitmap, Bitmap outputBitmap);
     public static native boolean copyBitmaps(Bitmap src, Bitmap dst);
@@ -421,18 +422,29 @@ public class Utilities {
                 (byte) value};
     }
 
+    // image keys hash file paths on every bind: MessageDigest.getInstance per call was a visible part of it
+    private static final ThreadLocal<java.security.MessageDigest> md5Digest = new ThreadLocal<>();
+    private static final char[] md5HexDigits = "0123456789abcdef".toCharArray();
+
     public static String MD5(String md5) {
         if (md5 == null) {
             return null;
         }
         try {
-            java.security.MessageDigest md = java.security.MessageDigest.getInstance("MD5");
-            byte[] array = md.digest(AndroidUtilities.getStringBytes(md5));
-            StringBuilder sb = new StringBuilder();
-            for (int a = 0; a < array.length; a++) {
-                sb.append(Integer.toHexString((array[a] & 0xFF) | 0x100).substring(1, 3));
+            java.security.MessageDigest md = md5Digest.get();
+            if (md == null) {
+                md = java.security.MessageDigest.getInstance("MD5");
+                md5Digest.set(md);
             }
-            return sb.toString();
+            // digest() resets the instance, so the thread's one is ready for the next call
+            byte[] array = md.digest(AndroidUtilities.getStringBytes(md5));
+            char[] hex = new char[array.length * 2];
+            for (int a = 0; a < array.length; a++) {
+                final int v = array[a] & 0xFF;
+                hex[a * 2] = md5HexDigits[v >>> 4];
+                hex[a * 2 + 1] = md5HexDigits[v & 0x0F];
+            }
+            return new String(hex);
         } catch (java.security.NoSuchAlgorithmException e) {
             FileLog.e(e);
         }
