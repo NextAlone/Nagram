@@ -2579,7 +2579,7 @@ public class FileLoadOperation {
                         requestedBytesCount -= requestInfo.chunkSize;
                         removePart(notRequestedBytesRanges, requestInfo.offset, requestInfo.offset + requestInfo.chunkSize);
                         return;
-                    } else if (FileRefController.isFileRefError(error.text)) {
+                    } else if (FileRefController.isFileRefError(error.text) || (!requestedReference && location instanceof TLRPC.TL_inputPeerPhotoFileLocation && FileRefController.isPeerPhotoRefError(error.text))) {
                         requestReference(requestInfo);
                         return;
                     } else if (request instanceof TLRPC.TL_upload_getCdnFile) {

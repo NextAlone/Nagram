@@ -624,6 +624,8 @@ public class FileRefController extends BaseController {
                 TLRPC.TL_channels_getChannels req = new TLRPC.TL_channels_getChannels();
                 req.id.add(MessagesController.getInputChannel(chat));
                 getConnectionsManager().sendRequest(req, (response, error) -> onRequestComplete(locationKey, parentKey, response, error, true, false));
+            } else {
+                onRequestComplete(locationKey, parentKey, null, null, false, false);
             }
         } else if (parentObject instanceof String) {
             String string = (String) parentObject;
@@ -739,6 +741,24 @@ public class FileRefController extends BaseController {
 
     private boolean isSameReference(byte[] oldRef, byte[] newRef) {
         return Arrays.equals(oldRef, newRef);
+    }
+
+    private static boolean isSamePeerPhotoLocation(TLRPC.InputFileLocation oldLoc, TLRPC.InputFileLocation newLoc) {
+        if (!(oldLoc instanceof TLRPC.TL_inputPeerPhotoFileLocation) || !(newLoc instanceof TLRPC.TL_inputPeerPhotoFileLocation)) {
+            return false;
+        }
+        TLRPC.TL_inputPeerPhotoFileLocation oldPhoto = (TLRPC.TL_inputPeerPhotoFileLocation) oldLoc;
+        TLRPC.TL_inputPeerPhotoFileLocation newPhoto = (TLRPC.TL_inputPeerPhotoFileLocation) newLoc;
+        if (oldPhoto.photo_id != newPhoto.photo_id || oldPhoto.big != newPhoto.big) {
+            return false;
+        }
+        if (oldPhoto.peer == null || newPhoto.peer == null || oldPhoto.peer.getClass() != newPhoto.peer.getClass()) {
+            return false;
+        }
+        return oldPhoto.peer.user_id == newPhoto.peer.user_id
+            && oldPhoto.peer.chat_id == newPhoto.peer.chat_id
+            && oldPhoto.peer.channel_id == newPhoto.peer.channel_id
+            && oldPhoto.peer.access_hash == newPhoto.peer.access_hash;
     }
 
     @SuppressWarnings("unchecked")
@@ -1014,7 +1034,13 @@ public class FileRefController extends BaseController {
             String oldRef = null;
             String newRef = null;
             if (locationReplacement != null) {
-                if (fromCache && isSameReference(fileLoadOperation.location.file_reference, locationReplacement.file_reference)) {
+                if (locationReplacement instanceof TLRPC.TL_inputPeerPhotoFileLocation && fileLoadOperation.location instanceof TLRPC.TL_inputPeerPhotoFileLocation) {
+                    if (isSamePeerPhotoLocation(fileLoadOperation.location, locationReplacement)) {
+                        fileLoadOperation.requestingReference = false;
+                        fileLoadOperation.onFail(false, 0);
+                        return true;
+                    }
+                } else if (fromCache && isSameReference(fileLoadOperation.location.file_reference, locationReplacement.file_reference)) {
                     return false;
                 }
                 if (BuildVars.LOGS_ENABLED) {
@@ -1360,20 +1386,32 @@ public class FileRefController extends BaseController {
                         } else if (object instanceof TLRPC.User) {
                             TLRPC.User user = (TLRPC.User) object;
                             result = getFileReference(user, requester.location, needReplacement, locationReplacement);
-                            if (cache && result != null) {
+                            boolean isPeerPhoto = requester.location instanceof TLRPC.TL_inputPeerPhotoFileLocation;
+                            if (cache && (result != null || isPeerPhoto)) {
                                 ArrayList<TLRPC.User> arrayList1 = new ArrayList<>();
                                 arrayList1.add(user);
                                 getMessagesStorage().putUsersAndChats(arrayList1, null, true, true);
-                                AndroidUtilities.runOnUIThread(() -> getMessagesController().putUser(user, false));
+                                AndroidUtilities.runOnUIThread(() -> {
+                                    getMessagesController().putUser(user, false);
+                                    if (isPeerPhoto) {
+                                        getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_AVATAR);
+                                    }
+                                });
                             }
                         } else if (object instanceof TLRPC.Chat) {
                             TLRPC.Chat chat = (TLRPC.Chat) object;
                             result = getFileReference(chat, requester.location, needReplacement, locationReplacement);
-                            if (cache && result != null) {
+                            boolean isPeerPhoto = requester.location instanceof TLRPC.TL_inputPeerPhotoFileLocation;
+                            if (cache && (result != null || isPeerPhoto)) {
                                 ArrayList<TLRPC.Chat> arrayList1 = new ArrayList<>();
                                 arrayList1.add(chat);
                                 getMessagesStorage().putUsersAndChats(null, arrayList1, true, true);
-                                AndroidUtilities.runOnUIThread(() -> getMessagesController().putChat(chat, false));
+                                AndroidUtilities.runOnUIThread(() -> {
+                                    getMessagesController().putChat(chat, false);
+                                    if (isPeerPhoto) {
+                                        getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_AVATAR);
+                                    }
+                                });
                             }
                         }
                         if (result != null) {
@@ -1381,20 +1419,28 @@ public class FileRefController extends BaseController {
                         }
                     }
                 }
-            } else if (response instanceof TLRPC.TL_messages_chats) {
-                TLRPC.TL_messages_chats res = (TLRPC.TL_messages_chats) response;
+            } else if (response instanceof TLRPC.messages_Chats) {
+                TLRPC.messages_Chats res = (TLRPC.messages_Chats) response;
                 if (!res.chats.isEmpty()) {
+                    boolean isPeerPhoto = requester.location instanceof TLRPC.TL_inputPeerPhotoFileLocation;
                     for (int i = 0, size10 = res.chats.size(); i < size10; i++) {
                         TLRPC.Chat chat = res.chats.get(i);
                         result = getFileReference(chat, requester.location, needReplacement, locationReplacement);
-                        if (result != null) {
+                        if (result != null || isPeerPhoto) {
                             if (cache) {
                                 ArrayList<TLRPC.Chat> arrayList1 = new ArrayList<>();
                                 arrayList1.add(chat);
                                 getMessagesStorage().putUsersAndChats(null, arrayList1, true, true);
-                                AndroidUtilities.runOnUIThread(() -> getMessagesController().putChat(chat, false));
+                                AndroidUtilities.runOnUIThread(() -> {
+                                    getMessagesController().putChat(chat, false);
+                                    if (isPeerPhoto) {
+                                        getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_AVATAR);
+                                    }
+                                });
                             }
-                            break;
+                            if (result != null) {
+                                break;
+                            }
                         }
                     }
                 }
@@ -1719,8 +1765,8 @@ public class FileRefController extends BaseController {
                     }
                 }
             }
-        } else if (response instanceof TLRPC.TL_messages_chats) {
-            TLRPC.TL_messages_chats res = (TLRPC.TL_messages_chats) response;
+        } else if (response instanceof TLRPC.messages_Chats) {
+            TLRPC.messages_Chats res = (TLRPC.messages_Chats) response;
             if (!res.chats.isEmpty()) {
                 for (int i = 0, size10 = res.chats.size(); i < size10; i++) {
                     TLRPC.Chat chat = res.chats.get(i);
@@ -2006,7 +2052,11 @@ public class FileRefController extends BaseController {
             String oldRef = null;
             String newRef = null;
             if (locationReplacement != null) {
-                if (isSameReference(fileLoadOperation.location.file_reference, locationReplacement.file_reference)) {
+                if (locationReplacement instanceof TLRPC.TL_inputPeerPhotoFileLocation && fileLoadOperation.location instanceof TLRPC.TL_inputPeerPhotoFileLocation) {
+                    if (isSamePeerPhotoLocation(fileLoadOperation.location, locationReplacement)) {
+                        return false;
+                    }
+                } else if (isSameReference(fileLoadOperation.location.file_reference, locationReplacement.file_reference)) {
                     return false;
                 }
                 if (BuildVars.LOGS_ENABLED) {
@@ -2227,7 +2277,17 @@ public class FileRefController extends BaseController {
     }
 
     private byte[] getFileReference(TLRPC.User user, TLRPC.InputFileLocation location, boolean[] needReplacement, TLRPC.InputFileLocation[] replacement) {
-        if (user == null || user.photo == null || !(location instanceof TLRPC.TL_inputFileLocation)) {
+        if (user == null || user.photo == null || user.photo instanceof TLRPC.TL_userProfilePhotoEmpty || !(location instanceof TLRPC.TL_inputFileLocation) && !(location instanceof TLRPC.TL_inputPeerPhotoFileLocation)) {
+            return null;
+        }
+        if (location instanceof TLRPC.TL_inputPeerPhotoFileLocation) {
+            if (user.photo.photo_id == 0) {
+                return null;
+            }
+            needReplacement[0] = true;
+            if (getPeerReferenceReplacement(user, null, ((TLRPC.TL_inputPeerPhotoFileLocation) location).big, location, replacement, needReplacement)) {
+                return new byte[0];
+            }
             return null;
         }
         byte[] result = getFileReference(user.photo.photo_small, location, needReplacement);
@@ -2244,12 +2304,15 @@ public class FileRefController extends BaseController {
     }
 
     private byte[] getFileReference(TLRPC.Chat chat, TLRPC.InputFileLocation location, boolean[] needReplacement, TLRPC.InputFileLocation[] replacement) {
-        if (chat == null || chat.photo == null || !(location instanceof TLRPC.TL_inputFileLocation) && !(location instanceof TLRPC.TL_inputPeerPhotoFileLocation)) {
+        if (chat == null || chat.photo == null || chat.photo instanceof TLRPC.TL_chatPhotoEmpty || !(location instanceof TLRPC.TL_inputFileLocation) && !(location instanceof TLRPC.TL_inputPeerPhotoFileLocation)) {
             return null;
         }
         if (location instanceof TLRPC.TL_inputPeerPhotoFileLocation) {
+            if (chat.photo.photo_id == 0) {
+                return null;
+            }
             needReplacement[0] = true;
-            if (getPeerReferenceReplacement(null, chat, false, location, replacement, needReplacement)) {
+            if (getPeerReferenceReplacement(null, chat, ((TLRPC.TL_inputPeerPhotoFileLocation) location).big, location, replacement, needReplacement)) {
                 return new byte[0];
             }
             return null;
@@ -2363,6 +2426,15 @@ public class FileRefController extends BaseController {
             "FILE_REFERENCE_EXPIRED".equals(error) ||
             "FILE_REFERENCE_EMPTY".equals(error) ||
             error != null && error.startsWith("FILE_REFERENCE_")
+        );
+    }
+
+    public static boolean isPeerPhotoRefError(String error) {
+        return (
+            "PHOTO_ID_INVALID".equals(error) ||
+            "LOCATION_INVALID".equals(error) ||
+            "PEER_ID_INVALID".equals(error) ||
+            "CHANNEL_INVALID".equals(error)
         );
     }
 
