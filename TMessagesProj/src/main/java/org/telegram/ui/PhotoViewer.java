@@ -19351,17 +19351,20 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         if (videoPlayer != null && playerLooping) {
             videoPlayer.setLooping(allowLoopingOnPause());
         }
-        if (NekoConfig.autoPauseVideo.Bool() && videoPlayer != null && videoPlayer.isPlaying()) {
+        if (NekoConfig.autoPauseVideo.Bool() && !AndroidUtilities.isInPictureInPictureMode(parentActivity) && videoPlayer != null && videoPlayer.isPlaying()) {
             pausedOnPause = true;
             videoPlayer.pause();
         }
     }
 
     private boolean allowLoopingOnPause() {
-        return AndroidUtilities.isInPictureInPictureMode(parentActivity);
+        return !NekoConfig.autoPauseVideo.Bool() || AndroidUtilities.isInPictureInPictureMode(parentActivity);
     }
 
     public void onStop() {
+        if (!NekoConfig.autoPauseVideo.Bool()) {
+            return;
+        }
         // the app went to the background without picture-in-picture: the video must not keep playing there
         if (AndroidUtilities.isInPictureInPictureMode(parentActivity)) {
             return;
@@ -19372,6 +19375,9 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             return;
         }
         if (videoPlayer != null ? isPlaying : photoViewerWebView != null && photoViewerWebView.isControllable() && photoViewerWebView.isPlaying()) {
+            if (videoPlayer != null && isPlaying) {
+                pausedOnPause = true;
+            }
             pauseVideoOrWeb();
         }
     }
@@ -24216,6 +24222,11 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         @Override
         public boolean hasPlaybackControls() {
             return !isEmbed() || photoViewerWebView.isControllable();
+        }
+
+        @Override
+        public boolean pausesWhenAppHidden() {
+            return NekoConfig.autoPauseVideo.Bool();
         }
 
         @Override
