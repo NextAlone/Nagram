@@ -39,6 +39,10 @@ public class MemberRequestsController extends BaseController {
         return firstImportersCache.get(chatId);
     }
 
+    public void clearCachedImporters(long chatId) {
+        firstImportersCache.remove(chatId);
+    }
+
     public int getImporters(final long chatId, final String query, TLRPC.TL_chatInviteImporter lastImporter, LongSparseArray<TLRPC.User> users, RequestDelegate onComplete) {
         boolean isEmptyQuery = TextUtils.isEmpty(query);
         TLRPC.TL_messages_getChatInviteImporters req = new TLRPC.TL_messages_getChatInviteImporters();
