@@ -1586,7 +1586,7 @@ object NaConfig {
         addConfig(
             "ShowContactOriginalName",
             ConfigItem.configTypeBool,
-            true
+            false
         )
     val autoFetchContactOriginalName =
         addConfig(
