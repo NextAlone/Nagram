@@ -222,6 +222,8 @@ import org.telegram.ui.Cells.TextDetailCell;
 import org.telegram.ui.Cells.TextDetailSettingsCell;
 import org.telegram.ui.Cells.TextInfoPrivacyCell;
 import org.telegram.ui.Cells.UserCell;
+import org.telegram.ui.Dictation.DictationAsr;
+import org.telegram.ui.Dictation.SpeechSettingsActivity;
 import org.telegram.ui.Components.AlertsCreator;
 import org.telegram.ui.Components.AnimatedColor;
 import org.telegram.ui.Components.AnimatedEmojiDrawable;
@@ -3817,6 +3819,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             @Override
             protected void onReorderingChanged() {
                 updateHeaderItems(true);
+                checkSharedMediaDragMode();
             }
 
             @Override
@@ -4251,19 +4254,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
             @Override
             public boolean onInterceptTouchEvent(MotionEvent e) {
-                if (sharedMediaLayout != null) {
-                    if (sharedMediaLayout.canEditStories() && sharedMediaLayout.isActionModeShown() && sharedMediaLayout.getClosestTab() == SharedMediaLayout.TAB_BOT_PREVIEWS) {
-                        return false;
-                    }
-                    if (sharedMediaLayout.canEditStories() && sharedMediaLayout.isActionModeShown() && (sharedMediaLayout.getClosestTab() == SharedMediaLayout.TAB_STORIES || SharedMediaLayout.isStoryAlbumPageType(sharedMediaLayout.getClosestTab()))) {
-                        return false;
-                    }
-                    if (sharedMediaLayout.giftsContainer != null && sharedMediaLayout.giftsContainer.isReordering()) {
-                        return false;
-                    }
-                    if (sharedMediaLayout.storiesContainer != null && sharedMediaLayout.storiesContainer.isReordering()) {
-                        return false;
-                    }
+                if (sharedMediaLayout != null && sharedMediaLayout.isDragMode()) {
+                    return false;
                 }
                 return super.onInterceptTouchEvent(e);
             }
@@ -8423,6 +8415,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(int id) {
+                if (id == SharedMediaLayout.REORDER_DONE_BUTTON_ID) {
+                    if (sharedMediaLayout != null) {
+                        sharedMediaLayout.onReorderSavePressed();
+                    }
+                    return;
+                }
                 if (id != -1) {
                     // the profile's buttons and the items of its menu are in this header, the old bar keeps their handling
                     final ActionBar.ActionBarMenuOnItemClick profileClick = actionBar != null ? actionBar.getActionBarMenuOnItemClick() : null;
@@ -8432,6 +8430,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     return;
                 }
                 if (sharedMediaLayout != null && sharedMediaLayout.closeActionMode(true)) {
+                    return;
+                }
+                // the back arrow of a reordering asks like the system back; the QR of the main tab is not a back
+                if (!hasMainTabs && sharedMediaLayout != null && sharedMediaLayout.isReordering()) {
+                    onBackPressed(true);
                     return;
                 }
                 if (hasMainTabs) {
@@ -10421,6 +10424,16 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
             return false;
         }
+        if (sharedMediaLayout != null && sharedMediaLayout.isReordering()) {
+            if (invoked) {
+                if (sharedMediaLayout.hasReorderChanges()) {
+                    showDiscardReorderAlert();
+                } else {
+                    sharedMediaLayout.discardReorder();
+                }
+            }
+            return false;
+        }
         if (sharedMediaRow != -1 && sharedMediaLayout != null && sharedMediaLayout.isActionModeShown()) {
             if (invoked) {
                 sharedMediaLayout.closeActionMode();
@@ -10428,6 +10441,28 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             return false;
         }
         return actionBar.isEnabled();
+    }
+
+    /** The back in a reordering with changes: Discard leaves it with the old order, Cancel stays in it. */
+    private void showDiscardReorderAlert() {
+        if (getParentActivity() == null || visibleDialog != null) {
+            return;
+        }
+        final AlertDialog dialog = new AlertDialog.Builder(getParentActivity(), resourcesProvider)
+            .setTitle(getString(R.string.ReorderDiscardTitle))
+            .setMessage(getString(R.string.ReorderDiscardText))
+            .setPositiveButton(getString(R.string.Discard), (di, w) -> {
+                if (sharedMediaLayout != null) {
+                    sharedMediaLayout.discardReorder();
+                }
+            })
+            .setNegativeButton(getString(R.string.Cancel), null)
+            .create();
+        showDialog(dialog);
+        final TextView button = (TextView) dialog.getButton(DialogInterface.BUTTON_POSITIVE);
+        if (button != null) {
+            ThemeBind.textColor(button, Theme.key_text_RedBold, resourcesProvider);
+        }
     }
 
     public boolean isSettings() {
@@ -15451,7 +15486,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                             recentSearches.add(result);
                         } else if (type == 1) {
                             SearchResult result = resultHashMap.get(data.readInt32(false));
-                            if (result != null) {
+                            if (result != null && isSearchResultAvailable(currentAccount, result.guid)) {
                                 result.num = num;
                                 recentSearches.add(result);
                             }
@@ -15593,6 +15628,17 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     new SearchResult(308, getString(R.string.DirectShare), "directShareRow", getString(R.string.ChatSettings), R.drawable.msg2_discussion, () -> f.presentFragment(new ThemeActivity(ThemeActivity.THEME_TYPE_BASIC))),
                     new SearchResult(311, getString(R.string.SendByEnter), "sendByEnterRow", getString(R.string.ChatSettings), R.drawable.msg2_discussion, () -> f.presentFragment(new ThemeActivity(ThemeActivity.THEME_TYPE_BASIC))),
                     new SearchResult(318, getString(R.string.DistanceUnits), "distanceRow", getString(R.string.ChatSettings), R.drawable.msg2_discussion, () -> f.presentFragment(new ThemeActivity(ThemeActivity.THEME_TYPE_BASIC))),
+
+                    new SearchResult(1000, getString(R.string.SpeechToTextPageTitle), getString(R.string.ChatSettings), R.drawable.msg2_speech, () -> f.presentFragment(new SpeechSettingsActivity())),
+                    new SearchResult(1001, getString(R.string.SpeechToTextPlateTitle), null, getString(R.string.ChatSettings), getString(R.string.SpeechToTextPageTitle), R.drawable.msg2_speech, () -> f.presentFragment(new SpeechSettingsActivity())),
+                    new SearchResult(1002, getString(R.string.SpeechToTextCaptionsPlateTitle), null, getString(R.string.ChatSettings), getString(R.string.SpeechToTextPageTitle), R.drawable.msg2_speech, () -> f.presentFragment(new SpeechSettingsActivity())),
+                    new SearchResult(1003, getString(R.string.SpeechToTextLiveText), null, getString(R.string.ChatSettings), getString(R.string.SpeechToTextPageTitle), R.drawable.msg2_speech, () -> f.presentFragment(new SpeechSettingsActivity().scrollToItemId(SpeechSettingsActivity.ID_LIVE_TEXT))),
+                    new SearchResult(1004, getString(R.string.SpeechToTextLanguages), null, getString(R.string.ChatSettings), getString(R.string.SpeechToTextPageTitle), R.drawable.msg2_speech, () -> f.presentFragment(new SpeechSettingsActivity().scrollToItemId(SpeechSettingsActivity.ID_LANGUAGES_HEADER))),
+                    new SearchResult(1005, getString(R.string.SpeechToTextAutoDetect), null, getString(R.string.ChatSettings), getString(R.string.SpeechToTextPageTitle), R.drawable.msg2_speech, () -> f.presentFragment(new SpeechSettingsActivity().scrollToItemId(SpeechSettingsActivity.ID_AUTO))),
+                    new SearchResult(1006, getString(R.string.SpeechToTextDeleteModels), null, getString(R.string.ChatSettings), getString(R.string.SpeechToTextPageTitle), R.drawable.msg2_speech, () -> f.presentFragment(new SpeechSettingsActivity().scrollToItemId(SpeechSettingsActivity.ID_DELETE))),
+                    new SearchResult(1007, getString(R.string.SpeechToTextTranscriptionHeader), null, getString(R.string.ChatSettings), getString(R.string.SpeechToTextPageTitle), R.drawable.msg2_speech, () -> f.presentFragment(new SpeechSettingsActivity().scrollToItemId(SpeechSettingsActivity.ID_TRANSCRIPTION_HEADER))),
+                    new SearchResult(1008, getString(R.string.SpeechToTextTranscriptionOnDevice), null, getString(R.string.ChatSettings), getString(R.string.SpeechToTextPageTitle), R.drawable.msg2_speech, () -> f.presentFragment(new SpeechSettingsActivity().scrollToItemId(SpeechSettingsActivity.ID_TRANSCRIBE_DEVICE))),
+                    new SearchResult(1009, getString(R.string.SpeechToTextTranscriptionCloud), null, getString(R.string.ChatSettings), getString(R.string.SpeechToTextPageTitle), R.drawable.msg2_speech, () -> f.presentFragment(new SpeechSettingsActivity().scrollToItemId(SpeechSettingsActivity.ID_TRANSCRIBE_CLOUD))),
 
                     new SearchResult(600, getString(R.string.StickersName), R.drawable.msg2_sticker, () -> f.presentFragment(new StickersActivity(MediaDataController.TYPE_IMAGE, null))).withLink("tg://settings/appearance/stickers-and-emoji"),
                     new SearchResult(601, getString(R.string.SuggestStickers), "suggestRow", getString(R.string.StickersName), R.drawable.msg2_sticker, () -> f.presentFragment(new StickersActivity(MediaDataController.TYPE_IMAGE, null))),
@@ -15751,6 +15797,18 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 result[arr.length + i] = list.get(i);
             }
             return result;
+        }
+
+        private static boolean isSearchResultAvailable(int currentAccount, int guid) {
+            if (guid >= 1000 && guid <= 1009) {
+                if (!DictationAsr.isLocalTranscriptionAvailable(currentAccount)) {
+                    return false;
+                }
+                if (guid == 1006 && !DictationAsr.anyDownloaded()) {
+                    return false;
+                }
+            }
+            return true;
         }
 
         private static boolean isPremiumFeatureAvailable(int currentAccount, int feature) {
@@ -16073,6 +16131,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                             }
                         }
                         if (stringBuilder != null && i == searchArgs.length - 1) {
+                            if (!isSearchResultAvailable(currentAccount, result.guid)) {
+                                continue;
+                            }
                             if (result.guid == 502) {
                                 int freeAccount;
                                 for (int account = 0; ; account++) {
@@ -16356,6 +16417,24 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     public void scrollToSharedMedia() {
         scrollToSharedMedia(false);
+    }
+
+    private boolean sharedMediaDragMode;
+
+    /**
+     * The drag modes of the media take the profile's touches (the list only scrolls inside the media), so the media
+     * must be pinned to the top first, from whatever scroll the mode started at.
+     */
+    private void checkSharedMediaDragMode() {
+        final boolean dragMode = sharedMediaLayout != null && sharedMediaLayout.isDragMode();
+        if (sharedMediaDragMode == dragMode) {
+            return;
+        }
+        sharedMediaDragMode = dragMode;
+        if (dragMode) {
+            scrollToSharedMedia(false);
+            AndroidUtilities.runOnUIThread(() -> scrollToSharedMedia(true));
+        }
     }
 
     public void scrollToSharedMedia(boolean animated) {

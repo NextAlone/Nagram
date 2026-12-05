@@ -465,7 +465,6 @@ public class ApplicationLoader extends Application {
                     Log.e("TFOSS", "Failed to start push service");
                 }
             });
-
         } else AndroidUtilities.runOnUIThread(() -> {
             applicationContext.stopService(createNotificationsServiceIntent());
 
@@ -476,6 +475,23 @@ public class ApplicationLoader extends Application {
                 alarm.cancel(pendingIntent);
             }
         });
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        // The widget engine's isolated process skips the client's start in onCreate, and so does every callback after it.
+        if (org.telegram.utils.twidget.WidgetEngineService.isEngineProcess()) {
+            return;
+        }
+        try {
+            LocaleController.getInstance().onDeviceConfigurationChange(newConfig);
+            AndroidUtilities.checkDisplaySize(applicationContext, newConfig);
+            VideoCapturerDevice.checkScreenCapturerSize();
+            AndroidUtilities.resetTabletFlag();
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
     }
 
     private static void initPushServices() {
@@ -491,24 +507,6 @@ public class ApplicationLoader extends Application {
                 startPushService();
             }
         }, 1000);
-    }
-
-    @Override
-    public void onConfigurationChanged(Configuration newConfig) {
-        super.onConfigurationChanged(newConfig);
-
-        if (org.telegram.utils.twidget.WidgetEngineService.isEngineProcess()) {
-            return;
-        }
-
-        try {
-            LocaleController.getInstance().onDeviceConfigurationChange(newConfig);
-            AndroidUtilities.checkDisplaySize(applicationContext, newConfig);
-            VideoCapturerDevice.checkScreenCapturerSize();
-            AndroidUtilities.resetTabletFlag();
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
     }
 
     private static long lastNetworkCheck = -1;
