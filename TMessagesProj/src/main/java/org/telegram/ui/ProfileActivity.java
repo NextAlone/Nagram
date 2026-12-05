@@ -393,6 +393,7 @@ import tw.nekomimi.nekogram.utils.ShareUtil;
 import tw.nekomimi.nekogram.utils.UIUtil;
 import xyz.nextalone.nagram.NaConfig;
 import xyz.nextalone.nagram.helper.AvatarCornersHelper;
+import xyz.nextalone.nagram.helper.ContactOriginalNameHelper;
 import xyz.nextalone.nagram.helper.MemberAdminActions;
 import xyz.nextalone.nagram.helper.MessageHelper;
 import xyz.nextalone.nagram.ui.ItemOptionsPatch;
@@ -728,6 +729,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private int userInfoRow;
     private int channelInfoRow;
     private int usernameRow;
+    private int originalNameRow;
+    private boolean originalNameLoading;
+    private ContactOriginalNameHelper.Result originalNameResult;
+    private String originalNameError;
+    private boolean originalNameAutoTriggered;
     private int restrictionReasonRow;
     private int notificationsDividerRow;
     private int notificationsRow;
@@ -4596,6 +4602,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 openAddMember();
             } else if (position == usernameRow) {
                 processOnClickOrPress(position, view, x, y);
+            } else if (position == originalNameRow) {
+                onOriginalNameRowClick(view);
             } else if (position == linkedCommunityRow) {
                 if (currentChat != null) {
                     showDialog(new CommunitySheet(this, currentChat.linked_community_id));
@@ -5326,6 +5334,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 } else if (position == noteRow) {
                     editNotes(view, position);
                     return true;
+                } else if (position == originalNameRow) {
+                    return onOriginalNameRowLongClick(view);
                 } else {
                     if (editRow(view, position)) return true;
                     return processOnClickOrPress(position, view, view.getWidth() / 2f, (int) (view.getHeight() * .75f));
@@ -11409,6 +11419,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         locationRow = -1;
         channelInfoRow = -1;
         usernameRow = -1;
+        originalNameRow = -1;
         restrictionReasonRow = -1;
         settingsTimerRow = -1;
         settingsKeyRow = -1;
@@ -11612,6 +11623,18 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
                 if (user != null && username != null) {
                     usernameRow = rowCount++;
+                }
+                if (shouldShowOriginalNameRow(user)) {
+                    originalNameRow = rowCount++;
+                    if (originalNameResult == null) {
+                        originalNameResult = ContactOriginalNameHelper.getCached(userId);
+                    }
+                    if (!originalNameAutoTriggered && originalNameResult == null && !originalNameLoading
+                            && NaConfig.INSTANCE.getAutoFetchContactOriginalName().Bool()
+                            && !TextUtils.isEmpty(username)) {
+                        originalNameAutoTriggered = true;
+                        queryOriginalNameFromTMe(user, username);
+                    }
                 }
                 if (userInfo != null) {
                     if (userInfo.birthday != null) {
@@ -14394,6 +14417,34 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                             usernames = new ArrayList<>();
                         }
                         detailCell.setTextAndValue(text, alsoUsernamesString(username, usernames, value), infoEndRowEmpty == -1 && (isTopic || bizHoursRow != -1 || bizLocationRow != -1) && birthdayRow < 0);
+                    } else if (position == originalNameRow) {
+                        final TLRPC.User user = getMessagesController().getUser(userId);
+                        CharSequence mainText;
+                        CharSequence labelText;
+                        if (originalNameLoading) {
+                            SpannableString s = new SpannableString(LocaleController.getString(R.string.ContactOriginalNameQuerying));
+                            s.setSpan(new ForegroundColorSpan(getThemedColor(Theme.key_windowBackgroundWhiteGrayText2)), 0, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                            mainText = s;
+                            labelText = LocaleController.getString(R.string.ContactOriginalNameLabel);
+                        } else if (originalNameResult != null) {
+                            mainText = originalNameResult.getFullName();
+                            if (ContactOriginalNameHelper.isSameAsCurrent(user, originalNameResult)) {
+                                labelText = LocaleController.getString(R.string.ContactOriginalNameSameAsCurrent);
+                            } else {
+                                labelText = LocaleController.formatString(R.string.ContactOriginalNameFrom, originalNameResult.getSourceLabel());
+                            }
+                        } else if (!TextUtils.isEmpty(originalNameError)) {
+                            SpannableString s = new SpannableString(LocaleController.getString(R.string.ContactOriginalNameFailedRetry));
+                            s.setSpan(new ForegroundColorSpan(getThemedColor(Theme.key_windowBackgroundWhiteBlueText2)), 0, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                            mainText = s;
+                            labelText = LocaleController.getString(R.string.ContactOriginalNameLabel) + " · " + originalNameError;
+                        } else {
+                            SpannableString s = new SpannableString(LocaleController.getString(R.string.ContactOriginalNameTapToQuery));
+                            s.setSpan(new ForegroundColorSpan(getThemedColor(Theme.key_windowBackgroundWhiteBlueText2)), 0, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                            mainText = s;
+                            labelText = LocaleController.getString(R.string.ContactOriginalNameLabel);
+                        }
+                        detailCell.setTextAndValue(mainText, labelText, false);
                     } else if (position == restrictionReasonRow) {
                         ArrayList<TLRPC.RestrictionReason> reasons = new ArrayList<>();
                         if (userId != 0) {
@@ -15198,7 +15249,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             if (position == infoHeaderRow || position == membersHeaderRow || position == settingsSectionRow2 ||
                     position == numberSectionRow || position == helpHeaderRow || position == debugHeaderRow || position == botPermissionsHeader) {
                 return VIEW_TYPE_HEADER;
-            } else if (position == phoneRow || position == locationRow || position == numberRow || position == birthdayRow || position == restrictionReasonRow) {
+            } else if (position == phoneRow || position == locationRow || position == numberRow || position == birthdayRow || position == restrictionReasonRow || position == originalNameRow) {
                 return VIEW_TYPE_TEXT_DETAIL;
             } else if (position == usernameRow || position == setUsernameRow) {
                 return VIEW_TYPE_TEXT_DETAIL_MULTILINE;
@@ -16543,6 +16594,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             put(++pointer, userInfoRow, sparseIntArray);
             put(++pointer, channelInfoRow, sparseIntArray);
             put(++pointer, usernameRow, sparseIntArray);
+            put(++pointer, originalNameRow, sparseIntArray);
             put(++pointer, restrictionReasonRow, sparseIntArray);
             put(++pointer, notificationsDividerRow, sparseIntArray);
             put(++pointer, reportDividerRow, sparseIntArray);
@@ -18004,5 +18056,255 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         keys.add(Theme.key_profile_title);
         keys.add(Theme.key_chat_lockIcon);
         keys.add(Theme.key_avatar_actionBarSelectorBlue);
+    }
+
+    private boolean shouldShowOriginalNameRow(TLRPC.User user) {
+        return NaConfig.INSTANCE.getShowContactOriginalName().Bool()
+                && user != null
+                && !myProfile
+                && !isBot
+                && user.contact
+                && userId != 0
+                && userId != getUserConfig().getClientUserId()
+                && !UserObject.isDeleted(user);
+    }
+
+    private void notifyOriginalNameRowChanged() {
+        if (listAdapter != null && originalNameRow >= 0 && originalNameRow < listAdapter.getItemCount()) {
+            listAdapter.notifyItemChanged(originalNameRow);
+        }
+    }
+
+    private void onOriginalNameRowClick(View view) {
+        if (originalNameLoading) {
+            return;
+        }
+        if (originalNameResult != null) {
+            if (AndroidUtilities.addToClipboard(originalNameResult.getFullName())) {
+                BulletinFactory.of(ProfileActivity.this)
+                        .createCopyBulletin(LocaleController.getString(R.string.ContactOriginalNameCopied))
+                        .show();
+            }
+            return;
+        }
+        startOriginalNameLookup(false);
+    }
+
+    private boolean onOriginalNameRowLongClick(View view) {
+        if (originalNameLoading || view == null) {
+            return false;
+        }
+        final TLRPC.User user = getMessagesController().getUser(userId);
+        if (user == null) {
+            return false;
+        }
+        final ItemOptions itemOptions = ItemOptions.makeOptions(this, view);
+        itemOptions.setScrimViewBackground(listView.getClipBackground(view));
+        itemOptions.setLongPressSelectionEnabled(false);
+        itemOptions.setGravity(Gravity.LEFT);
+
+        if (originalNameResult != null) {
+            final ContactOriginalNameHelper.Result result = originalNameResult;
+            itemOptions.add(R.drawable.msg_copy, LocaleController.getString(R.string.ContactOriginalNameCopy), () -> {
+                if (AndroidUtilities.addToClipboard(result.getFullName())) {
+                    BulletinFactory.of(ProfileActivity.this)
+                            .createCopyBulletin(LocaleController.getString(R.string.ContactOriginalNameCopied))
+                            .show();
+                }
+            });
+            if (!ContactOriginalNameHelper.isSameAsCurrent(user, result)) {
+                itemOptions.add(R.drawable.msg_edit, LocaleController.getString(R.string.ContactOriginalNameRestore), () -> {
+                    restoreOriginalNameAsContact(user, result);
+                });
+            }
+        }
+        itemOptions.add(R.drawable.msg_retry, LocaleController.getString(R.string.ContactOriginalNameRefresh), () -> {
+            ContactOriginalNameHelper.clearCache(userId);
+            originalNameResult = null;
+            originalNameError = null;
+            startOriginalNameLookup(true);
+        });
+        if (NaConfig.INSTANCE.getAllowBotContactOriginalName().Bool()) {
+            itemOptions.add(R.drawable.msg_bot, LocaleController.getString(R.string.ContactOriginalNameQueryViaBot), () -> {
+                ContactOriginalNameHelper.clearCache(userId);
+                originalNameResult = null;
+                originalNameError = null;
+                requestBotOriginalNameLookup(user);
+            });
+        }
+        itemOptions.show();
+        return true;
+    }
+
+    private void startOriginalNameLookup(boolean forceRefresh) {
+        final TLRPC.User user = getMessagesController().getUser(userId);
+        if (user == null) {
+            return;
+        }
+        if (!forceRefresh) {
+            ContactOriginalNameHelper.Result cached = ContactOriginalNameHelper.getCached(userId);
+            if (cached != null) {
+                originalNameResult = cached;
+                originalNameError = null;
+                notifyOriginalNameRowChanged();
+                return;
+            }
+        }
+        String username = UserObject.getPublicUsername(user);
+        if (!TextUtils.isEmpty(username)) {
+            queryOriginalNameFromTMe(user, username);
+        } else if (NaConfig.INSTANCE.getAllowBotContactOriginalName().Bool()) {
+            requestBotOriginalNameLookup(user);
+        } else {
+            originalNameError = LocaleController.getString(R.string.ContactOriginalNameErrorNoUsername);
+            notifyOriginalNameRowChanged();
+            BulletinFactory.of(ProfileActivity.this)
+                    .createSimpleBulletin(R.raw.info, originalNameError)
+                    .show();
+        }
+    }
+
+    private void queryOriginalNameFromTMe(TLRPC.User user, String username) {
+        final long targetUid = user.id;
+        originalNameLoading = true;
+        originalNameError = null;
+        notifyOriginalNameRowChanged();
+
+        ContactOriginalNameHelper.fetchFromTMe(targetUid, username, new ContactOriginalNameHelper.Callback() {
+            @Override
+            public void onSuccess(@NonNull ContactOriginalNameHelper.Result result) {
+                if (isFinished || userId != targetUid) {
+                    return;
+                }
+                originalNameLoading = false;
+                originalNameResult = result;
+                originalNameError = null;
+                notifyOriginalNameRowChanged();
+            }
+
+            @Override
+            public void onFailure(@NonNull ContactOriginalNameHelper.ErrorCode code, @Nullable String detail) {
+                if (isFinished || userId != targetUid) {
+                    return;
+                }
+                originalNameLoading = false;
+                originalNameError = formatOriginalNameError(code);
+                notifyOriginalNameRowChanged();
+            }
+        });
+    }
+
+    private void requestBotOriginalNameLookup(TLRPC.User user) {
+        if (NaConfig.INSTANCE.getContactOriginalNameBotConfirmed().Bool()) {
+            queryOriginalNameFromBot(user);
+            return;
+        }
+        if (getParentActivity() == null) {
+            return;
+        }
+        String botName = ContactOriginalNameHelper.normalizeBotUsername(NaConfig.INSTANCE.getContactOriginalNameBot().String());
+        if (TextUtils.isEmpty(botName)) {
+            botName = "MissRose_bot";
+        }
+        String botHandle = "@" + botName;
+        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), resourcesProvider);
+        builder.setTitle(LocaleController.formatString(R.string.ContactOriginalNameBotConfirmTitle, botHandle));
+        builder.setMessage(LocaleController.formatString(R.string.ContactOriginalNameBotConfirmText, botHandle, user.id));
+        builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
+        builder.setPositiveButton(LocaleController.getString(R.string.ContactOriginalNameBotConfirmButton), (dialog, which) -> {
+            NaConfig.INSTANCE.getContactOriginalNameBotConfirmed().setConfigBool(true);
+            queryOriginalNameFromBot(user);
+        });
+        showDialog(builder.create());
+    }
+
+    private void queryOriginalNameFromBot(TLRPC.User user) {
+        final long targetUid = user.id;
+        originalNameLoading = true;
+        originalNameError = null;
+        notifyOriginalNameRowChanged();
+
+        String botUsername = NaConfig.INSTANCE.getContactOriginalNameBot().String();
+        boolean deleteTemp = NaConfig.INSTANCE.getDeleteBotContactOriginalNameMessages().Bool();
+        ContactOriginalNameHelper.fetchFromBot(currentAccount, targetUid, botUsername, deleteTemp, new ContactOriginalNameHelper.Callback() {
+            @Override
+            public void onSuccess(@NonNull ContactOriginalNameHelper.Result result) {
+                if (isFinished || userId != targetUid) {
+                    return;
+                }
+                originalNameLoading = false;
+                originalNameResult = result;
+                originalNameError = null;
+                notifyOriginalNameRowChanged();
+            }
+
+            @Override
+            public void onFailure(@NonNull ContactOriginalNameHelper.ErrorCode code, @Nullable String detail) {
+                if (isFinished || userId != targetUid) {
+                    return;
+                }
+                originalNameLoading = false;
+                originalNameError = formatOriginalNameError(code);
+                notifyOriginalNameRowChanged();
+            }
+        });
+    }
+
+    private void restoreOriginalNameAsContact(TLRPC.User user, ContactOriginalNameHelper.Result result) {
+        if (user == null || result == null) {
+            return;
+        }
+        final long targetUid = user.id;
+        ContactOriginalNameHelper.restoreContactName(currentAccount, user, result, new ContactOriginalNameHelper.RestoreCallback() {
+            @Override
+            public void onSuccess() {
+                if (isFinished || userId != targetUid) {
+                    return;
+                }
+                updateProfileData(true);
+                notifyOriginalNameRowChanged();
+                BulletinFactory.of(ProfileActivity.this)
+                        .createSimpleBulletin(R.raw.contact_check, LocaleController.getString(R.string.ContactOriginalNameRestored))
+                        .show();
+            }
+
+            @Override
+            public void onFailure(@Nullable String error) {
+                if (isFinished || userId != targetUid) {
+                    return;
+                }
+                String text = TextUtils.isEmpty(error)
+                        ? LocaleController.getString(R.string.ContactOriginalNameRestoreFailed)
+                        : LocaleController.getString(R.string.ContactOriginalNameRestoreFailed) + " (" + error + ")";
+                BulletinFactory.of(ProfileActivity.this)
+                        .createErrorBulletin(text)
+                        .show();
+            }
+        });
+    }
+
+    private String formatOriginalNameError(ContactOriginalNameHelper.ErrorCode code) {
+        switch (code) {
+            case NO_USERNAME:
+                return LocaleController.getString(R.string.ContactOriginalNameErrorNoUsername);
+            case T_ME_FAILED:
+                return LocaleController.getString(R.string.ContactOriginalNameErrorTMe);
+            case T_ME_PROXY_UNSUPPORTED:
+                return LocaleController.getString(R.string.ContactOriginalNameErrorProxyUnsupported);
+            case BOT_NOT_FOUND:
+                return LocaleController.getString(R.string.ContactOriginalNameErrorBotNotFound);
+            case BOT_TIMEOUT:
+                return LocaleController.getString(R.string.ContactOriginalNameErrorBotTimeout);
+            case BOT_RESOLVE_FAILED:
+                return LocaleController.getString(R.string.ContactOriginalNameErrorBotResolve);
+            case BOT_COOLDOWN:
+                return LocaleController.getString(R.string.ContactOriginalNameErrorBotCooldown);
+            case BOT_BUSY:
+                return LocaleController.getString(R.string.ContactOriginalNameErrorBotBusy);
+            case INVALID_BOT_USERNAME:
+                return LocaleController.getString(R.string.ContactOriginalNameErrorInvalidBot);
+            default:
+                return LocaleController.getString(R.string.ContactOriginalNameFailedRetry);
+        }
     }
 }

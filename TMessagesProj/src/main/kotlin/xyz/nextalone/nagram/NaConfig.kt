@@ -1582,6 +1582,42 @@ object NaConfig {
             ConfigItem.configTypeBool,
             true
         )
+    val showContactOriginalName =
+        addConfig(
+            "ShowContactOriginalName",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val autoFetchContactOriginalName =
+        addConfig(
+            "AutoFetchContactOriginalName",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val allowBotContactOriginalName =
+        addConfig(
+            "AllowBotContactOriginalName",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val contactOriginalNameBot =
+        addConfig(
+            "ContactOriginalNameBot",
+            ConfigItem.configTypeString,
+            "MissRose_bot"
+        )
+    val deleteBotContactOriginalNameMessages =
+        addConfig(
+            "DeleteBotContactOriginalNameMessages",
+            ConfigItem.configTypeBool,
+            true
+        )
+    val contactOriginalNameBotConfirmed =
+        addConfig(
+            "ContactOriginalNameBotConfirmed",
+            ConfigItem.configTypeBool,
+            false
+        )
 
     private fun addConfig(
         k: String,
