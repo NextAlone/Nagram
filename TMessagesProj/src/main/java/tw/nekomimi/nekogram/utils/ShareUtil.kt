@@ -6,11 +6,41 @@ import android.net.Uri
 import android.os.Build
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
+import androidx.collection.LongSparseArray
 import org.telegram.messenger.BuildConfig
+import org.telegram.messenger.SendMessagesHelper
+import org.telegram.tgnet.TLRPC
 import org.telegram.ui.LaunchActivity
+import org.telegram.ui.ActionBar.BaseFragment
+import org.telegram.ui.Components.ShareAlert
 import java.io.File
 
 object ShareUtil {
+
+    @JvmStatic
+    fun shareFile(fragment: BaseFragment, fileToShare: File) {
+        val context = fragment.parentActivity ?: return
+        val shareAlert = object : ShareAlert(context, null, null, false, null, false) {
+            override fun onSend(
+                dids: LongSparseArray<TLRPC.Dialog>,
+                count: Int,
+                topic: TLRPC.TL_forumTopic?,
+                showToast: Boolean,
+            ) {
+                for (i in 0 until dids.size()) {
+                    SendMessagesHelper.prepareSendingDocument(
+                        fragment.accountInstance,
+                        fileToShare.absolutePath,
+                        fileToShare.absolutePath,
+                        null, null, "application/json", dids.keyAt(i),
+                        null, null, null, null, null, true, 0, null, null, false,
+                    )
+                }
+            }
+        }
+        shareAlert.setCommentVisible(false)
+        fragment.showDialog(shareAlert)
+    }
 
     @JvmStatic
     @JvmOverloads

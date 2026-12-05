@@ -380,6 +380,12 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
         this(context, messages, text, channel, copyLink, fullScreen, null);
     }
 
+    public void setCommentVisible(boolean visible) {
+        if (commentTextView != null) {
+            commentTextView.setVisibility(visible ? View.VISIBLE : View.GONE);
+        }
+    }
+
     public ShareAlert(final Context context, ArrayList<MessageObject> messages, final String text, boolean channel, final String copyLink, boolean fullScreen, Theme.ResourcesProvider resourcesProvider) {
         this(context, null, messages, text, null, channel, copyLink, null, fullScreen, false, false, null, resourcesProvider);
     }
