@@ -588,6 +588,9 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
 
     @Override
     public float measureTextWidth() {
+        if (textView.getVisibility() == View.GONE) {
+            return dp(24);
+        }
         return defaultTextPaint.measureText(textView.getText().toString());
     }
 
@@ -595,6 +598,9 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
 
     @Override
     public float measureTextWidth(float textSizeDp) {
+        if (textView.getVisibility() == View.GONE) {
+            return dp(24);
+        }
         if (scaledTextPaint == null) {
             scaledTextPaint = new TextPaint(defaultTextPaint);
         }
@@ -754,21 +760,28 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     }
 
     public void enableTextFreeMode() {
-        textView.setVisibility(View.GONE);
-        // 调整图标位置到中心
+        setShowLabel(false);
+    }
+
+    public void setShowLabel(boolean showLabel) {
+        textView.setVisibility(showLabel ? View.VISIBLE : View.GONE);
         ViewGroup.LayoutParams iconParams = imageView.getLayoutParams();
         if (iconParams instanceof FrameLayout.LayoutParams) {
-            ((FrameLayout.LayoutParams) iconParams).gravity = Gravity.CENTER;
-            ((FrameLayout.LayoutParams) iconParams).topMargin = 0;
-            imageView.setLayoutParams(iconParams);
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) iconParams;
+            lp.gravity = showLabel ? (Gravity.CENTER_HORIZONTAL | Gravity.TOP) : Gravity.CENTER;
+            lp.topMargin = showLabel ? dp(4) : 0;
+            imageView.setLayoutParams(lp);
         }
         if (backupImageView != null) {
             ViewGroup.LayoutParams iconParams2 = backupImageView.getLayoutParams();
             if (iconParams2 instanceof FrameLayout.LayoutParams) {
-                ((FrameLayout.LayoutParams) iconParams2).gravity = Gravity.CENTER;
-                ((FrameLayout.LayoutParams) iconParams2).topMargin = 0;
-                backupImageView.setLayoutParams(iconParams2);
+                FrameLayout.LayoutParams lp2 = (FrameLayout.LayoutParams) iconParams2;
+                lp2.gravity = showLabel ? (Gravity.CENTER_HORIZONTAL | Gravity.TOP) : Gravity.CENTER;
+                lp2.topMargin = showLabel ? dp(5) : 0;
+                backupImageView.setLayoutParams(lp2);
             }
         }
+        requestLayout();
+        invalidate();
     }
 }

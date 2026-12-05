@@ -1504,6 +1504,84 @@ object NaConfig {
             ConfigItem.configTypeBool,
             false
         )
+    val homeLayoutVersion =
+        addConfig(
+            "HomeLayoutVersion",
+            ConfigItem.configTypeInt,
+            0
+        )
+    val homeBottomBarVisible =
+        addConfig(
+            "HomeBottomBarVisible",
+            ConfigItem.configTypeBool,
+            true
+        )
+    val homeBottomBarCustomTabs =
+        addConfig(
+            "HomeBottomBarCustomTabs",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val homeBottomBarItems =
+        addConfig(
+            "HomeBottomBarItems",
+            ConfigItem.configTypeString,
+            "news,chats,contacts,settings,calls,profile"
+        )
+    val homeBottomBarHiddenItems =
+        addConfig(
+            "HomeBottomBarHiddenItems",
+            ConfigItem.configTypeString,
+            ""
+        )
+    val homeBottomBarShowLabels =
+        addConfig(
+            "HomeBottomBarShowLabels",
+            ConfigItem.configTypeBool,
+            true
+        )
+    val homeBottomBarWidthRatio =
+        addConfig(
+            "HomeBottomBarWidthRatio",
+            ConfigItem.configTypeInt,
+            0
+        )
+    val homeBottomBarAlignment =
+        addConfig(
+            "HomeBottomBarAlignment",
+            ConfigItem.configTypeString,
+            "center"
+        )
+    val homeTopSearchButtonVisible =
+        addConfig(
+            "HomeTopSearchButtonVisible",
+            ConfigItem.configTypeBool,
+            true
+        )
+    val homeTopPasscodeButtonVisible =
+        addConfig(
+            "HomeTopPasscodeButtonVisible",
+            ConfigItem.configTypeBool,
+            true
+        )
+    val homeTopDownloadButtonMode =
+        addConfig(
+            "HomeTopDownloadButtonMode",
+            ConfigItem.configTypeString,
+            "auto"
+        )
+    val homeTopProxyButtonVisible =
+        addConfig(
+            "HomeTopProxyButtonVisible",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val homeTopMoreButtonVisible =
+        addConfig(
+            "HomeTopMoreButtonVisible",
+            ConfigItem.configTypeBool,
+            true
+        )
 
     private fun addConfig(
         k: String,
