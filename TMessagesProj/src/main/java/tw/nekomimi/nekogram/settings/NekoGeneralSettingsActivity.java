@@ -162,10 +162,6 @@ private final AbstractConfigCell defaultHlsVideoQualityRow = cellGroup.appendCel
         }, null));
     private final AbstractConfigCell dividerConnection = cellGroup.appendCell(new ConfigCellDivider());
 
-    private final AbstractConfigCell headerHomeLayout = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.HomeLayout)));
-    private final AbstractConfigCell homeLayoutRow = cellGroup.appendCell(new ConfigCellCustom("HomeLayout", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
-    private final AbstractConfigCell dividerHomeLayout = cellGroup.appendCell(new ConfigCellDivider());
-
     private final AbstractConfigCell headerFolder = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString("Folder")));
     private final AbstractConfigCell filterTabsPreviewRow = cellGroup.appendCell(new ConfigCellCustom("Folder", ConfigCellCustom.CUSTOM_ITEM_FilterTabsPreview, false));
     private final AbstractConfigCell hideAllTabRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.hideAllTab, LocaleController.getString("HideAllTabAbout")));
@@ -359,10 +355,6 @@ private final AbstractConfigCell defaultHlsVideoQualityRow = cellGroup.appendCel
                 }
             } else if (a instanceof ConfigCellCustom) { // Custom OnClick
                 if (position == cellGroup.rows.indexOf(filterTabsPreviewRow)) {
-                    return;
-                }
-                if (position == cellGroup.rows.indexOf(homeLayoutRow)) {
-                    presentFragment(new HomeLayoutSettingsActivity());
                     return;
                 }
                 if (position == cellGroup.rows.indexOf(contactOriginalNameSettingsRow)) {
@@ -779,8 +771,6 @@ private final AbstractConfigCell defaultHlsVideoQualityRow = cellGroup.appendCel
                             textCell.setTextAndValue(LocaleController.getString(R.string.TransInputToLang), NekoXConfig.formatLang(NekoConfig.translateInputLang.String()), divider);
                         } else if (position == cellGroup.rows.indexOf(llmSettingsRow)) {
                             textCell.setTextAndValue(LocaleController.getString("LLMTranslatorSettings", R.string.LLMTranslatorSettings), "", divider);
-                        } else if (position == cellGroup.rows.indexOf(homeLayoutRow)) {
-                            textCell.setTextAndValue(LocaleController.getString(R.string.HomeLayout), "", divider);
                         } else if (position == cellGroup.rows.indexOf(contactOriginalNameSettingsRow)) {
                             textCell.setTextAndValue(LocaleController.getString(R.string.ContactOriginalNameSettings), "", divider);
                         }

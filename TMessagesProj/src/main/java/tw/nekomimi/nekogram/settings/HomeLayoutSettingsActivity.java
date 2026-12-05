@@ -6,15 +6,16 @@ import static tw.nekomimi.nekogram.settings.NekoChatSettingsActivity.showConfigM
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Paint;
 import android.text.TextPaint;
 import android.view.Gravity;
 import android.view.View;
-import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 
 import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.DefaultItemAnimator;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.telegram.messenger.AndroidUtilities;
@@ -25,18 +26,23 @@ import org.telegram.ui.ActionBar.ActionBarLayout;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.INavigationLayout;
 import org.telegram.ui.ActionBar.Theme;
-import org.telegram.ui.Cells.HeaderCell;
 import org.telegram.ui.Cells.TextCheckCell;
 import org.telegram.ui.Cells.TextInfoPrivacyCell;
 import org.telegram.ui.Cells.TextSettingsCell;
 import org.telegram.ui.Components.EditTextBoldCursor;
 import org.telegram.ui.Components.LayoutHelper;
-import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.SeekBarView;
 
 import java.util.ArrayList;
 
+import kotlin.Unit;
 import tw.nekomimi.nekogram.NekoConfig;
+import tw.nekomimi.nekogram.config.CellGroup;
+import tw.nekomimi.nekogram.config.cell.AbstractConfigCell;
+import tw.nekomimi.nekogram.config.cell.ConfigCellCustom;
+import tw.nekomimi.nekogram.config.cell.ConfigCellDivider;
+import tw.nekomimi.nekogram.config.cell.ConfigCellHeader;
+import tw.nekomimi.nekogram.config.cell.ConfigCellSelectBox;
 import tw.nekomimi.nekogram.config.cell.ConfigCellTextCheck;
 import tw.nekomimi.nekogram.settings.cell.HomeBottomBarChipsCell;
 import tw.nekomimi.nekogram.settings.cell.HomeLayoutPreviewCell;
@@ -48,63 +54,84 @@ import xyz.nextalone.nagram.helper.HomeBottomBarItemId;
 import xyz.nextalone.nagram.helper.HomeLayoutConfig;
 import xyz.nextalone.nagram.helper.HomeTopDownloadMode;
 
-public class HomeLayoutSettingsActivity extends BaseNekoSettingsActivity implements NotificationCenter.NotificationCenterDelegate {
+public class HomeLayoutSettingsActivity extends BaseNekoXSettingsActivity implements NotificationCenter.NotificationCenterDelegate {
 
-    private static final int TYPE_PREVIEW = 100;
-    private static final int TYPE_CHIPS = 101;
-    private static final int TYPE_WIDTH_SLIDER = 102;
+    private final CellGroup a = cellGroup = new CellGroup(this);
 
-    private int previewRow;
-    private int previewShadowRow;
+    private final AbstractConfigCell previewRow = cellGroup.appendCell(new ConfigCellCustom("HomeLayoutPreview", ConfigCellCustom.CUSTOM_ITEM_HomeLayoutPreview, false));
+    private final AbstractConfigCell dividerPreview = cellGroup.appendCell(new ConfigCellDivider());
 
-    private int topHeaderRow;
-    private int customTitleRow;
-    private int customTitleUserNameRow;
-    private int useSystemFontInTitleRow;
-    private int topPullDownSearchRow;
-    private int topSearchButtonRow;
-    private int topPasscodeButtonRow;
-    private int topDownloadModeRow;
-    private int topProxyButtonRow;
-    private int topMoreButtonRow;
-    private int customDialogsMenuRow;
-    private int actionBarDecorationRow;
-    private int newYearRow;
-    private int appBarShadowRow;
-    private int disableDialogsFloatingButtonRow;
-    private int topShadowRow;
+    private final AbstractConfigCell headerTop = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.HomeLayoutTopBar)));
+    private final AbstractConfigCell customTitleRow = cellGroup.appendCell(new ConfigCellCustom(NaConfig.INSTANCE.getCustomTitle(), CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
+    private final AbstractConfigCell customTitleUserNameRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getCustomTitleUserName()));
+    private final AbstractConfigCell useSystemFontInTitleRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getUseSystemFontInTitle()));
+    private final AbstractConfigCell topPullDownSearchRow = cellGroup.appendCell(new ConfigCellCustom("HomeLayoutTopSearch", CellGroup.ITEM_TYPE_TEXT_CHECK, true));
+    private final AbstractConfigCell topSearchButtonRow = cellGroup.appendCell(new ConfigCellCustom("HomeLayoutTopSearchButton", CellGroup.ITEM_TYPE_TEXT_CHECK, true));
+    private final AbstractConfigCell topPasscodeButtonRow = cellGroup.appendCell(new ConfigCellCustom("HomeLayoutTopPasscodeButton", CellGroup.ITEM_TYPE_TEXT_CHECK, true));
+    private final AbstractConfigCell topDownloadModeRow = cellGroup.appendCell(new ConfigCellCustom("HomeLayoutDownloadButton", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
+    private final AbstractConfigCell topProxyButtonRow = cellGroup.appendCell(new ConfigCellCustom("HomeLayoutTopProxyButton", CellGroup.ITEM_TYPE_TEXT_CHECK, true));
+    private final AbstractConfigCell topMoreButtonRow = cellGroup.appendCell(new ConfigCellCustom("HomeLayoutTopMoreButton", CellGroup.ITEM_TYPE_TEXT_CHECK, true));
+    private final AbstractConfigCell customDialogsMenuRow = cellGroup.appendCell(new ConfigCellSelectBox("CustomDialogsMenu", null, null, () -> {
+        if (getParentActivity() == null) return;
+        showDialog(showConfigMenuAlert(getParentActivity(), NaConfig.INSTANCE.getCustomDialogsMenu().getKey(), new ArrayList<>() {{
+            add(new ConfigCellTextCheck(NaConfig.INSTANCE.getCustomDialogsMenuTheme()));
+            add(new ConfigCellTextCheck(NaConfig.INSTANCE.getShowRecentChatsInSidebar()));
+            add(new ConfigCellTextCheck(NaConfig.INSTANCE.getCustomDialogsMenuNewGroup()));
+            add(new ConfigCellTextCheck(NaConfig.INSTANCE.getCustomDialogsMenuNewMessage()));
+            add(new ConfigCellTextCheck(NaConfig.INSTANCE.getCustomDialogsMenuSavedMessages()));
+            add(new ConfigCellTextCheck(NaConfig.INSTANCE.getCustomDialogsMenuMyProfile()));
+            add(new ConfigCellTextCheck(NaConfig.INSTANCE.getCustomDialogsMenuSettings()));
+            add(new ConfigCellTextCheck(NaConfig.INSTANCE.getCustomDialogsMenuProxy()));
+            add(new ConfigCellTextCheck(NaConfig.INSTANCE.getCustomDialogsMenuAccount()));
+        }}));
+    }));
+    private final AbstractConfigCell actionBarDecorationRow = cellGroup.appendCell(new ConfigCellCustom("ActionBarDecoration", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
+    private final AbstractConfigCell newYearRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.newYear));
+    private final AbstractConfigCell appBarShadowRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.disableAppBarShadow));
+    private final AbstractConfigCell disableDialogsFloatingButtonRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableDialogsFloatingButton()));
+    private final AbstractConfigCell dividerTop = cellGroup.appendCell(new ConfigCellDivider());
 
-    private int bottomHeaderRow;
-    private int bottomChipsRow;
-    private int bottomShowLabelsRow;
-    private int bottomWidthSliderRow;
-    private int bottomAlignmentRow;
-    private int hideTabBarPermissionWarningsRow;
-    private int showRecentChatsOnTabLongPressRow;
-    private int sidebarSettingsActivityRow;
-    private int bottomShadowRow;
+    private final AbstractConfigCell headerBottom = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.HomeLayoutBottomBar)));
+    private final AbstractConfigCell bottomChipsRow = cellGroup.appendCell(new ConfigCellCustom("HomeLayoutBottomVisibility", ConfigCellCustom.CUSTOM_ITEM_HomeBottomBarChips, false));
+    private final AbstractConfigCell bottomShowLabelsRow = cellGroup.appendCell(new ConfigCellCustom("HomeLayoutShowLabels", CellGroup.ITEM_TYPE_TEXT_CHECK, true));
+    private final AbstractConfigCell bottomWidthSliderRow = cellGroup.appendCell(new ConfigCellCustom("HomeLayoutButtonWidth", ConfigCellCustom.CUSTOM_ITEM_HomeBottomBarWidth, false));
+    private final AbstractConfigCell bottomAlignmentRow = cellGroup.appendCell(new ConfigCellCustom("HomeLayoutAlignment", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
+    private final AbstractConfigCell hideTabBarPermissionWarningsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getHideTabBarPermissionWarnings()));
+    private final AbstractConfigCell showRecentChatsOnTabLongPressRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getShowRecentChatsOnTabLongPress()));
+    private final AbstractConfigCell sidebarSettingsActivityRow = cellGroup.appendCell(new ConfigCellCustom(NaConfig.INSTANCE.getSidebarSettingsActivity(), CellGroup.ITEM_TYPE_TEXT_CHECK, true));
+    private final AbstractConfigCell dividerBottom = cellGroup.appendCell(new ConfigCellDivider());
 
-    private int resetRow;
-    private int footerInfoRow;
+    private final AbstractConfigCell resetRow = cellGroup.appendCell(new ConfigCellCustom("HomeLayoutReset", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
+    private final AbstractConfigCell footerInfoRow = cellGroup.appendCell(new ConfigCellCustom("HomeLayoutFooter", CellGroup.ITEM_TYPE_TEXT, false));
 
     private HomeLayoutConfig.Snapshot snapshot;
     private boolean newsAvailable;
     private boolean callsTabShown;
     private boolean isDraggingWidthSlider;
 
+    public HomeLayoutSettingsActivity() {
+        updateRows();
+    }
+
     @Override
     public boolean onFragmentCreate() {
+        super.onFragmentCreate();
+
         refreshState();
+
         NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.homeLayoutUpdated);
         NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.appConfigUpdated);
         NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.currentUserPremiumStatusChanged);
         NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.callTabsVisibleToggled);
-        return super.onFragmentCreate();
+
+        updateRows();
+        return true;
     }
 
     @Override
     public void onFragmentDestroy() {
         super.onFragmentDestroy();
+
         NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.homeLayoutUpdated);
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.appConfigUpdated);
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.currentUserPremiumStatusChanged);
@@ -115,162 +142,200 @@ public class HomeLayoutSettingsActivity extends BaseNekoSettingsActivity impleme
         snapshot = HomeLayoutConfig.load();
         newsAvailable = getMessagesController().newsFeedAllowed();
         callsTabShown = getMessagesController().callsTabShown();
+        updateEnabledStates();
     }
 
-    @SuppressLint("NotifyDataSetChanged")
-    private void reloadUi() {
-        refreshState();
-        if (listAdapter != null) {
-            listAdapter.notifyDataSetChanged();
+    private void updateEnabledStates() {
+        ((ConfigCellCustom) customTitleRow).setEnabled(!NaConfig.INSTANCE.getCustomTitleUserName().Bool());
+        ((ConfigCellCustom) bottomAlignmentRow).setEnabled(snapshot == null || snapshot.getWidthFillRatio() < 100);
+    }
+
+    private void notifyRows(AbstractConfigCell... cells) {
+        if (listAdapter == null) {
+            return;
+        }
+        for (AbstractConfigCell cell : cells) {
+            int position = cellGroup.rows.indexOf(cell);
+            if (position >= 0) {
+                listAdapter.notifyItemChanged(position);
+            }
+        }
+    }
+
+    private void notifySnapshotRows() {
+        notifyRows(
+                previewRow,
+                topPullDownSearchRow,
+                topSearchButtonRow,
+                topPasscodeButtonRow,
+                topDownloadModeRow,
+                topProxyButtonRow,
+                topMoreButtonRow,
+                bottomChipsRow,
+                bottomShowLabelsRow,
+                bottomWidthSliderRow,
+                bottomAlignmentRow,
+                sidebarSettingsActivityRow
+        );
+    }
+
+    private void refreshAllRows() {
+        if (listAdapter == null) {
+            return;
+        }
+        for (int i = 0; i < cellGroup.rows.size(); i++) {
+            listAdapter.notifyItemChanged(i);
         }
     }
 
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
-        if (id == NotificationCenter.homeLayoutUpdated
-                || id == NotificationCenter.appConfigUpdated
+        if (id == NotificationCenter.homeLayoutUpdated) {
+            refreshState();
+            if (isDraggingWidthSlider) {
+                notifyRows(previewRow, bottomAlignmentRow);
+            } else {
+                notifySnapshotRows();
+            }
+        } else if (id == NotificationCenter.appConfigUpdated
                 || id == NotificationCenter.currentUserPremiumStatusChanged
                 || id == NotificationCenter.callTabsVisibleToggled) {
-            if (isDraggingWidthSlider && id == NotificationCenter.homeLayoutUpdated) {
-                refreshState();
-                if (listAdapter != null) {
-                    listAdapter.notifyItemChanged(previewRow);
-                    listAdapter.notifyItemChanged(bottomAlignmentRow);
-                }
-                return;
-            }
-            reloadUi();
+            refreshState();
+            notifyRows(previewRow, bottomChipsRow);
         }
     }
 
     @Override
-    protected String getActionBarTitle() {
+    public int getBaseGuid() {
+        return 14000;
+    }
+
+    @Override
+    public int getDrawable() {
+        return R.drawable.tabs_reorder;
+    }
+
+    @Override
+    public String getTitle() {
         return LocaleController.getString(R.string.HomeLayout);
     }
 
     @Override
-    protected String getKey() {
-        return "home_layout";
-    }
-
-    public java.util.HashMap<Integer, String> getSearchRowMap() {
-        updateRows();
-        return rowMapReverse;
-    }
-
-    @Override
-    protected void updateRows() {
-        super.updateRows();
-
-        previewRow = addRow();
-        previewShadowRow = addRow();
-
-        topHeaderRow = addRow();
-        customTitleRow = addRow(NaConfig.INSTANCE.getCustomTitle().getKey());
-        customTitleUserNameRow = addRow(NaConfig.INSTANCE.getCustomTitleUserName().getKey());
-        useSystemFontInTitleRow = addRow(NaConfig.INSTANCE.getUseSystemFontInTitle().getKey());
-        topPullDownSearchRow = addRow("HomeLayoutTopSearch", NekoConfig.disablePullDownSearch.getKey());
-        topSearchButtonRow = addRow("HomeLayoutTopSearchButton", NaConfig.INSTANCE.getHomeTopSearchButtonVisible().getKey());
-        topPasscodeButtonRow = addRow("HomeLayoutTopPasscodeButton", NaConfig.INSTANCE.getHomeTopPasscodeButtonVisible().getKey());
-        topDownloadModeRow = addRow("HomeLayoutDownloadButton", NaConfig.INSTANCE.getHomeTopDownloadButtonMode().getKey(), NaConfig.INSTANCE.getAlwaysShowDownloadIcon().getKey());
-        topProxyButtonRow = addRow("HomeLayoutTopProxyButton", NaConfig.INSTANCE.getHomeTopProxyButtonVisible().getKey());
-        topMoreButtonRow = addRow("HomeLayoutTopMoreButton", NaConfig.INSTANCE.getHomeTopMoreButtonVisible().getKey());
-        customDialogsMenuRow = addRow(NaConfig.INSTANCE.getCustomDialogsMenu().getKey());
-        actionBarDecorationRow = addRow(NekoConfig.actionBarDecoration.getKey());
-        newYearRow = addRow(NekoConfig.newYear.getKey());
-        appBarShadowRow = addRow(NekoConfig.disableAppBarShadow.getKey());
-        disableDialogsFloatingButtonRow = addRow(NaConfig.INSTANCE.getDisableDialogsFloatingButton().getKey());
-        topShadowRow = addRow();
-
-        bottomHeaderRow = addRow();
-        bottomChipsRow = addRow("HomeLayoutBottomVisibility", NaConfig.INSTANCE.getMainTabsStyle().getKey());
-        bottomShowLabelsRow = addRow("HomeLayoutShowLabels", NaConfig.INSTANCE.getHomeBottomBarShowLabels().getKey());
-        bottomWidthSliderRow = addRow("HomeLayoutButtonWidth", NaConfig.INSTANCE.getHomeBottomBarWidthRatio().getKey());
-        bottomAlignmentRow = addRow("HomeLayoutAlignment", NaConfig.INSTANCE.getHomeBottomBarAlignment().getKey());
-        hideTabBarPermissionWarningsRow = addRow(NaConfig.INSTANCE.getHideTabBarPermissionWarnings().getKey());
-        showRecentChatsOnTabLongPressRow = addRow(NaConfig.INSTANCE.getShowRecentChatsOnTabLongPress().getKey());
-        sidebarSettingsActivityRow = addRow(NaConfig.INSTANCE.getSidebarSettingsActivity().getKey());
-        bottomShadowRow = addRow();
-
-        resetRow = addRow("HomeLayoutReset");
-        footerInfoRow = addRow();
+    protected String getRowKey(AbstractConfigCell row) {
+        if (row == previewRow || row == footerInfoRow) {
+            return null;
+        }
+        return super.getRowKey(row);
     }
 
     @Override
-    protected void onItemClick(View view, int position, float x, float y) {
+    protected void setCanNotChange() {
+        super.setCanNotChange();
+        updateEnabledStates();
+        addRowsToMap();
+    }
+
+    @SuppressLint("NewApi")
+    @Override
+    public View createView(Context context) {
+        var superView = super.createView(context);
+
+        listAdapter = new ListAdapter(context);
+
+        if (listView.getItemAnimator() != null) {
+            ((DefaultItemAnimator) listView.getItemAnimator()).setSupportsChangeAnimations(false);
+        }
+        listView.setAdapter(listAdapter);
+        listView.setItemSelectorColorProvider(position ->
+                position == cellGroup.rows.indexOf(previewRow)
+                        || position == cellGroup.rows.indexOf(bottomChipsRow)
+                        || position == cellGroup.rows.indexOf(bottomWidthSliderRow) ? Color.TRANSPARENT : null);
+
+        listView.setOnItemClickListener((view, position, x, y) -> {
+            AbstractConfigCell cell = cellGroup.rows.get(position);
+            if (cell instanceof ConfigCellTextCheck) {
+                ((ConfigCellTextCheck) cell).onClick((TextCheckCell) view);
+            } else if (cell instanceof ConfigCellSelectBox) {
+                ((ConfigCellSelectBox) cell).onClick(view);
+            } else if (cell instanceof ConfigCellCustom) {
+                onCustomCellClick(view, position);
+            }
+        });
+        listView.setOnItemLongClickListener((view, position, x, y) -> {
+            var holder = listView.findViewHolderForAdapterPosition(position);
+            if (holder != null && listAdapter.isEnabled(holder)) {
+                createLongClickDialog(view, HomeLayoutSettingsActivity.this, "home_layout", position);
+                return true;
+            }
+            return false;
+        });
+
+        // Cells: Set OnSettingChanged Callbacks
+        cellGroup.callBackSettingsChanged = (key, newValue) -> {
+            if (key.equals(NaConfig.INSTANCE.getCustomTitleUserName().getKey())) {
+                updateEnabledStates();
+                notifyRows(customTitleRow);
+                HomeLayoutConfig.notifyLayoutUpdated();
+            } else if (key.equals(NaConfig.INSTANCE.getUseSystemFontInTitle().getKey())) {
+                HomeLayoutConfig.notifyLayoutUpdated();
+            } else if (key.equals(NekoConfig.newYear.getKey())) {
+                HomeLayoutConfig.notifyLayoutUpdated();
+            } else if (key.equals(NekoConfig.disableAppBarShadow.getKey())) {
+                boolean newValueBool = (boolean) newValue;
+                if (parentLayout != null && parentLayout.getParentActivity() != null) {
+                    ActionBarLayout.headerShadowDrawable = newValueBool ? null : parentLayout.getParentActivity().getResources().getDrawable(R.drawable.header_shadow).mutate();
+                    parentLayout.rebuildFragments(INavigationLayout.REBUILD_FLAG_REBUILD_LAST | INavigationLayout.REBUILD_FLAG_REBUILD_ONLY_LAST);
+                }
+                HomeLayoutConfig.notifyLayoutUpdated();
+            } else if (key.equals(NaConfig.INSTANCE.getDisableDialogsFloatingButton().getKey())) {
+                HomeLayoutConfig.notifyLayoutUpdated();
+            } else if (key.equals(NaConfig.INSTANCE.getHideTabBarPermissionWarnings().getKey())) {
+                NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.contactsPermissionBadgeCheck);
+            }
+        };
+
+        // Cells: Set ListAdapter
+        cellGroup.setListAdapter(listView, listAdapter);
+
+        return superView;
+    }
+
+    private void onCustomCellClick(View view, int position) {
         if (getParentActivity() == null) {
             return;
         }
-        if (position == customTitleRow) {
+        if (position == cellGroup.rows.indexOf(customTitleRow)) {
             if (NaConfig.INSTANCE.getCustomTitleUserName().Bool()) {
                 return;
             }
             showCustomTitleInputDialog();
-        } else if (position == customTitleUserNameRow) {
-            NaConfig.INSTANCE.getCustomTitleUserName().toggleConfigBool();
-            HomeLayoutConfig.notifyLayoutUpdated();
-        } else if (position == useSystemFontInTitleRow) {
-            NaConfig.INSTANCE.getUseSystemFontInTitle().toggleConfigBool();
-            HomeLayoutConfig.notifyLayoutUpdated();
-        } else if (position == topPullDownSearchRow) {
+        } else if (position == cellGroup.rows.indexOf(topPullDownSearchRow)) {
             HomeLayoutConfig.setTopPullDownSearchVisible(!snapshot.getTopPullDownSearchVisible(), currentAccount);
-        } else if (position == topSearchButtonRow) {
+        } else if (position == cellGroup.rows.indexOf(topSearchButtonRow)) {
             HomeLayoutConfig.setTopSearchButtonVisible(!snapshot.getTopSearchButtonVisible(), currentAccount);
-        } else if (position == topPasscodeButtonRow) {
+        } else if (position == cellGroup.rows.indexOf(topPasscodeButtonRow)) {
             HomeLayoutConfig.setTopPasscodeButtonVisible(!snapshot.getTopPasscodeButtonVisible(), currentAccount);
-        } else if (position == topDownloadModeRow) {
+        } else if (position == cellGroup.rows.indexOf(topDownloadModeRow)) {
             showDownloadModePopup(view);
-        } else if (position == topProxyButtonRow) {
+        } else if (position == cellGroup.rows.indexOf(topProxyButtonRow)) {
             HomeLayoutConfig.setTopProxyButtonVisible(!snapshot.getTopProxyButtonVisible(), currentAccount);
-        } else if (position == topMoreButtonRow) {
+        } else if (position == cellGroup.rows.indexOf(topMoreButtonRow)) {
             final boolean nextVisible = !snapshot.getTopMoreButtonVisible();
             if (!nextVisible && !snapshot.hasSettingsInBottomBar(newsAvailable, callsTabShown) && !NaConfig.INSTANCE.getSidebarSettingsActivity().Bool()) {
                 confirmHideLastSettingsEntry(() -> HomeLayoutConfig.setTopMoreButtonVisible(false, currentAccount));
                 return;
             }
             HomeLayoutConfig.setTopMoreButtonVisible(nextVisible, currentAccount);
-        } else if (position == customDialogsMenuRow) {
-            showDialog(showConfigMenuAlert(getParentActivity(), NaConfig.INSTANCE.getCustomDialogsMenu().getKey(), new ArrayList<>() {{
-                add(new ConfigCellTextCheck(NaConfig.INSTANCE.getCustomDialogsMenuTheme()));
-                add(new ConfigCellTextCheck(NaConfig.INSTANCE.getShowRecentChatsInSidebar()));
-                add(new ConfigCellTextCheck(NaConfig.INSTANCE.getCustomDialogsMenuNewGroup()));
-                add(new ConfigCellTextCheck(NaConfig.INSTANCE.getCustomDialogsMenuNewMessage()));
-                add(new ConfigCellTextCheck(NaConfig.INSTANCE.getCustomDialogsMenuSavedMessages()));
-                add(new ConfigCellTextCheck(NaConfig.INSTANCE.getCustomDialogsMenuMyProfile()));
-                add(new ConfigCellTextCheck(NaConfig.INSTANCE.getCustomDialogsMenuSettings()));
-                add(new ConfigCellTextCheck(NaConfig.INSTANCE.getCustomDialogsMenuProxy()));
-                add(new ConfigCellTextCheck(NaConfig.INSTANCE.getCustomDialogsMenuAccount()));
-            }}));
-        } else if (position == actionBarDecorationRow) {
+        } else if (position == cellGroup.rows.indexOf(actionBarDecorationRow)) {
             showActionBarDecorationPopup(view);
-        } else if (position == newYearRow) {
-            NekoConfig.newYear.toggleConfigBool();
-            HomeLayoutConfig.notifyLayoutUpdated();
-        } else if (position == appBarShadowRow) {
-            boolean newValue = NekoConfig.disableAppBarShadow.toggleConfigBool();
-            if (parentLayout != null && parentLayout.getParentActivity() != null) {
-                ActionBarLayout.headerShadowDrawable = newValue ? null : parentLayout.getParentActivity().getResources().getDrawable(R.drawable.header_shadow).mutate();
-                parentLayout.rebuildFragments(INavigationLayout.REBUILD_FLAG_REBUILD_LAST | INavigationLayout.REBUILD_FLAG_REBUILD_ONLY_LAST);
-            }
-            HomeLayoutConfig.notifyLayoutUpdated();
-        } else if (position == disableDialogsFloatingButtonRow) {
-            NaConfig.INSTANCE.getDisableDialogsFloatingButton().toggleConfigBool();
-            HomeLayoutConfig.notifyLayoutUpdated();
-        } else if (position == bottomShowLabelsRow) {
+        } else if (position == cellGroup.rows.indexOf(bottomShowLabelsRow)) {
             HomeLayoutConfig.setShowLabels(!snapshot.getShowLabels(), currentAccount);
-        } else if (position == bottomAlignmentRow) {
+        } else if (position == cellGroup.rows.indexOf(bottomAlignmentRow)) {
             if (snapshot.getWidthFillRatio() >= 100) {
                 return;
             }
             showAlignmentPopup(view);
-        } else if (position == hideTabBarPermissionWarningsRow) {
-            NaConfig.INSTANCE.getHideTabBarPermissionWarnings().toggleConfigBool();
-            NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.contactsPermissionBadgeCheck);
-            reloadUi();
-        } else if (position == showRecentChatsOnTabLongPressRow) {
-            NaConfig.INSTANCE.getShowRecentChatsOnTabLongPress().toggleConfigBool();
-            reloadUi();
-        } else if (position == sidebarSettingsActivityRow) {
+        } else if (position == cellGroup.rows.indexOf(sidebarSettingsActivityRow)) {
             final boolean nextEnabled = !NaConfig.INSTANCE.getSidebarSettingsActivity().Bool();
             if (!nextEnabled && !snapshot.hasSettingsInBottomBar(newsAvailable, callsTabShown) && !snapshot.getTopMoreButtonVisible()) {
                 confirmHideLastSettingsEntry(() -> {
@@ -281,7 +346,7 @@ public class HomeLayoutSettingsActivity extends BaseNekoSettingsActivity impleme
             }
             NaConfig.INSTANCE.getSidebarSettingsActivity().setConfigBool(nextEnabled);
             HomeLayoutConfig.notifyLayoutUpdated();
-        } else if (position == resetRow) {
+        } else if (position == cellGroup.rows.indexOf(resetRow)) {
             AlertUtil.showConfirm(
                     getParentActivity(),
                     LocaleController.getString(R.string.HomeLayoutResetConfirm),
@@ -295,6 +360,8 @@ public class HomeLayoutSettingsActivity extends BaseNekoSettingsActivity impleme
                             ActionBarLayout.headerShadowDrawable = parentLayout.getParentActivity().getResources().getDrawable(R.drawable.header_shadow).mutate();
                             parentLayout.rebuildFragments(INavigationLayout.REBUILD_FLAG_REBUILD_LAST | INavigationLayout.REBUILD_FLAG_REBUILD_ONLY_LAST);
                         }
+                        refreshState();
+                        refreshAllRows();
                     }
             );
         }
@@ -351,6 +418,7 @@ public class HomeLayoutSettingsActivity extends BaseNekoSettingsActivity impleme
             String value = input.isEmpty() ? (String) NaConfig.INSTANCE.getCustomTitle().defaultValue : input;
             NaConfig.INSTANCE.getCustomTitle().setConfigString(value);
             HomeLayoutConfig.notifyLayoutUpdated();
+            notifyRows(customTitleRow);
         });
         AlertDialog dialog = builder.create();
         showDialog(dialog);
@@ -374,7 +442,7 @@ public class HomeLayoutSettingsActivity extends BaseNekoSettingsActivity impleme
         PopupBuilder builder = new PopupBuilder(anchor);
         builder.setItems(labels, (index, text) -> {
             HomeLayoutConfig.setTopDownloadMode(modes[index], currentAccount);
-            return kotlin.Unit.INSTANCE;
+            return Unit.INSTANCE;
         });
         builder.show();
     }
@@ -393,7 +461,7 @@ public class HomeLayoutSettingsActivity extends BaseNekoSettingsActivity impleme
         PopupBuilder builder = new PopupBuilder(anchor);
         builder.setItems(labels, (index, text) -> {
             HomeLayoutConfig.setAlignment(alignments[index], currentAccount);
-            return kotlin.Unit.INSTANCE;
+            return Unit.INSTANCE;
         });
         builder.show();
     }
@@ -409,7 +477,8 @@ public class HomeLayoutSettingsActivity extends BaseNekoSettingsActivity impleme
         builder.setItems(labels, (index, text) -> {
             NekoConfig.actionBarDecoration.setConfigInt(index);
             HomeLayoutConfig.notifyLayoutUpdated();
-            return kotlin.Unit.INSTANCE;
+            notifyRows(actionBarDecorationRow);
+            return Unit.INSTANCE;
         });
         builder.show();
     }
@@ -452,11 +521,6 @@ public class HomeLayoutSettingsActivity extends BaseNekoSettingsActivity impleme
         }
     }
 
-    @Override
-    protected BaseListAdapter createAdapter(Context context) {
-        return new ListAdapter(context);
-    }
-
     private class BottomBarWidthSeekBarCell extends FrameLayout {
         private final SeekBarView seekBar;
         private final TextPaint titlePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
@@ -485,16 +549,17 @@ public class HomeLayoutSettingsActivity extends BaseNekoSettingsActivity impleme
                 public void onSeekBarPressed(boolean pressed) {
                     isDraggingWidthSlider = pressed;
                     if (!pressed) {
-                        reloadUi();
+                        refreshState();
+                        notifyRows(previewRow, bottomAlignmentRow);
                     }
                 }
             });
             addView(seekBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 38, Gravity.LEFT | Gravity.TOP, 12, 26, 56, 6));
         }
 
-        void bind(int ratio, boolean divider) {
+        void bind(boolean divider) {
             needDivider = divider;
-            seekBar.setProgress(ratio / 100f);
+            seekBar.setProgress(snapshot.getWidthFillRatio() / 100f);
             invalidate();
         }
 
@@ -516,6 +581,7 @@ public class HomeLayoutSettingsActivity extends BaseNekoSettingsActivity impleme
         }
     }
 
+    //impl ListAdapter
     private class ListAdapter extends BaseListAdapter {
 
         public ListAdapter(Context context) {
@@ -524,177 +590,124 @@ public class HomeLayoutSettingsActivity extends BaseNekoSettingsActivity impleme
 
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
-            int type = holder.getItemViewType();
-            if (type == TYPE_PREVIEW || type == TYPE_CHIPS || type == TYPE_WIDTH_SLIDER) {
-                return false;
-            }
-            int pos = holder.getAdapterPosition();
-            if (pos == customTitleRow && NaConfig.INSTANCE.getCustomTitleUserName().Bool()) {
-                return false;
-            }
-            if (pos == bottomAlignmentRow && snapshot.getWidthFillRatio() >= 100) {
+            int position = holder.getAdapterPosition();
+            if (position == cellGroup.rows.indexOf(previewRow)
+                    || position == cellGroup.rows.indexOf(bottomChipsRow)
+                    || position == cellGroup.rows.indexOf(bottomWidthSliderRow)
+                    || position == cellGroup.rows.indexOf(footerInfoRow)) {
                 return false;
             }
             return super.isEnabled(holder);
         }
 
-        @NonNull
-        @Override
-        public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-            if (viewType == TYPE_PREVIEW) {
-                HomeLayoutPreviewCell previewCell = new HomeLayoutPreviewCell(mContext, currentAccount, getResourceProvider());
-                previewCell.setOnBottomItemMovedListener((itemId, targetIndex) ->
-                        HomeLayoutConfig.moveVisibleBottomItem(itemId, targetIndex, newsAvailable, callsTabShown, currentAccount)
-                );
-                previewCell.setLayoutParams(new RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, RecyclerView.LayoutParams.WRAP_CONTENT));
-                return new RecyclerListView.Holder(previewCell);
-            } else if (viewType == TYPE_CHIPS) {
-                HomeBottomBarChipsCell chipsCell = new HomeBottomBarChipsCell(mContext, getResourceProvider());
-                chipsCell.setOnChipClickListener(itemId -> {
-                    final boolean removingSettings = itemId == HomeBottomBarItemId.SETTINGS
-                            && snapshot.isItemVisible(HomeBottomBarItemId.SETTINGS, newsAvailable, callsTabShown);
-                    final boolean collapsingSettingsWithLastTwo = snapshot.isItemVisible(HomeBottomBarItemId.SETTINGS, newsAvailable, callsTabShown)
-                            && snapshot.isItemVisible(itemId, newsAvailable, callsTabShown)
-                            && snapshot.effectiveVisibleItems(newsAvailable, callsTabShown).size() <= HomeLayoutConfig.MINIMUM_VISIBLE_BOTTOM_ITEMS;
-                    if ((removingSettings || collapsingSettingsWithLastTwo)
-                            && !snapshot.getTopMoreButtonVisible()
-                            && !NaConfig.INSTANCE.getSidebarSettingsActivity().Bool()) {
-                        confirmHideLastSettingsEntry(() ->
-                                HomeLayoutConfig.toggleBottomItem(itemId, newsAvailable, callsTabShown, currentAccount)
-                        );
-                        return;
-                    }
-                    HomeLayoutConfig.toggleBottomItem(itemId, newsAvailable, callsTabShown, currentAccount);
-                });
-                chipsCell.setLayoutParams(new RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, RecyclerView.LayoutParams.WRAP_CONTENT));
-                return new RecyclerListView.Holder(chipsCell);
-            } else if (viewType == TYPE_WIDTH_SLIDER) {
-                BottomBarWidthSeekBarCell seekCell = new BottomBarWidthSeekBarCell(mContext);
-                seekCell.setLayoutParams(new RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, RecyclerView.LayoutParams.WRAP_CONTENT));
-                return new RecyclerListView.Holder(seekCell);
-            }
-            return super.onCreateViewHolder(parent, viewType);
-        }
-
         @Override
         public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position, boolean partial, boolean divider) {
-            switch (holder.getItemViewType()) {
-                case TYPE_PREVIEW: {
-                    ((HomeLayoutPreviewCell) holder.itemView).updatePreview(snapshot, newsAvailable, callsTabShown);
-                    break;
+            AbstractConfigCell cell = cellGroup.rows.get(position);
+            if (!(cell instanceof ConfigCellCustom)) {
+                cell.onBindViewHolder(holder);
+                return;
+            }
+
+            View view = holder.itemView;
+            if (view instanceof HomeLayoutPreviewCell) {
+                ((HomeLayoutPreviewCell) view).updatePreview(snapshot, newsAvailable, callsTabShown);
+            } else if (view instanceof HomeBottomBarChipsCell) {
+                ((HomeBottomBarChipsCell) view).setData(snapshot, newsAvailable, callsTabShown, divider);
+            } else if (view instanceof BottomBarWidthSeekBarCell) {
+                ((BottomBarWidthSeekBarCell) view).bind(divider);
+            } else if (view instanceof TextInfoPrivacyCell) {
+                ((TextInfoPrivacyCell) view).setText(LocaleController.getString(R.string.HomeLayoutFooter));
+            } else if (view instanceof TextCheckCell) {
+                TextCheckCell checkCell = (TextCheckCell) view;
+                checkCell.setEnabled(true, null);
+                if (position == cellGroup.rows.indexOf(topPullDownSearchRow)) {
+                    checkCell.setTextAndCheck(LocaleController.getString(R.string.HomeLayoutTopSearch), snapshot.getTopPullDownSearchVisible(), divider);
+                } else if (position == cellGroup.rows.indexOf(topSearchButtonRow)) {
+                    checkCell.setTextAndCheck(LocaleController.getString(R.string.HomeLayoutTopSearchButton), snapshot.getTopSearchButtonVisible(), divider);
+                } else if (position == cellGroup.rows.indexOf(topPasscodeButtonRow)) {
+                    checkCell.setTextAndCheck(LocaleController.getString(R.string.HomeLayoutTopPasscodeButton), snapshot.getTopPasscodeButtonVisible(), divider);
+                } else if (position == cellGroup.rows.indexOf(topProxyButtonRow)) {
+                    checkCell.setTextAndCheck(LocaleController.getString(R.string.HomeLayoutTopProxyButton), snapshot.getTopProxyButtonVisible(), divider);
+                } else if (position == cellGroup.rows.indexOf(topMoreButtonRow)) {
+                    checkCell.setTextAndCheck(LocaleController.getString(R.string.HomeLayoutTopMoreButton), snapshot.getTopMoreButtonVisible(), divider);
+                } else if (position == cellGroup.rows.indexOf(bottomShowLabelsRow)) {
+                    checkCell.setTextAndCheck(LocaleController.getString(R.string.HomeLayoutShowLabels), snapshot.getShowLabels(), divider);
+                } else if (position == cellGroup.rows.indexOf(sidebarSettingsActivityRow)) {
+                    checkCell.setTextAndCheck(LocaleController.getString(R.string.SidebarSettingsActivity), NaConfig.INSTANCE.getSidebarSettingsActivity().Bool(), divider);
                 }
-                case TYPE_CHIPS: {
-                    ((HomeBottomBarChipsCell) holder.itemView).setData(snapshot, newsAvailable, callsTabShown, divider);
-                    break;
-                }
-                case TYPE_WIDTH_SLIDER: {
-                    ((BottomBarWidthSeekBarCell) holder.itemView).bind(snapshot.getWidthFillRatio(), divider);
-                    break;
-                }
-                case TYPE_HEADER: {
-                    HeaderCell headerCell = (HeaderCell) holder.itemView;
-                    if (position == topHeaderRow) {
-                        headerCell.setText(LocaleController.getString(R.string.HomeLayoutTopBar));
-                    } else if (position == bottomHeaderRow) {
-                        headerCell.setText(LocaleController.getString(R.string.HomeLayoutBottomBar));
+            } else if (view instanceof TextSettingsCell) {
+                TextSettingsCell textCell = (TextSettingsCell) view;
+                textCell.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, getResourceProvider()));
+                textCell.setCanDisable(true);
+                textCell.setEnabled(true, null);
+                if (position == cellGroup.rows.indexOf(customTitleRow)) {
+                    String value = NaConfig.INSTANCE.getCustomTitle().String();
+                    if (value != null && value.length() > 20) {
+                        value = value.substring(0, 20) + "...";
                     }
-                    break;
-                }
-                case TYPE_SETTINGS: {
-                    TextSettingsCell cell = (TextSettingsCell) holder.itemView;
-                    cell.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, getResourceProvider()));
-                    cell.setCanDisable(true);
-                    cell.setEnabled(true, null);
-                    if (position == customTitleRow) {
-                        String value = NaConfig.INSTANCE.getCustomTitle().String();
-                        if (value != null && value.length() > 20) {
-                            value = value.substring(0, 20) + "...";
-                        }
-                        cell.setTextAndValue(LocaleController.getString(R.string.CustomTitle), value, divider);
-                        cell.setEnabled(!NaConfig.INSTANCE.getCustomTitleUserName().Bool(), null);
-                    } else if (position == topDownloadModeRow) {
-                        cell.setTextAndValue(LocaleController.getString(R.string.HomeLayoutDownloadButton), getDownloadModeLabel(snapshot.getTopDownloadMode()), divider);
-                    } else if (position == customDialogsMenuRow) {
-                        cell.setText(LocaleController.getString(R.string.CustomDialogsMenu), divider);
-                    } else if (position == actionBarDecorationRow) {
-                        cell.setTextAndValue(LocaleController.getString(R.string.ActionBarDecoration), getActionBarDecorationLabel(NekoConfig.actionBarDecoration.Int()), divider);
-                    } else if (position == bottomAlignmentRow) {
-                        boolean disabled = snapshot.getWidthFillRatio() >= 100;
-                        String value = disabled
-                                ? LocaleController.getString(R.string.HomeLayoutAlignmentDisabled)
-                                : getAlignmentLabel(snapshot.getAlignment());
-                        cell.setTextAndValue(LocaleController.getString(R.string.HomeLayoutAlignment), value, divider);
-                        cell.setEnabled(!disabled, null);
-                    } else if (position == resetRow) {
-                        cell.setTextColor(Theme.getColor(Theme.key_text_RedRegular, getResourceProvider()));
-                        cell.setText(LocaleController.getString(R.string.HomeLayoutReset), divider);
-                    }
-                    break;
-                }
-                case TYPE_CHECK: {
-                    TextCheckCell cell = (TextCheckCell) holder.itemView;
-                    if (position == customTitleUserNameRow) {
-                        cell.setTextAndCheck(LocaleController.getString(R.string.CustomTitleUserName), NaConfig.INSTANCE.getCustomTitleUserName().Bool(), divider);
-                    } else if (position == useSystemFontInTitleRow) {
-                        cell.setTextAndCheck(LocaleController.getString(R.string.UseSystemFontInTitle), NaConfig.INSTANCE.getUseSystemFontInTitle().Bool(), divider);
-                    } else if (position == topPullDownSearchRow) {
-                        cell.setTextAndCheck(LocaleController.getString(R.string.HomeLayoutTopSearch), snapshot.getTopPullDownSearchVisible(), divider);
-                    } else if (position == topSearchButtonRow) {
-                        cell.setTextAndCheck(LocaleController.getString(R.string.HomeLayoutTopSearchButton), snapshot.getTopSearchButtonVisible(), divider);
-                    } else if (position == topPasscodeButtonRow) {
-                        cell.setTextAndCheck(LocaleController.getString(R.string.HomeLayoutTopPasscodeButton), snapshot.getTopPasscodeButtonVisible(), divider);
-                    } else if (position == topProxyButtonRow) {
-                        cell.setTextAndCheck(LocaleController.getString(R.string.HomeLayoutTopProxyButton), snapshot.getTopProxyButtonVisible(), divider);
-                    } else if (position == topMoreButtonRow) {
-                        cell.setTextAndCheck(LocaleController.getString(R.string.HomeLayoutTopMoreButton), snapshot.getTopMoreButtonVisible(), divider);
-                    } else if (position == newYearRow) {
-                        cell.setTextAndCheck(LocaleController.getString(NekoConfig.newYear.getKey()), NekoConfig.newYear.Bool(), divider);
-                    } else if (position == appBarShadowRow) {
-                        cell.setTextAndCheck(LocaleController.getString(R.string.DisableAppBarShadow), NekoConfig.disableAppBarShadow.Bool(), divider);
-                    } else if (position == disableDialogsFloatingButtonRow) {
-                        cell.setTextAndCheck(LocaleController.getString(R.string.DisableDialogsFloatingButton), NaConfig.INSTANCE.getDisableDialogsFloatingButton().Bool(), divider);
-                    } else if (position == bottomShowLabelsRow) {
-                        cell.setTextAndCheck(LocaleController.getString(R.string.HomeLayoutShowLabels), snapshot.getShowLabels(), divider);
-                    } else if (position == hideTabBarPermissionWarningsRow) {
-                        cell.setTextAndCheck(LocaleController.getString(R.string.HideTabBarPermissionWarnings), NaConfig.INSTANCE.getHideTabBarPermissionWarnings().Bool(), divider);
-                    } else if (position == showRecentChatsOnTabLongPressRow) {
-                        cell.setTextAndCheck(LocaleController.getString(R.string.ShowRecentChatsOnTabLongPress), NaConfig.INSTANCE.getShowRecentChatsOnTabLongPress().Bool(), divider);
-                    } else if (position == sidebarSettingsActivityRow) {
-                        cell.setTextAndCheck(LocaleController.getString(R.string.SidebarSettingsActivity), NaConfig.INSTANCE.getSidebarSettingsActivity().Bool(), divider);
-                    }
-                    break;
-                }
-                case TYPE_INFO_PRIVACY: {
-                    TextInfoPrivacyCell infoCell = (TextInfoPrivacyCell) holder.itemView;
-                    infoCell.setText(LocaleController.getString(R.string.HomeLayoutFooter));
-                    break;
+                    textCell.setTextAndValue(LocaleController.getString(R.string.CustomTitle), value, divider);
+                    textCell.setEnabled(!NaConfig.INSTANCE.getCustomTitleUserName().Bool(), null);
+                } else if (position == cellGroup.rows.indexOf(topDownloadModeRow)) {
+                    textCell.setTextAndValue(LocaleController.getString(R.string.HomeLayoutDownloadButton), getDownloadModeLabel(snapshot.getTopDownloadMode()), divider);
+                } else if (position == cellGroup.rows.indexOf(actionBarDecorationRow)) {
+                    textCell.setTextAndValue(LocaleController.getString(R.string.ActionBarDecoration), getActionBarDecorationLabel(NekoConfig.actionBarDecoration.Int()), divider);
+                } else if (position == cellGroup.rows.indexOf(bottomAlignmentRow)) {
+                    boolean disabled = snapshot.getWidthFillRatio() >= 100;
+                    String value = disabled
+                            ? LocaleController.getString(R.string.HomeLayoutAlignmentDisabled)
+                            : getAlignmentLabel(snapshot.getAlignment());
+                    textCell.setTextAndValue(LocaleController.getString(R.string.HomeLayoutAlignment), value, divider);
+                    textCell.setEnabled(!disabled, null);
+                } else if (position == cellGroup.rows.indexOf(resetRow)) {
+                    textCell.setTextColor(Theme.getColor(Theme.key_text_RedRegular, getResourceProvider()));
+                    textCell.setText(LocaleController.getString(R.string.HomeLayoutReset), divider);
                 }
             }
         }
 
         @Override
-        public int getItemViewType(int position) {
-            if (position == previewRow) {
-                return TYPE_PREVIEW;
-            } else if (position == bottomChipsRow) {
-                return TYPE_CHIPS;
-            } else if (position == bottomWidthSliderRow) {
-                return TYPE_WIDTH_SLIDER;
-            } else if (position == previewShadowRow || position == topShadowRow || position == bottomShadowRow) {
-                return TYPE_SHADOW;
-            } else if (position == topHeaderRow || position == bottomHeaderRow) {
-                return TYPE_HEADER;
-            } else if (position == footerInfoRow) {
-                return TYPE_INFO_PRIVACY;
-            } else if (position == customTitleRow
-                    || position == topDownloadModeRow
-                    || position == customDialogsMenuRow
-                    || position == actionBarDecorationRow
-                    || position == bottomAlignmentRow
-                    || position == resetRow) {
-                return TYPE_SETTINGS;
+        public View onCreateViewHolderView(int viewType) {
+            View view = null;
+            switch (viewType) {
+                case ConfigCellCustom.CUSTOM_ITEM_HomeLayoutPreview: {
+                    HomeLayoutPreviewCell previewCell = new HomeLayoutPreviewCell(mContext, currentAccount, getResourceProvider());
+                    previewCell.setOnBottomItemMovedListener((itemId, targetIndex) ->
+                            HomeLayoutConfig.moveVisibleBottomItem(itemId, targetIndex, newsAvailable, callsTabShown, currentAccount)
+                    );
+                    view = previewCell;
+                    break;
+                }
+                case ConfigCellCustom.CUSTOM_ITEM_HomeBottomBarChips: {
+                    HomeBottomBarChipsCell chipsCell = new HomeBottomBarChipsCell(mContext, getResourceProvider());
+                    chipsCell.setOnChipClickListener(this::onChipClick);
+                    view = chipsCell;
+                    break;
+                }
+                case ConfigCellCustom.CUSTOM_ITEM_HomeBottomBarWidth:
+                    view = new BottomBarWidthSeekBarCell(mContext);
+                    break;
             }
-            return TYPE_CHECK;
+            if (view != null) {
+                return view;
+            }
+            return super.onCreateViewHolderView(viewType);
+        }
+
+        private void onChipClick(HomeBottomBarItemId itemId) {
+            final boolean removingSettings = itemId == HomeBottomBarItemId.SETTINGS
+                    && snapshot.isItemVisible(HomeBottomBarItemId.SETTINGS, newsAvailable, callsTabShown);
+            final boolean collapsingSettingsWithLastTwo = snapshot.isItemVisible(HomeBottomBarItemId.SETTINGS, newsAvailable, callsTabShown)
+                    && snapshot.isItemVisible(itemId, newsAvailable, callsTabShown)
+                    && snapshot.effectiveVisibleItems(newsAvailable, callsTabShown).size() <= HomeLayoutConfig.MINIMUM_VISIBLE_BOTTOM_ITEMS;
+            if ((removingSettings || collapsingSettingsWithLastTwo)
+                    && !snapshot.getTopMoreButtonVisible()
+                    && !NaConfig.INSTANCE.getSidebarSettingsActivity().Bool()) {
+                confirmHideLastSettingsEntry(() ->
+                        HomeLayoutConfig.toggleBottomItem(itemId, newsAvailable, callsTabShown, currentAccount)
+                );
+                return;
+            }
+            HomeLayoutConfig.toggleBottomItem(itemId, newsAvailable, callsTabShown, currentAccount);
         }
     }
 }

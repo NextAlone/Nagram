@@ -65,6 +65,7 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
 
     private int categoriesRow;
     private int generalRow;
+    private int homeLayoutRow;
     private int accountRow;
     private int chatRow;
     private int passcodeRow;
@@ -111,6 +112,8 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
     protected void onItemClick(View view, int position, float x, float y) {
         if (position == generalRow) {
             presentFragment(new NekoGeneralSettingsActivity());
+        } else if (position == homeLayoutRow) {
+            presentFragment(new HomeLayoutSettingsActivity());
         } else if (position == accountRow) {
             presentFragment(new NekoAccountSettingsActivity());
         } else if (position == chatRow) {
@@ -174,6 +177,7 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
 
         categoriesRow = addRow("categories");
         generalRow = addRow("general");
+        homeLayoutRow = addRow("home_layout");
         accountRow = addRow("account");
         chatRow = addRow("chat");
         if (!PasscodeHelper.isSettingsHidden()) {
@@ -248,6 +252,8 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
                     TextCell textCell = (TextCell) holder.itemView;
                     if (position == generalRow) {
                         textCell.setTextAndIcon(LocaleController.getString(R.string.General), R.drawable.msg_media, divider);
+                    } else if (position == homeLayoutRow) {
+                        textCell.setTextAndIcon(LocaleController.getString(R.string.HomeLayout), R.drawable.tabs_reorder, divider);
                     } else if (position == accountRow) {
                         textCell.setTextAndIcon(LocaleController.getString(R.string.Account), R.drawable.msg_contacts, divider);
                     } else if (position == chatRow) {

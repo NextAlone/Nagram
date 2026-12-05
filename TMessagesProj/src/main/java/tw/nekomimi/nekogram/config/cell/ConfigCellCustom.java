@@ -18,6 +18,9 @@ public class ConfigCellCustom extends AbstractConfigCell {
     public static final int CUSTOM_ITEM_DoubleTap = 989;
     public static final int CUSTOM_ITEM_ActionBarPreview = 988;
     public static final int CUSTOM_ITEM_AvatarCorners = 987;
+    public static final int CUSTOM_ITEM_HomeLayoutPreview = 986;
+    public static final int CUSTOM_ITEM_HomeBottomBarChips = 985;
+    public static final int CUSTOM_ITEM_HomeBottomBarWidth = 984;
 
     public final int type;
     public boolean enabled;

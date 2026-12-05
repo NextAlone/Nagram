@@ -79,7 +79,7 @@ public class SettingsHelper {
                 case "home":
                 case "home_layout":
                 case "homelayout":
-                    fragment = neko_fragment = new HomeLayoutSettingsActivity();
+                    fragment = nekox_fragment = new HomeLayoutSettingsActivity();
                     break;
                 case "network_logs":
                 case "n":
@@ -134,6 +134,7 @@ public class SettingsHelper {
         fragments.add(new NekoChatSettingsActivity());
         fragments.add(new NekoExperimentalSettingsActivity());
         fragments.add(new NekoDebugSettingsActivity());
+        fragments.add(new HomeLayoutSettingsActivity());
         String n_title = LocaleController.getString(R.string.N_Config);
         for (BaseNekoXSettingsActivity fragment: fragments) {
             int uid = fragment.getBaseGuid();
@@ -162,25 +163,6 @@ public class SettingsHelper {
                 );
                 items.add(result);
             }
-        }
-        HomeLayoutSettingsActivity homeLayoutFragment = new HomeLayoutSettingsActivity();
-        String homeTitle = LocaleController.getString(R.string.HomeLayout);
-        int homeBaseGuid = 90000;
-        for (Map.Entry<Integer, String> entry : homeLayoutFragment.getSearchRowMap().entrySet()) {
-            Integer i = entry.getKey();
-            String key = entry.getValue();
-            String title = LocaleController.getString(key);
-            if (title == null || title.isEmpty()) {
-                continue;
-            }
-            Runnable open = () -> {
-                HomeLayoutSettingsActivity f = new HomeLayoutSettingsActivity();
-                callback.presentFragment(f);
-                AndroidUtilities.runOnUIThread(() -> f.scrollToRow(key, () -> {}));
-            };
-            items.add(new SettingsSearchResult(
-                    homeBaseGuid + i, title, n_title, homeTitle, R.drawable.msg_media, open
-            ));
         }
         return items;
     }
