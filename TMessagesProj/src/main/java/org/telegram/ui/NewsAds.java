@@ -17,6 +17,8 @@ import org.telegram.tgnet.tl.TL_feed;
 
 import java.util.ArrayList;
 
+import tw.nekomimi.nekogram.NekoConfig;
+
 public class NewsAds {
 
     /**
@@ -123,7 +125,7 @@ public class NewsAds {
             requestId = connections.sendRequestTyped(req, AndroidUtilities::runOnUIThread, (res, error) -> {
                 requestId = -1;
                 loading = false;
-                if (!(res instanceof TLRPC.TL_messages_sponsoredMessages) || res.messages.isEmpty()) {
+                if (!(res instanceof TLRPC.TL_messages_sponsoredMessages) || res.messages.isEmpty() || NekoConfig.hideSponsoredMessage.Bool()) {
                     // No ads (or an error): nothing more this session.
                     exhausted = true;
                     return;
