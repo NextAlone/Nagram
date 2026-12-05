@@ -288,8 +288,9 @@ import tw.nekomimi.nekogram.NekoConfig;
 import tw.nekomimi.nekogram.utils.PrivacyUtil;
 import tw.nekomimi.nekogram.utils.ProxyUtil;
 import tw.nekomimi.nekogram.utils.UpdateUtil;
-import xyz.nextalone.nagram.MainTabsStyle;
 import xyz.nextalone.nagram.NaConfig;
+import xyz.nextalone.nagram.helper.HomeLayoutConfig;
+import xyz.nextalone.nagram.helper.HomeTopDownloadMode;
 
 import me.vkryl.android.animator.BoolAnimator;
 import me.vkryl.android.animator.FactorAnimator;
@@ -521,6 +522,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private ViewPage[] viewPages;
     private ActionBarMenuItem passcodeItem;
     private ActionBarMenuItem downloadsItem;
+    private ActionBarMenuItem topProxyItem;
+    private ProxyDrawable topProxyDrawable;
+    private boolean topProxyItemVisible;
     private DownloadProgressIcon downloadProgressIcon;
     private boolean downloadsItemVisible;
     public ActionBarMenuItem searchItem;
@@ -2900,6 +2904,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 .add(NotificationCenter.currentUserPremiumStatusChanged);
 
             observersGroup.addGlobal(NotificationCenter.didSetPasscode);
+            observersGroup.addGlobal(NotificationCenter.homeLayoutUpdated);
         }
         observersGroup
             .add(NotificationCenter.messagesDeleted)
@@ -2951,10 +2956,68 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
 
         BirthdayController.getInstance(currentAccount).check();
-        additionNavigationBarHeight = isMainTabsShown() ? dp(MAIN_TABS_HEIGHT_WITH_MARGINS) : 0;
-        additionFloatingButtonOffset = isMainTabsShown() ? dp(DialogsActivity.MAIN_TABS_HEIGHT + DialogsActivity.MAIN_TABS_MARGIN) : 0;
+        updateMainTabsMetrics(false);
 
         return true;
+    }
+
+    private boolean isMainHomeScreen() {
+        return !onlySelect && searchString == null && folderId == 0 && communityId == 0 && initialDialogsType == DIALOGS_TYPE_DEFAULT;
+    }
+
+    private void updateMainTabsMetrics(boolean updateViews) {
+        final boolean shown = isMainTabsShown();
+        final boolean textFree = HomeLayoutConfig.isTextFreeMode();
+        final int tabHeight = textFree ? 36 : MAIN_TABS_HEIGHT;
+        final int tabMargin = textFree ? 4 : MAIN_TABS_MARGIN;
+        additionNavigationBarHeight = shown ? dp(tabHeight + tabMargin * 2) : 0;
+        additionFloatingButtonOffset = shown ? dp(tabHeight + tabMargin) : 0;
+        if (updateViews) {
+            updateFloatingButtonOffset();
+            updateFloatingButtonVisibility(false);
+            if (undoView != null) {
+                for (UndoView view : undoView) {
+                    if (view != null) {
+                        ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) view.getLayoutParams();
+                        final int bottomMargin = navigationBarHeight + additionNavigationBarHeight;
+                        if (lp != null && lp.bottomMargin != bottomMargin) {
+                            lp.bottomMargin = bottomMargin;
+                            view.setLayoutParams(lp);
+                        }
+                    }
+                }
+            }
+            if (viewPages != null) {
+                for (ViewPage page : viewPages) {
+                    if (page != null && page.listView != null) {
+                        page.listView.requestLayout();
+                    }
+                }
+            }
+            checkUi_mainTabsVisible();
+        }
+    }
+
+    private void updateHomeActionBarTitle(Context context) {
+        if (actionBar == null || !isMainHomeScreen()) {
+            return;
+        }
+        String title = NaConfig.INSTANCE.getCustomTitle().String();
+        if (NaConfig.INSTANCE.getCustomTitleUserName().Bool()) {
+            TLRPC.User self = UserConfig.getInstance(currentAccount).getCurrentUser();
+            if (self != null && self.first_name != null) title = self.first_name;
+        }
+        if (title.equals(getString(R.string.NekoX)) && !NaConfig.INSTANCE.getUseSystemFontInTitle().Bool()) {
+            logoDrawable = context.getResources().getDrawable(R.drawable.nagram_logo_2).mutate();
+            logoDrawable.setBounds(0, dp(2), logoDrawable.getIntrinsicWidth(), dp(2) + logoDrawable.getIntrinsicHeight());
+            logoDrawable.setColorFilter(lastLogoDrawableColor = getThemedColor(Theme.key_telegram_color_dialogsLogo), PorterDuff.Mode.MULTIPLY);
+            SpannableStringBuilder ssb = new SpannableStringBuilder(title);
+            ssb.setSpan(new ImageSpan(logoDrawable), 0, ssb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            actionBar.setTitle(ssb, statusDrawable);
+        } else {
+            actionBar.setTitle(title, statusDrawable);
+        }
+        actionBar.invalidate();
     }
 
     public static void loadDialogs(AccountInstance accountInstance) {
@@ -3252,6 +3315,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             passcodeItem = menu.addItem(1, R.drawable.outline_header_lock_24);
             passcodeItem.setContentDescription(getString(R.string.AccDescrPasscodeLock));
 
+            topProxyDrawable = new ProxyDrawable(context);
+            topProxyItem = menu.addItem(12, topProxyDrawable);
+            topProxyItem.setContentDescription(getString(R.string.ProxySettings));
+            topProxyItem.setVisibility(View.GONE);
+
             downloadsItem = menu.addItem(3, new ColorDrawable(Color.TRANSPARENT));
             downloadsItem.addView(downloadProgressIcon = new DownloadProgressIcon(currentAccount, context));
             downloadsItem.setContentDescription(getString(R.string.DownloadsTabs));
@@ -3545,25 +3613,25 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             } else {
                 statusDrawable = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(null, dp(26));
                 statusDrawable.center = true;
-                String title = NaConfig.INSTANCE.getCustomTitle().String();
-                if (NaConfig.INSTANCE.getCustomTitleUserName().Bool()) {
-                    TLRPC.User self = UserConfig.getInstance(currentAccount).getCurrentUser();
-                    if (self != null && self.first_name != null) title = self.first_name;
-                }
-                if (title.equals(getString(R.string.NekoX)) && !NaConfig.INSTANCE.getUseSystemFontInTitle().Bool()) {
-                    logoDrawable = context.getResources().getDrawable(R.drawable.nagram_logo_2).mutate();
-                    logoDrawable.setBounds(0, dp(2), logoDrawable.getIntrinsicWidth(), dp(2) + logoDrawable.getIntrinsicHeight());
-                    // a new drawable (also when the view is recreated after a theme switch made elsewhere): remember its tint, the
-                    // theme hook only recolors when the color differs from the last one applied
-                    logoDrawable.setColorFilter(lastLogoDrawableColor = getThemedColor(Theme.key_telegram_color_dialogsLogo), PorterDuff.Mode.MULTIPLY);
-                    SpannableStringBuilder ssb = new SpannableStringBuilder(title);
-                    ssb.setSpan(new ImageSpan(logoDrawable), 0, ssb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                    actionBar.setTitle(ssb, statusDrawable);
-                } else {
-                    actionBar.setTitle(title, statusDrawable);
-                }
+                updateHomeActionBarTitle(context);
                 actionBar.setOnLongClickListener(v -> {
-                    if (NekoConfig.hideAllTab.Bool() && filterTabsView != null && filterTabsView.getCurrentTabId() != Integer.MAX_VALUE) {
+                    final boolean canShowAllTab = NekoConfig.hideAllTab.Bool() && filterTabsView != null && filterTabsView.getCurrentTabId() != Integer.MAX_VALUE;
+                    final boolean needsSettingsFallback = !HomeLayoutConfig.hasVisibleSettingsEntry(currentAccount);
+                    if (needsSettingsFallback && canShowAllTab) {
+                        ItemOptions.makeOptions(DialogsActivity.this, actionBar)
+                                .add(R.drawable.msg_folders, getString(R.string.FilterAllChats), () -> {
+                                    filterTabsView.toggleAllTabs(true);
+                                    filterTabsView.selectDefaultTab();
+                                })
+                                .add(R.drawable.msg_settings_old, getString(R.string.Settings), () -> presentFragment(new SettingsActivity()))
+                                .show();
+                        return true;
+                    }
+                    if (needsSettingsFallback) {
+                        presentFragment(new SettingsActivity());
+                        return true;
+                    }
+                    if (canShowAllTab) {
                         filterTabsView.toggleAllTabs(true);
                         filterTabsView.selectDefaultTab();
                     }
@@ -3985,6 +4053,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     showArchiveHelp();
                 } else if (id == 11) {
                     openAccountSelector(switchItem);
+                } else if (id == 12) {
+                    presentFragment(new ProxyListActivity());
                 } else if (id == add_to_folder) {
                     FiltersListBottomSheet sheet = new FiltersListBottomSheet(DialogsActivity.this, selectedDialogs);
                     sheet.setDelegate((filter, checked) -> {
@@ -9058,7 +9128,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void updateFloatingButtonVisibility(boolean animated) {
-        final boolean isVisible = !(onlySelect && initialDialogsType != 10 || folderId != 0 || communityId != 0 || inPreviewMode || (searching && !onlySelect) || floatingButtonHidden);
+        final boolean isVisible = !(onlySelect && initialDialogsType != 10 || folderId != 0 || communityId != 0 || inPreviewMode || (searching && !onlySelect) || floatingButtonHidden || (isMainHomeScreen() && NaConfig.INSTANCE.getDisableDialogsFloatingButton().Bool()));
 
         if (floatingButton3 != null) {
             floatingButton3.setButtonVisible(isVisible, animated);
@@ -10588,20 +10658,25 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (proxyDrawable == null || doneItem != null && doneItem.getVisibility() == View.VISIBLE) {
             return;
         }
-        boolean showDownloads = false;
-        for (int i = 0; i < getDownloadController().downloadingFiles.size(); i++) {
-            if (getFileLoader().isLoadingFile(getDownloadController().downloadingFiles.get(i).getFileName())) {
-                showDownloads = true;
-                break;
-            }
-        }
-        if (NaConfig.INSTANCE.getAlwaysShowDownloadIcon().Bool()) {
-            showDownloads = true;
-        }
-        if ((getDownloadController().hasUnviewedDownloads() || showDownloads || (downloadsItem.getVisibility() == View.VISIBLE && downloadsItem.getAlpha() == 1 && !force))) {
-            downloadsItemVisible = true;
-        } else {
+        final HomeLayoutConfig.Snapshot homeLayout = HomeLayoutConfig.load();
+        final HomeTopDownloadMode downloadMode = homeLayout.getTopDownloadMode();
+        if (downloadMode == HomeTopDownloadMode.HIDDEN) {
             downloadsItemVisible = false;
+        } else {
+            boolean showDownloads = downloadMode == HomeTopDownloadMode.ALWAYS;
+            if (!showDownloads) {
+                for (int i = 0; i < getDownloadController().downloadingFiles.size(); i++) {
+                    if (getFileLoader().isLoadingFile(getDownloadController().downloadingFiles.get(i).getFileName())) {
+                        showDownloads = true;
+                        break;
+                    }
+                }
+            }
+            if ((getDownloadController().hasUnviewedDownloads() || showDownloads || (downloadsItem.getVisibility() == View.VISIBLE && downloadsItem.getAlpha() == 1 && !force))) {
+                downloadsItemVisible = true;
+            } else {
+                downloadsItemVisible = false;
+            }
         }
         checkUi_itemDownloadsVisibility();
 
@@ -10610,6 +10685,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         final boolean connected = currentConnectionState == ConnectionsManager.ConnectionStateConnected || currentConnectionState == ConnectionsManager.ConnectionStateUpdating;
         proxyMenuSubItem.setSubtext(getString(proxyEnabled ? (connected ? R.string.MenuProxyConnected : R.string.MenuProxyConnecting) : R.string.MenuProxyDisabled));
         proxyDrawable.setConnected(proxyEnabled, connected, animated);
+        if (topProxyDrawable != null) {
+            topProxyDrawable.setConnected(proxyEnabled, connected, animated);
+        }
+        topProxyItemVisible = isMainHomeScreen() && homeLayout.getTopProxyButtonVisible();
+        checkUi_itemTopProxyVisibility();
     }
 
     private AnimatorSet doneItemAnimator;
@@ -10959,6 +11039,35 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
         } else if (id == NotificationCenter.proxySettingsChanged) {
             updateProxyButton(false, false);
+        } else if (id == NotificationCenter.homeLayoutUpdated) {
+            if (getContext() != null) {
+                if (NekoConfig.newYear.Bool()) {
+                    if (Theme.dialogs_holidayDrawable == null) {
+                        Theme.dialogs_holidayDrawable = ContextCompat.getDrawable(getContext(), R.drawable.newyear);
+                    }
+                } else if (Theme.getEventType() != 0) {
+                    Theme.dialogs_holidayDrawable = null;
+                }
+                updateHomeActionBarTitle(getContext());
+            }
+            final int maxScroll = getMaxScrollYOffset();
+            if (scrollYOffset < -maxScroll) {
+                scrollYOffset = -maxScroll;
+            }
+            if (!NaConfig.INSTANCE.getDisableDialogsFloatingButton().Bool()) {
+                floatingButtonHidden = false;
+            }
+            updateProxyButton(false, true);
+            checkUi_searchFieldVisibility();
+            checkUi_menuItems();
+            updateMainTabsMetrics(true);
+            if (actionBar != null) {
+                actionBar.invalidate();
+            }
+            if (fragmentView != null) {
+                fragmentView.requestLayout();
+                fragmentView.invalidate();
+            }
         } else if (id == NotificationCenter.updateInterfaces) {
             Integer mask = (Integer) args[0];
             updateVisibleRows(mask);
@@ -13921,7 +14030,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             args.putLong("user_id", getUserConfig().getClientUserId());
             presentFragment(new ProfileActivity(args));
         });
-        boolean noMainTabs = (NaConfig.INSTANCE.getMainTabsStyle().Int() == MainTabsStyle.DISABLE.getValue() || getMessagesController().callsTabShown()) && !NaConfig.INSTANCE.getSidebarSettingsActivity().Bool();
+        boolean noMainTabs = !HomeLayoutConfig.hasSettingsInBottomBar(currentAccount) && !NaConfig.INSTANCE.getSidebarSettingsActivity().Bool();
         if (NaConfig.INSTANCE.getCustomDialogsMenuSettings().Bool() || noMainTabs) {
             io.add(R.drawable.msg_settings_old, getString(R.string.Settings), () -> {
                 presentFragment(new SettingsActivity());
@@ -14195,7 +14304,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private boolean isMainTabsShown() {
-        return hasMainTabs && NaConfig.INSTANCE.getMainTabsStyle().Int() != MainTabsStyle.DISABLE.getValue();
+        return hasMainTabs && HomeLayoutConfig.isBottomBarShown(currentAccount);
     }
 
     private void checkUi_mainTabsVisible() {
@@ -14243,6 +14352,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         checkUi_itemBackButtonVisibility();
         checkUi_itemOptionsVisibility();
         checkUi_itemDownloadsVisibility();
+        checkUi_itemTopProxyVisibility();
         checkUi_itemSpeedVisibility();
         checkUi_itemPasscodeVisibility();
         checkUi_itemSearchVisibility();
@@ -14262,20 +14372,30 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void checkUi_itemOptionsVisibility() {
+        final float factor0 = (!isMainHomeScreen() || HomeLayoutConfig.load().getTopMoreButtonVisible()) ? 1 : 0;
         final float factor1 = 1f - animatorSearchVisible.getFloatValue();
         final float factor2 = 1f - getRightSlidingProgress();
         final float factor3 = 1f - animatorDoneButtonVisible.getFloatValue();
-        final float factor = factor1 * factor2 * factor3;
+        final float factor = factor0 * factor1 * factor2 * factor3;
         FragmentFloatingButton.setAnimatedVisibility(optionsItem, factor);
     }
 
     private void checkUi_itemPasscodeVisibility() {
-        final float factor0 = SharedConfig.passcodeHash.isEmpty() ? 0 : 1;
+        final float factor0 = (!SharedConfig.passcodeHash.isEmpty() && (!isMainHomeScreen() || HomeLayoutConfig.load().getTopPasscodeButtonVisible())) ? 1 : 0;
         final float factor1 = 1f - animatorSearchVisible.getFloatValue();
         final float factor2 = 1f - getRightSlidingProgress();
         final float factor3 = 1f - animatorDoneButtonVisible.getFloatValue();
         final float factor = factor0 * factor1 * factor2 * factor3;
         FragmentFloatingButton.setAnimatedVisibility(passcodeItem, factor);
+    }
+
+    private void checkUi_itemTopProxyVisibility() {
+        final float factor0 = topProxyItemVisible ? 1 : 0;
+        final float factor1 = 1f - animatorSearchVisible.getFloatValue();
+        final float factor2 = 1f - getRightSlidingProgress();
+        final float factor3 = 1f - animatorDoneButtonVisible.getFloatValue();
+        final float factor = factor0 * factor1 * factor2 * factor3;
+        FragmentFloatingButton.setAnimatedVisibility(topProxyItem, factor);
     }
 
     private void checkUi_itemDownloadsVisibility() {
@@ -14306,7 +14426,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void checkUi_itemSearchVisibility() {
-        final float factor0 = isSupportSearch() ? 1 : 0;
+        final float factor0 = (isSupportSearch() && (!isMainHomeScreen() || HomeLayoutConfig.load().getTopSearchButtonVisible())) ? 1 : 0;
         final float factor1 = animatorSearchButtonVisible.getFloatValue();
         final float factor2 = 1f - getRightSlidingProgress();
         final float factor3 = 1f - animatorDoneButtonVisible.getFloatValue();

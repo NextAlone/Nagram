@@ -17,6 +17,7 @@ import java.util.Map;
 import tw.nekomimi.nekogram.ChatHistoryActivity;
 import tw.nekomimi.nekogram.settings.BaseNekoSettingsActivity;
 import tw.nekomimi.nekogram.settings.BaseNekoXSettingsActivity;
+import tw.nekomimi.nekogram.settings.HomeLayoutSettingsActivity;
 import tw.nekomimi.nekogram.settings.NekoChatSettingsActivity;
 import tw.nekomimi.nekogram.settings.NekoAccountSettingsActivity;
 import tw.nekomimi.nekogram.settings.NekoDebugSettingsActivity;
@@ -74,6 +75,11 @@ public class SettingsHelper {
                 case "general":
                 case "g":
                     fragment = nekox_fragment = new NekoGeneralSettingsActivity();
+                    break;
+                case "home":
+                case "home_layout":
+                case "homelayout":
+                    fragment = neko_fragment = new HomeLayoutSettingsActivity();
                     break;
                 case "network_logs":
                 case "n":
@@ -156,6 +162,25 @@ public class SettingsHelper {
                 );
                 items.add(result);
             }
+        }
+        HomeLayoutSettingsActivity homeLayoutFragment = new HomeLayoutSettingsActivity();
+        String homeTitle = LocaleController.getString(R.string.HomeLayout);
+        int homeBaseGuid = 90000;
+        for (Map.Entry<Integer, String> entry : homeLayoutFragment.getSearchRowMap().entrySet()) {
+            Integer i = entry.getKey();
+            String key = entry.getValue();
+            String title = LocaleController.getString(key);
+            if (title == null || title.isEmpty()) {
+                continue;
+            }
+            Runnable open = () -> {
+                HomeLayoutSettingsActivity f = new HomeLayoutSettingsActivity();
+                callback.presentFragment(f);
+                AndroidUtilities.runOnUIThread(() -> f.scrollToRow(key, () -> {}));
+            };
+            items.add(new SettingsSearchResult(
+                    homeBaseGuid + i, title, n_title, homeTitle, R.drawable.msg_media, open
+            ));
         }
         return items;
     }

@@ -34,6 +34,7 @@ public abstract class ViewPagerActivity extends BaseFragment {
 
     protected FrameLayout contentView;
     protected ViewPagerActivityPagerLayout viewPager;
+    private ViewPagerFixed.Adapter pagerAdapter;
     private int initialFragmentPosition = -1;
 
     abstract protected int getStartPosition();
@@ -67,7 +68,7 @@ public abstract class ViewPagerActivity extends BaseFragment {
             initialFragmentPosition = getStartPosition();
         }
         viewPager.setPosition(initialFragmentPosition);
-        viewPager.setAdapter(new ViewPagerFixed.Adapter() {
+        viewPager.setAdapter(pagerAdapter = new ViewPagerFixed.Adapter() {
             @Override
             public int getItemCount() {
                 return getFragmentsCount();
@@ -156,6 +157,48 @@ public abstract class ViewPagerActivity extends BaseFragment {
             if (current == a || current == b) {
                 viewPager.setPosition(current == a ? b : a);
             }
+        }
+    }
+
+    protected void remapFragments(SparseArray<FragmentState> newFragments, int targetPosition, boolean forceRebindCurrent) {
+        for (int a = 0, N = fragmentsArr.size(); a < N; a++) {
+            final FragmentState oldState = fragmentsArr.valueAt(a);
+            boolean kept = false;
+            for (int b = 0, M = newFragments.size(); b < M; b++) {
+                if (newFragments.valueAt(b) == oldState) {
+                    kept = true;
+                    break;
+                }
+            }
+            if (!kept && oldState != null) {
+                if (oldState.isFullyVisible) {
+                    oldState.fragment.onBecomeFullyHidden();
+                }
+                if (oldState.isResumed) {
+                    oldState.fragment.onPause();
+                }
+                if (oldState.onCreateCalled) {
+                    oldState.fragment.onFragmentDestroy();
+                    oldState.fragment.setParentLayout(null);
+                }
+            }
+        }
+        fragmentsArr.clear();
+        for (int b = 0, M = newFragments.size(); b < M; b++) {
+            fragmentsArr.put(newFragments.keyAt(b), newFragments.valueAt(b));
+        }
+        initialFragmentPosition = targetPosition;
+        if (viewPager != null && fragmentView != null) {
+            final int oldCurrent = viewPager.getCurrentPosition();
+            viewPager.setPosition(targetPosition);
+            if (oldCurrent == targetPosition && forceRebindCurrent) {
+                final View[] pages = viewPager.getViewPages();
+                if (pages != null && pages[0] != null && pagerAdapter != null) {
+                    pagerAdapter.bindView(pages[0], targetPosition, 0);
+                }
+            }
+            checkSystemBarColors();
+            checkFragmentsVisibility();
         }
     }
 
