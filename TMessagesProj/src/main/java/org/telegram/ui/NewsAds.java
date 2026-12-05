@@ -17,6 +17,8 @@ import org.telegram.tgnet.tl.TL_feed;
 
 import java.util.ArrayList;
 
+import tw.nekomimi.nekogram.NekoConfig;
+
 public class NewsAds {
 
     /**
@@ -99,6 +101,7 @@ public class NewsAds {
         public int firstAfterPosts = 1, postsBetween = DEFAULT_POSTS_BETWEEN;
         private boolean loading, exhausted, spacingSet;
         private int requestId = -1;
+        private int generation;
 
         public Queue(int account, boolean forYou) {
             this.account = account;
@@ -115,14 +118,17 @@ public class NewsAds {
 
         /** Asks for more ads, unless some wait, a request runs or the server had none this session. */
         public void load(int classGuid, Runnable onLoaded) {
-            if (loading || exhausted || !pending.isEmpty()) return;
+            if (isHidden() || loading || exhausted || !pending.isEmpty()) return;
             loading = true;
+            final int requestGeneration = generation;
             TL_feed.TL_feed_getSponsoredMessages req = new TL_feed.TL_feed_getSponsoredMessages();
             req.for_you = forYou;
             ConnectionsManager connections = ConnectionsManager.getInstance(account);
             requestId = connections.sendRequestTyped(req, AndroidUtilities::runOnUIThread, (res, error) -> {
+                if (requestGeneration != generation) return;
                 requestId = -1;
                 loading = false;
+                if (isHidden()) return;
                 if (!(res instanceof TLRPC.TL_messages_sponsoredMessages) || res.messages.isEmpty()) {
                     // No ads (or an error): nothing more this session.
                     exhausted = true;
@@ -155,8 +161,24 @@ public class NewsAds {
             placed.clear();
         }
 
+        /** Drops pending and placed ads and cancels any in-flight request. */
+        public void clear() {
+            generation++;
+            if (requestId != -1) {
+                ConnectionsManager.getInstance(account).cancelRequest(requestId, true);
+                requestId = -1;
+            }
+            loading = false;
+            exhausted = false;
+            spacingSet = false;
+            firstAfterPosts = 1;
+            postsBetween = DEFAULT_POSTS_BETWEEN;
+            pending.clear();
+            placed.clear();
+        }
+
         public void markViewed(Ad ad) {
-            if (ad == null || ad.viewed) return;
+            if (isHidden() || ad == null || ad.viewed) return;
             ad.viewed = true;
             TLRPC.TL_messages_viewSponsoredMessage req = new TLRPC.TL_messages_viewSponsoredMessage();
             req.random_id = ad.message.random_id;
@@ -164,7 +186,7 @@ public class NewsAds {
         }
 
         public void markClicked(Ad ad, boolean media) {
-            if (ad == null) return;
+            if (isHidden() || ad == null) return;
             TLRPC.TL_messages_clickSponsoredMessage req = new TLRPC.TL_messages_clickSponsoredMessage();
             req.random_id = ad.message.random_id;
             req.media = media;
@@ -174,7 +196,12 @@ public class NewsAds {
 
     // MARK: settings
 
+    public static boolean isHidden() {
+        return NekoConfig.hideSponsoredMessage.Bool();
+    }
+
     public static int getDesign() {
+        if (isHidden()) return DESIGN_OFF;
         // The feed's ads wear Post only; Card and Banner stay in the code, out of the menu.
         return DESIGN_POST;
     }

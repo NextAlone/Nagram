@@ -223,6 +223,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
 
     // [NEWS-ADS] For you's and Added's ads (feed.getSponsoredMessages, for_you as the tab); search has none.
     private final NewsAds.Queue[] adQueues = new NewsAds.Queue[2];
+    private boolean lastAdsHidden = NewsAds.isHidden();
 
     @Override public boolean onFragmentCreate() {
         if (!super.onFragmentCreate()) return false;
@@ -359,6 +360,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
                     trackNewPostsSeen(current);
                     updateNewPostsPill(current, true);
                     updateInterestsButton(true);
+                    placeAds(current);
                 }
             }
             @Override public void onStartTracking() {
@@ -501,7 +503,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             NewsAds.Queue adQueue = adQueue(page);
             int adDesign = adQueue == null ? NewsAds.DESIGN_OFF : NewsAds.getDesign();
             HashMap<String, NewsAds.Ad> adsAfter = new HashMap<>();
-            if (adQueue != null) for (NewsAds.Ad ad : adQueue.placed) if (!ad.hidden && ad.afterKey != null) adsAfter.put(ad.afterKey, ad);
+            if (adQueue != null && adDesign != NewsAds.DESIGN_OFF) for (NewsAds.Ad ad : adQueue.placed) if (!ad.hidden && ad.afterKey != null) adsAfter.put(ad.afterKey, ad);
             FeedAdCell.Style adStyle = new FeedAdCell.Style();
             adStyle.design = adDesign;
             adStyle.label = NewsAds.LABELS[Math.min(NewsAds.getLabel(), NewsAds.LABELS.length - 1)];
@@ -1062,6 +1064,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         super.onResume();
         if (parentLayout == null || !parentLayout.isInPreviewMode()) hidePreviewBlur();
         checkFontSize();
+        syncAdsHiddenState(true);
         if (wasSelected && pager != null) {
             maybeRefreshOnOpen(pager.getCurrentPosition());
         }
@@ -1729,8 +1732,31 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     // MARK: [NEWS-ADS] trial sponsored posts
 
     private void updateAds() {
+        updateAds(true);
+    }
+
+    private void updateAds(boolean animated) {
         for (int page = 0; page < 2; page++) {
-            if (feeds[page].list != null) feeds[page].list.adapter.update(true);
+            if (feeds[page].list != null) feeds[page].list.adapter.update(animated);
+        }
+    }
+
+    private void syncAdsHiddenState(boolean canRestore) {
+        if (destroyed) return;
+        boolean hidden = NewsAds.isHidden();
+        if (lastAdsHidden == hidden) return;
+        if (!hidden && !canRestore) return;
+        lastAdsHidden = hidden;
+        if (hidden) {
+            for (NewsAds.Queue queue : adQueues) {
+                if (queue != null) queue.clear();
+            }
+            updateAds(canRestore);
+        } else {
+            for (int page = 0; page < adQueues.length; page++) {
+                if (adQueues[page] != null) adQueues[page].newSession();
+                if (feeds[page].loaded) placeAds(page);
+            }
         }
     }
 
@@ -1901,6 +1927,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
 
     /** An ad at least half on screen is viewed, once. */
     private void markAdsViewed(int page) {
+        if (NewsAds.isHidden()) return;
         NewsAds.Queue queue = adQueue(page);
         UniversalRecyclerView list = feeds[page].list;
         if (queue == null || list == null) return;
@@ -2328,8 +2355,9 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         boolean viewer = PhotoViewer.hasInstance() && PhotoViewer.getInstance().isVisible();
         timed.tick(visible, active, viewer, FeedReports.top(this));
         if (!selected && wasSelected) timed.end();
+        syncAdsHiddenState(active);
         // [NEWS-ADS] News opened again: a new session of the feed, where a tab that had no ads asks again.
-        if (selected && !wasSelected) for (NewsAds.Queue queue : adQueues) if (queue != null) queue.newSession();
+        if (selected && !wasSelected && !NewsAds.isHidden()) for (NewsAds.Queue queue : adQueues) if (queue != null) queue.newSession();
         wasSelected = selected;
         boolean counting = false;
         for (int page = 0; page < reads.length; page++) {
