@@ -16,7 +16,6 @@ import static org.telegram.messenger.MediaDataController.TYPE_IMAGE;
 import static org.telegram.messenger.MediaDataController.TYPE_MASK;
 
 import android.annotation.SuppressLint;
-import android.app.Activity;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
@@ -755,8 +754,6 @@ public class StickersActivity extends BaseFragment implements NotificationCenter
 
         UIUtil.runOnIoDispatcher(() -> {
 
-            Activity ctx = getParentActivity();
-
             JsonObject exportObj = StickersUtil.exportStickers(currentAccount, exportSets, exportArchived);
 
             File cacheFile = new File(EnvUtil.getShareCachePath(), new Date().toLocaleString() + xyz.nextalone.nagram.helper.BackupFileHelper.STICKERS_SUFFIX);
@@ -774,7 +771,7 @@ public class StickersActivity extends BaseFragment implements NotificationCenter
 
             UIUtil.runOnUIThread(() -> {
                 pro.dismiss();
-                ShareUtil.shareFile(ctx, cacheFile);
+                ShareUtil.shareFile(this, cacheFile);
             });
         });
     }
@@ -1154,7 +1151,7 @@ public class StickersActivity extends BaseFragment implements NotificationCenter
 
                         UIUtil.runOnUIThread(() -> {
                             pro.dismiss();
-                            ShareUtil.shareFile(getParentActivity(), cacheFile);
+                            ShareUtil.shareFile(this, cacheFile);
                         });
 
                     });

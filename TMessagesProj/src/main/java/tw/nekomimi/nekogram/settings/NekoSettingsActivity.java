@@ -310,7 +310,7 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
             DateFormat formatter = DateFormat.getDateTimeInstance();
             File cacheFile = new File(EnvUtil.getShareCachePath(), formatter.format(new Date()) + BackupFileHelper.SETTINGS_SUFFIX);
             FileUtil.writeUtf8String(backupSettingsJson(4, backupThemeData), cacheFile);
-            ShareUtil.shareFile(getParentActivity(), cacheFile);
+            ShareUtil.shareFile(this, cacheFile);
         } catch (JSONException e) {
             AlertUtil.showSimpleAlert(getParentActivity(), e);
         }
