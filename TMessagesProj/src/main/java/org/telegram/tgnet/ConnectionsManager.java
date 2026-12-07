@@ -291,9 +291,9 @@ public class ConnectionsManager extends BaseController {
             mainPreferences = ApplicationLoader.applicationContext.getSharedPreferences("mainconfig" + currentAccount, Activity.MODE_PRIVATE);
         }
         forceTryIpV6 = mainPreferences.getBoolean("forceTryIpV6", false);
-        boolean userPremium = false;
+        boolean userPremium = NekoConfig.enhancedFileLoader.Bool();
         if (getUserConfig().getCurrentUser() != null) {
-            userPremium = getUserConfig().getCurrentUser().premium;
+            userPremium = userPremium || getUserConfig().getCurrentUser().premium;
         }
         init(BuildConfig.VERSION_CODE, TLRPC.LAYER, NekoXConfig.currentAppId(), deviceModel, systemVersion, appVersion, langCode, systemLangCode, configPath, FileLog.getNetworkLogPath(), pushString, fingerprint, timezoneOffset, getUserConfig().getClientUserId(), userPremium, enablePushConnection);
     }
@@ -770,6 +770,18 @@ public class ConnectionsManager extends BaseController {
         native_setUserId(currentAccount, id);
     }
 
+    public void syncUserPremium() {
+        TLRPC.User user = getUserConfig().getCurrentUser();
+        boolean premium = (user != null && user.premium) || NekoConfig.enhancedFileLoader.Bool();
+        native_setUserPremium(currentAccount, premium);
+    }
+
+    public static void updateEnhancedFileLoader() {
+        for (int a : SharedConfig.activeAccounts) {
+            getInstance(a).syncUserPremium();
+        }
+    }
+
     public void checkConnection() {
         byte selectedStrategy = getIpStrategy();
         if (BuildVars.LOGS_ENABLED) {
@@ -1219,6 +1231,7 @@ public class ConnectionsManager extends BaseController {
 
     public static native int native_getConnectionState(int currentAccount);
     public static native void native_setUserId(int currentAccount, long id);
+    public static native void native_setUserPremium(int currentAccount, boolean premium);
     public static native void native_init(int currentAccount, int version, int layer, int apiId, String deviceModel, String systemVersion, String appVersion, String langCode, String systemLangCode, String configPath, String logPath, String regId, String cFingerprint, String installer, String packageId, int timezoneOffset, long userId, boolean userPremium, boolean enablePushConnection, boolean hasNetwork, int networkType, int performanceClass);
     public static native void native_setProxySettings(int currentAccount, String address, int port, String username, String password, String secret);
 

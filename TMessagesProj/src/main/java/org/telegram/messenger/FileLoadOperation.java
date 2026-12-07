@@ -858,10 +858,11 @@ public class FileLoadOperation {
         useDownloadByteBudget = !MessagesController.getInstance(currentAccount).config.downloadImprovementKillswitch.get() &&
                 totalBytesCount > 0 && key == null && !encryptFile && !isPreloadVideoOperation && preloadPrefixSize == 0;
         if (useDownloadByteBudget) {
-            boolean premium = UserConfig.getInstance(currentAccount).isPremium();
-            downloadConnectionsCount = premium ? ConnectionsManager.DownloadConnectionsCount : 2;
-            int byteBudget = (premium ? 16 : 2) * 1024 * 1024;
-            currentMaxDownloadRequests = byteBudget / currentDownloadChunkSize;
+            TLRPC.User user = UserConfig.getInstance(currentAccount).getCurrentUser();
+            boolean boosted = (user != null && user.premium) || NekoConfig.enhancedFileLoader.Bool();
+            downloadConnectionsCount = boosted ? ConnectionsManager.DownloadConnectionsCount : 2;
+            int byteBudget = (boosted ? 16 : 2) * 1024 * 1024;
+            currentMaxDownloadRequests = Math.max(1, byteBudget / currentDownloadChunkSize);
         }
     }
 
@@ -1204,6 +1205,22 @@ public class FileLoadOperation {
                     }
                 } catch (Exception e) {
                     FileLog.e(e, !AndroidUtilities.isFilNotFoundException(e));
+                }
+            }
+
+            if (notLoadedBytesRanges != null && !notLoadedBytesRanges.isEmpty() && currentDownloadChunkSize > downloadChunkSize) {
+                int alignedChunk = currentDownloadChunkSize;
+                for (int a = 0, size = notLoadedBytesRanges.size(); a < size; a++) {
+                    Range range = notLoadedBytesRanges.get(a);
+                    while (alignedChunk > downloadChunkSize && ((range.start % alignedChunk) != 0 || (range.end < totalBytesCount && (range.end % alignedChunk) != 0))) {
+                        alignedChunk /= 2;
+                    }
+                }
+                if (alignedChunk != currentDownloadChunkSize) {
+                    currentDownloadChunkSize = alignedChunk;
+                    if (useDownloadByteBudget) {
+                        updateDownloadByteBudget();
+                    }
                 }
             }
 
@@ -2110,6 +2127,7 @@ public class FileLoadOperation {
                 removePart(notRequestedBytesRanges, requestInfo.offset, requestInfo.offset + requestInfo.chunkSize);
                 if (!forceSmallChunk) {
                     forceSmallChunk = true;
+                    useDownloadByteBudget = false;
                     currentDownloadChunkSize =  1024 * 32;
                     currentMaxDownloadRequests = 4;
                 }
