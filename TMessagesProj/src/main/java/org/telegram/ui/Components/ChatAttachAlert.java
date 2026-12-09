@@ -2181,10 +2181,6 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
             }
 
             @Override
-            public void drawBlurRect(Canvas canvas, float y, Rect rectTmp, Paint blurScrimPaint, boolean top) {
-            }
-
-            @Override
             public void setTranslationY(float translationY) {
                 if (currentSheetAnimationType == 0) {
                     initialTranslationY = translationY;
@@ -2257,7 +2253,6 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
         ThemeBind.actionBarItemsBackgroundColor(actionBar, Theme.key_dialogButtonSelector, resourcesProvider, false);
         ThemeBind.actionBarTitleColor(actionBar, Theme.key_dialogTextBlack, resourcesProvider);
         actionBar.setOccupyStatusBar(true);
-        // actionBar.setDrawBlurBackground(sizeNotifierFrameLayout);
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(int id) {

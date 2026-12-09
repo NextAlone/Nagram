@@ -16,6 +16,9 @@ apply plugin: 'idea'
 idea {
     module {
         excludeDirs += [
+            file('jni/twidget/twidget'),
+            file('jni/twidget/widget-sandbox'),
+            file('jni/twidget/nova-safe'),
             file('jni/td'),
             file('jni/third_party/absl'),
             file('jni/third_party/boringssl'),
@@ -38,7 +41,7 @@ idea {
 }
 
 def verName = APP_VERSION_NAME
-def verCode = 1266
+def verCode = 1267
 
 
 def officialVer = APP_VERSION_NAME
@@ -559,7 +562,7 @@ sentry {
         // as Gradle will resolve it to the latest version.
         //
         // Defaults to the latest published Sentry version.
-        sentryVersion = '8.61.0'
+        sentryVersion = '8.67.0'
     }
 
     // Disables or enables dependencies metadata reporting for Sentry.

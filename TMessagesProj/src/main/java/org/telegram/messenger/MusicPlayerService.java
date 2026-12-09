@@ -841,6 +841,9 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
         }
         if (mediaSession != null) {
             mediaSession.setCallback(null);
+            // the session is reused, so don't leave the last PLAYING state behind for system media controls
+            mediaSession.setPlaybackState(new PlaybackStateCompat.Builder().setState(PlaybackStateCompat.STATE_STOPPED, 0, 0).build());
+            mediaSession.setMetadata(null);
             mediaSession.setActive(false);
         }
         TelegramMediaSession sessionHolder = TelegramMediaSession.peekInstance();

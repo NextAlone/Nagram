@@ -64,8 +64,8 @@ public class ProfileGalleryBlurView extends View {
 
     private RenderNode blurNode;
 
-    private final SizeNotifierFrameLayout.IViewWithInvalidateCallback[] listeners =
-            new SizeNotifierFrameLayout.IViewWithInvalidateCallback[3];
+    private final IViewWithInvalidateCallback[] listeners =
+            new IViewWithInvalidateCallback[3];
 
     private final AnimatedFloat alpha = new AnimatedFloat(this, 0, 350, CubicBezierInterpolator.DEFAULT);
 
@@ -107,7 +107,6 @@ public class ProfileGalleryBlurView extends View {
         super(context);
         alpha.set(1f, true);
 
-        usingRenderNode &= SharedConfig.useNewBlur;
         if (usingRenderNode) {
             setLayerType(View.LAYER_TYPE_HARDWARE, null);
             return;
@@ -365,8 +364,8 @@ public class ProfileGalleryBlurView extends View {
             frame.ready();
         }
         if (index == 0 || (offset != 0 && index == 1)) {
-            if (view instanceof SizeNotifierFrameLayout.IViewWithInvalidateCallback) {
-                listeners[index] = (SizeNotifierFrameLayout.IViewWithInvalidateCallback) view;
+            if (view instanceof IViewWithInvalidateCallback) {
+                listeners[index] = (IViewWithInvalidateCallback) view;
             } else {
                 listeners[index] = null;
             }
@@ -553,8 +552,8 @@ public class ProfileGalleryBlurView extends View {
             recordingCanvas.restore();
         }
 
-        if (drawingView instanceof SizeNotifierFrameLayout.IViewWithInvalidateCallback) {
-            listeners[index] = (SizeNotifierFrameLayout.IViewWithInvalidateCallback) drawingView;
+        if (drawingView instanceof IViewWithInvalidateCallback) {
+            listeners[index] = (IViewWithInvalidateCallback) drawingView;
             listeners[index].listenInvalidate(invalidateTask);
         } else {
             listeners[index] = null;

@@ -1960,6 +1960,7 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
         } else {
             LocalPeerColorHelper.apply(namePage.selectedColor, namePage.selectedEmoji, profilePage.selectedColor, profilePage.selectedEmoji);
             final TLRPC.User me = getUserConfig().getCurrentUser();
+            final ArrayList<TL_account.updateColor> colorRequests = new ArrayList<>();
             if (me.color == null) {
                 me.color = new TLRPC.TL_peerColor();
                 me.color.flags |= 1;
@@ -1996,7 +1997,7 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
                         me.color.background_emoji_id = 0;
                     }
                 }
-                getConnectionsManager().sendRequest(req, null);
+                colorRequests.add(req);
             }
             if (
                     profilePage.selectedColor != UserObject.getProfileColorId(me) ||
@@ -2035,7 +2036,7 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
                     me.profile_color.flags &=~ 2;
                     me.profile_color.background_emoji_id = 0;
                 }
-                getConnectionsManager().sendRequest(req, null);
+                colorRequests.add(req);
             }
             if (!eq(me.emoji_status, profilePage.selectedEmojiCollectible) && (profilePage.selectedEmojiCollectible != null || DialogObject.isEmojiStatusCollectible(me.emoji_status))) {
                 TLRPC.EmojiStatus new_emoji_status = new TLRPC.TL_emojiStatusEmpty();
@@ -2055,7 +2056,17 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
                     status.collectible_id = gift.id;
                     new_emoji_status = status;
                 }
-                getMessagesController().updateEmojiStatus(0, new_emoji_status, gift);
+                // the colours go after the status: sent together, the server may keep the status it had
+                final ArrayList<TL_account.updateColor> afterStatus = new ArrayList<>(colorRequests);
+                colorRequests.clear();
+                getMessagesController().updateEmojiStatus(0, new_emoji_status, gift, afterStatus.isEmpty() ? null : () -> {
+                    for (TL_account.updateColor req : afterStatus) {
+                        sendColorRequest(req);
+                    }
+                });
+            }
+            for (TL_account.updateColor req : colorRequests) {
+                sendColorRequest(req);
             }
             getMessagesController().putUser(me, false);
             getUserConfig().saveConfig(true);
@@ -2064,6 +2075,13 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
         }
         applying = true;
         getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_EMOJI_STATUS);
+    }
+
+    /** An own change: answers that race it do not bring the user back as it was, see MessagesController.beginSelfEdit. */
+    private void sendColorRequest(TL_account.updateColor req) {
+        final MessagesController controller = getMessagesController();
+        controller.beginSelfEdit();
+        getConnectionsManager().sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(controller::endSelfEdit));
     }
 
     private void showBulletin() {
