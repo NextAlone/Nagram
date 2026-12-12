@@ -314,6 +314,8 @@ private fun ChatActivity.reportError(
         error is UnsupportedOperationException,
         error.message ?: error.javaClass.simpleName
     ) {
+        // The failure dialog can outlive this chat. Do not retry from a detached fragment.
+        if (parentActivity == null) return@showTransFailedDialog
         translateMessages(target, messages)
     }
 }

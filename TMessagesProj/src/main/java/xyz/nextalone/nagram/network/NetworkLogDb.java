@@ -24,7 +24,7 @@ public class NetworkLogDb {
         }
     }
 
-    private static Box<NetworkLogItem> getBox() {
+    private static synchronized Box<NetworkLogItem> getBox() {
         if (db == null) {
             init();
         }
@@ -108,10 +108,11 @@ public class NetworkLogDb {
         return getBox().count();
     }
 
-    public static void close() {
+    public static synchronized void close() {
         if (db != null) {
             db.close();
             db = null;
+            box = null;
         }
     }
 }

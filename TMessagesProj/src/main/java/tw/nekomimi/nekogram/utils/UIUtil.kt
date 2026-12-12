@@ -4,14 +4,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import org.telegram.messenger.ApplicationLoader
+import org.telegram.messenger.AndroidUtilities
 
 object UIUtil {
 
     @JvmStatic
-    fun runOnUIThread(runnable: Runnable) = ApplicationLoader.applicationHandler.post(runnable)
+    fun runOnUIThread(runnable: Runnable) = AndroidUtilities.runOnUIThread(runnable)
 
-    fun runOnUIThread(runnable: () -> Unit) = ApplicationLoader.applicationHandler.post(runnable)
+    fun runOnUIThread(runnable: () -> Unit) = AndroidUtilities.runOnUIThread(runnable)
 
     @JvmStatic
     @JvmOverloads
