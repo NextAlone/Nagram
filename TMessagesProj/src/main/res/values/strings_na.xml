@@ -489,4 +489,5 @@
     <string name="ContactOriginalNameBotConfirmTitle">Query via %1$s?</string>
     <string name="ContactOriginalNameBotConfirmText">This will send \"/info %2$d\" to %1$s from your account to look up the user\'s Telegram name. Make sure you have started %1$s before querying.</string>
     <string name="ContactOriginalNameBotConfirmButton">Query</string>
+    <string name="NagramIntroSubtitle">A feature-rich Telegram client</string>
 </resources>
