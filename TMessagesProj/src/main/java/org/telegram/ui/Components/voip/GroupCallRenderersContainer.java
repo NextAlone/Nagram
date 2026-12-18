@@ -1380,7 +1380,8 @@ public class GroupCallRenderersContainer extends FrameLayout {
         for (int i = 0; i < call.currentSpeakingPeers.size(); i++) {
             long key = call.currentSpeakingPeers.keyAt(i);
             TLRPC.GroupCallParticipant participant = call.currentSpeakingPeers.get(key);
-            if (participant.self || participant.muted_by_you || MessageObject.getPeerId(fullscreenParticipant.participant.peer) == MessageObject.getPeerId(participant.peer)) {
+            // A locally muted speaker should not trigger a speaking toast.
+            if (participant.self || VoIPService.isMutedForMe(participant) || MessageObject.getPeerId(fullscreenParticipant.participant.peer) == MessageObject.getPeerId(participant.peer)) {
                 continue;
             }
             long peerId = MessageObject.getPeerId(participant.peer);

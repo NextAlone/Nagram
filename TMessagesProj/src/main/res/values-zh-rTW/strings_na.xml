@@ -488,4 +488,10 @@
     <string name="ContactOriginalNameBotConfirmTitle">Query via %1$s?</string>
     <string name="ContactOriginalNameBotConfirmText">This will send \"/info %2$d\" to %1$s from your account to look up the user\'s Telegram name. Make sure you have started %1$s before querying.</string>
     <string name="ContactOriginalNameBotConfirmButton">Query</string>
+    <!-- Per-call volume controls and the scope of changes to other participants. -->
+    <string name="VoipLocalVolume">僅在本機調音</string>
+    <string name="VoipLocalVolumeHint">調音和靜音僅在本機生效</string>
+    <string name="VoipAdminVolumeHint">調音和靜音可能影響其他成員</string>
+    <string name="VoipSyncedVolumeHint">調音和靜音將回報 Telegram</string>
+    <string name="VoipResetVolume">恢復跟隨</string>
 </resources>

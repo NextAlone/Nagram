@@ -282,6 +282,8 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 
 	public TL_phone.PhoneCall privateCall;
 	public ChatObject.Call groupCall;
+	// Scope local settings to this service, so rejoining starts with a clean mix.
+	private GroupCallVolume groupCallVolume = new GroupCallVolume(true);
 
     public TL_phone.PhoneCall getPrivateCall() {
         return privateCall;
@@ -2264,6 +2266,9 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 		if (groupCall == null) {
 			return;
 		}
+		// Invalidate old participant menus and restore gains before switching identity.
+		groupCallVolume = new GroupCallVolume(groupCallVolume.localOnly);
+		setParticipantsVolume();
 		groupCallPeer = peer;
 		groupCall.setSelfPeer(groupCallPeer);
 		TLRPC.ChatFull chatFull = MessagesController.getInstance(currentAccount).getChatFull(groupCall.chatId);
@@ -3240,11 +3245,8 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 
 			for (int a = 0, N = participants.size(); a < N; a++) {
 				RequestedParticipant p = participants.get(a);
-				if (p.participant.muted_by_you) {
-					tgVoip[CAPTURE_DEVICE_CAMERA].setVolume(p.audioSsrc, 0);
-				} else {
-					tgVoip[CAPTURE_DEVICE_CAMERA].setVolume(p.audioSsrc, ChatObject.getParticipantVolume(p.participant) / 10000.0);
-				}
+				// A newly discovered stream must use the same mix as the participant slider.
+				tgVoip[CAPTURE_DEVICE_CAMERA].setVolume(p.audioSsrc, getPlaybackVolume(p.participant) / 10000.0);
 			}
 		}
 	}
@@ -3621,6 +3623,82 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 		}
 	}
 
+	// Only chat-bound voice chats offer local mixing. Conferences and RTMP keep their original controls.
+	public GroupCallVolume getGroupCallVolume() {
+		return groupCall != null && chat != null && !isConference() && !isRtmpStreamCall() ? groupCallVolume : null;
+	}
+
+	public void toggleLocalVolume() {
+		if (getGroupCallVolume() == null) {
+			return;
+		}
+		groupCallVolume = new GroupCallVolume(!groupCallVolume.localOnly);
+		setParticipantsVolume();
+		notifyVolumeChanged();
+	}
+
+	public static boolean isMutedForMe(TLRPC.GroupCallParticipant participant) {
+		VoIPService service = getSharedInstance();
+		if (participant.muted_by_you || service == null || service.getGroupCallVolume() == null) {
+			return participant.muted_by_you;
+		}
+		long peerId = MessageObject.getPeerId(participant.peer);
+		return service.groupCall.participants.get(peerId) == participant && service.groupCallVolume.isMuted(peerId);
+	}
+
+	public int getPlaybackVolume(TLRPC.GroupCallParticipant participant) {
+		if (participant.muted_by_you) {
+			return 0;
+		}
+		int serverVolume = ChatObject.getParticipantVolume(participant);
+		return getGroupCallVolume() == null ? serverVolume : groupCallVolume.get(MessageObject.getPeerId(participant.peer), serverVolume);
+	}
+
+	// Avoid updating unrelated streams when Telegram pushes a participant delta.
+	public void reapplyLocalVolume(TLRPC.GroupCallParticipant participant) {
+		if (getGroupCallVolume() != null && groupCallVolume.hasOverride(MessageObject.getPeerId(participant.peer))
+				&& participant.source != 0 && (!participant.muted || participant.can_self_unmute)) {
+			setParticipantVolume(participant, getPlaybackVolume(participant));
+		}
+	}
+
+	// The popup can outlive a member object, a join identity or even the service that opened it.
+	private TLRPC.GroupCallParticipant localVolumeTarget(GroupCallVolume session, long peerId) {
+		if (session == null || session != getGroupCallVolume() || !session.localOnly || peerId == getSelfId()) {
+			return null;
+		}
+		TLRPC.GroupCallParticipant participant = groupCall.participants.get(peerId);
+		return participant == null || participant.self || participant.muted_by_you || participant.muted && !participant.can_self_unmute ? null : participant;
+	}
+
+	public void setLocalVolume(GroupCallVolume session, long peerId, int volume) {
+		TLRPC.GroupCallParticipant participant = localVolumeTarget(session, peerId);
+		if (participant == null) {
+			return;
+		}
+		session.set(peerId, volume);
+		setParticipantVolume(participant, getPlaybackVolume(participant));
+		notifyVolumeChanged();
+	}
+
+	public void restoreLocalVolume(GroupCallVolume session, long peerId, boolean reset) {
+		TLRPC.GroupCallParticipant participant = localVolumeTarget(session, peerId);
+		if (participant == null) {
+			return;
+		}
+		if (reset) {
+			session.reset(peerId);
+		} else {
+			session.unmute(peerId);
+		}
+		setParticipantVolume(participant, getPlaybackVolume(participant));
+		notifyVolumeChanged();
+	}
+
+	private void notifyVolumeChanged() {
+		NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.groupCallUpdated, groupCall.chatId, groupCall.call.id, false);
+	}
+
 	public void setParticipantsVolume() {
 		NativeInstance instance = tgVoip[CAPTURE_DEVICE_CAMERA];
 		if (instance != null) {
@@ -3629,11 +3707,8 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 				if (participant.self || participant.source == 0 || !participant.can_self_unmute && participant.muted) {
 					continue;
 				}
-				if (participant.muted_by_you) {
-					setParticipantVolume(participant, 0);
-				} else {
-					setParticipantVolume(participant, ChatObject.getParticipantVolume(participant));
-				}
+				// Reapply the session mix after an engine or participant list rebuild.
+				setParticipantVolume(participant, getPlaybackVolume(participant));
 			}
 		}
 	}
@@ -3993,6 +4068,12 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 
 	public void editCallMember(TLObject object, Boolean mute, Boolean muteVideo, Integer volume, Boolean raiseHand, Runnable onComplete) {
 		if (object == null || groupCall == null) {
+			return;
+		}
+		// Own microphone edits use the account user even when joined as a channel.
+		GroupCallVolume session = getGroupCallVolume();
+		boolean self = object instanceof TLRPC.User && UserObject.isUserSelf((TLRPC.User) object);
+		if (session != null && session.blocksEdit(self, mute, volume)) {
 			return;
 		}
 		TL_phone.editGroupCallParticipant req = new TL_phone.editGroupCallParticipant();
