@@ -116,7 +116,8 @@ public class GroupCallStatusIcon {
             return;
         }
         boolean changed;
-        boolean newMutedByMe = participant.muted_by_you && !participant.self;
+        // Mirror local mutes on video tiles as well as in the participant list.
+        boolean newMutedByMe = VoIPService.isMutedForMe(participant) && !participant.self;
         boolean newMuted;
         boolean hasVoice;
         if (SystemClock.elapsedRealtime() - participant.lastVoiceUpdateTime < 500) {

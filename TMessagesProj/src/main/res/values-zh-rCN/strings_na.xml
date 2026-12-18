@@ -488,4 +488,10 @@
     <string name="ContactOriginalNameBotConfirmTitle">通过 %1$s 查询？</string>
     <string name="ContactOriginalNameBotConfirmText">将使用当前账号向 %1$s 发送“/info %2$d”以查询该用户的 Telegram 原始昵称。请确保已先与 %1$s 对话（/start）。</string>
     <string name="ContactOriginalNameBotConfirmButton">查询</string>
+    <!-- Per-call volume controls and the scope of changes to other participants. -->
+    <string name="VoipLocalVolume">仅在本机调音</string>
+    <string name="VoipLocalVolumeHint">调音和静音仅在本机生效</string>
+    <string name="VoipAdminVolumeHint">调音和静音可能影响其他成员</string>
+    <string name="VoipSyncedVolumeHint">调音和静音将上报 Telegram</string>
+    <string name="VoipResetVolume">恢复跟随</string>
 </resources>

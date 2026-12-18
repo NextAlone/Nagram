@@ -683,7 +683,8 @@ public class GroupCallUserCell extends FrameLayout implements Theme.Colorable {
 
         boolean newMuted;
         boolean newRaisedHand = false;
-        boolean myted_by_me = participant.muted_by_you && !isSelfUser();
+        // Show device-only mutes without changing the participant received from Telegram.
+        boolean myted_by_me = VoIPService.isMutedForMe(participant) && !isSelfUser();
 
         if (isSelfUser()) {
             newMuted = VoIPService.getSharedInstance() != null && VoIPService.getSharedInstance().isMicMute() && (!isSpeaking || !hasVoice);
@@ -802,7 +803,9 @@ public class GroupCallUserCell extends FrameLayout implements Theme.Colorable {
             }
         }
         if (newStatus == 1) {
-            int vol = ChatObject.getParticipantVolume(participant);
+            // Match the volume in the participant popup, including a personal override.
+            VoIPService service = VoIPService.getSharedInstance();
+            int vol = service != null && service.groupCall == currentCall ? service.getPlaybackVolume(participant) : ChatObject.getParticipantVolume(participant);
             int volume = vol / 100;
             if (volume != 100) {
                 statusTextView[1].setLeftDrawable(speakingDrawable);

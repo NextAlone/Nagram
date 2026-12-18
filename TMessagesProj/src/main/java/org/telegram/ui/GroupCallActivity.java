@@ -120,6 +120,8 @@ import org.telegram.messenger.support.LongSparseIntArray;
 import org.telegram.messenger.voip.CallAudioDevice;
 import org.telegram.messenger.voip.GroupCallMessage;
 import org.telegram.messenger.voip.GroupCallMessagesController;
+// Per-call volume controls are shared with the playback service.
+import org.telegram.messenger.voip.GroupCallVolume;
 import org.telegram.messenger.voip.Instance;
 import org.telegram.messenger.voip.VoIPService;
 import org.telegram.messenger.voip.VoipAudioManager;
@@ -244,6 +246,10 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
     private static final int comments_enable_item = 12;
     private static final int comments_disable_item = 13;
     private static final int live_captions_item = 14;
+    // Local controls have separate actions from Telegram's mute and unmute requests.
+    private static final int local_volume_item = 15;
+    private static final int LOCAL_TOGGLE_MUTE = 12;
+    private static final int LOCAL_RESET = 13;
     private static final int user_item_gap = 0;
 
     private static final int MUTE_BUTTON_STATE_UNMUTE = 0;
@@ -389,6 +395,8 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
     private final ActionBarMenuSubItem editTitleItem;
     private ActionBarMenuSubItem soundItem;
     private final ActionBarMenuSubItem noiseItem;
+    // The checked state belongs to the active voice chat.
+    private final ActionBarMenuSubItem localVolumeItem;
     private final ActionBarMenuSubItem liveCaptionsItem;
     private final LiveCaptionsDrawable liveCaptionsDrawable;
     private final LiveCaptionsView liveCaptionsView;
@@ -716,10 +724,22 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
         }
     }
 
+    // Never borrow the active call's settings for a scheduled or unrelated chat.
+    private GroupCallVolume getVolumeSession() {
+        VoIPService service = VoIPService.getSharedInstance();
+        return call != null && service != null && service.groupCall == call && !call.isScheduled() ? service.getGroupCallVolume() : null;
+    }
+
     private class VolumeSlider extends FrameLayout {
 
         private RLottieImageView imageView;
         private TextView textView;
+        // A gesture belongs to the identity and reporting mode that opened this popup.
+        private final GroupCallVolume session;
+        // The popup stays open when dragging to or from zero.
+        private ActionBarMenuSubItem localMuteItem;
+        private final long peerId;
+        private final boolean manager;
         private TLRPC.GroupCallParticipant currentParticipant;
         private RLottieDrawable speakerDrawable;
 
@@ -739,11 +759,16 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
         private float[] volumeAlphas = new float[3];
         private boolean dragging;
 
-        public VolumeSlider(Context context, TLRPC.GroupCallParticipant participant) {
+        public VolumeSlider(Context context, TLRPC.GroupCallParticipant participant, GroupCallVolume session) {
             super(context);
             setWillNotDraw(false);
+            // Start from the gain actually used for playback, including a local mute.
+            this.session = session;
+            peerId = MessageObject.getPeerId(participant.peer);
+            manager = canManageCall();
             currentParticipant = participant;
-            currentProgress = ChatObject.getParticipantVolume(participant) / 20000.0f;
+            int volume = session != null ? VoIPService.getSharedInstance().getPlaybackVolume(participant) : ChatObject.getParticipantVolume(participant);
+            currentProgress = volume / 20000.0f;
             colorChangeProgress = 1.0f;
 
             setPadding(dp(12), 0, dp(12), 0);
@@ -766,7 +791,8 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
             textView.setEllipsize(TextUtils.TruncateAt.END);
             ThemeBind.textColor(textView, Theme.key_voipgroup_actionBarItems);
             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
-            double vol = ChatObject.getParticipantVolume(currentParticipant) / 100.0;
+            // The label and speaker animation share the same starting value.
+            double vol = volume / 100.0;
             textView.setText(String.format(Locale.US, "%d%%", (int) (vol > 0 ? Math.max(vol, 1) : 0)));
             textView.setPadding(LocaleController.isRTL ? 0 : dp(43), 0, LocaleController.isRTL ? dp(43) : 0, 0);
             addView(textView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL));
@@ -776,7 +802,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
             paint2.setStrokeCap(Paint.Cap.ROUND);
             paint2.setColor(0xffffffff);
 
-            int percent = (int) (ChatObject.getParticipantVolume(currentParticipant) / 100.0);
+            int percent = volume / 100;
             for (int a = 0; a < volumeAlphas.length; a++) {
                 int p;
                 if (a == 0) {
@@ -832,6 +858,9 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
                 if (dragging) {
                     if (ev.getAction() == MotionEvent.ACTION_UP) {
                         onSeekBarDrag(thumbX / (double) getMeasuredWidth(), true);
+                    } else if (session != null && session.localOnly) {
+                        // Cancel the preview without saving it or sending an edit.
+                        cancelPreview();
                     }
                     dragging = false;
                     invalidate();
@@ -875,17 +904,62 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
             return false;
         }
 
+        // A popup can disappear while a preview is still playing.
+        @Override
+        protected void onDetachedFromWindow() {
+            if (dragging && session != null && session.localOnly) {
+                cancelPreview();
+            }
+            super.onDetachedFromWindow();
+        }
+
+        private void cancelPreview() {
+            VoIPService service = VoIPService.getSharedInstance();
+            if (session == getVolumeSession() && service != null) {
+                TLRPC.GroupCallParticipant participant = call.participants.get(peerId);
+                if (participant != null) {
+                    int volume = service.getPlaybackVolume(participant);
+                    service.setParticipantVolume(participant, volume);
+                    updateProgress(volume);
+                    thumbX = (int) (currentProgress * getMeasuredWidth());
+                }
+            }
+        }
+
         private void onSeekBarDrag(double progress, boolean finalMove) {
-            if (VoIPService.getSharedInstance() == null) {
+            VoIPService service = VoIPService.getSharedInstance();
+            if (service == null || service.groupCall != call || session != getVolumeSession()) {
                 return;
             }
-            currentProgress = progress;
-            currentParticipant.volume = (int) (progress * 20000);
+            // Re-resolve the participant after a list reload or SSRC change.
+            if (session != null) {
+                currentParticipant = call.participants.get(peerId);
+                if (currentParticipant == null || currentParticipant.self || currentParticipant.muted_by_you || currentParticipant.muted && !currentParticipant.can_self_unmute) {
+                    return;
+                }
+            }
+            int volume = (int) (progress * 20000);
+            updateProgress(volume);
+            if (session != null && session.localOnly) {
+                // Even zero is a playback gain here. Never enter Telegram's mute path.
+                if (finalMove) {
+                    service.setLocalVolume(session, peerId, volume);
+                    // Refresh the menu action when a drag crosses the mute boundary.
+                    if (localMuteItem != null) {
+                        updateLocalMuteItem(localMuteItem, session.isMuted(peerId));
+                    }
+                } else {
+                    service.setParticipantVolume(currentParticipant, volume);
+                }
+                return;
+            }
+            if (manager != canManageCall()) {
+                return;
+            }
+            currentParticipant.volume = volume;
             currentParticipant.volume_by_admin = false;
             currentParticipant.flags |= 128;
-            double vol = ChatObject.getParticipantVolume(currentParticipant) / 100.0;
-            textView.setText(String.format(Locale.US, "%d%%", (int) (vol > 0 ? Math.max(vol, 1) : 0)));
-            VoIPService.getSharedInstance().setParticipantVolume(currentParticipant, currentParticipant.volume);
+            service.setParticipantVolume(currentParticipant, volume);
             if (finalMove) {
                 long id = MessageObject.getPeerId(currentParticipant.peer);
                 TLObject object;
@@ -905,6 +979,12 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
                     VoIPService.getSharedInstance().editCallMember(object, null, null, currentParticipant.volume, null, null);
                 }
             }
+        }
+
+        // Keep the preview independent of the server-backed participant.
+        private void updateProgress(int volume) {
+            currentProgress = volume / 20000f;
+            textView.setText(String.format(Locale.US, "%d%%", volume > 0 ? Math.max(volume / 100, 1) : 0));
             Integer newTag = currentProgress == 0 ? 1 : null;
             if (imageView.getTag() == null && newTag != null || imageView.getTag() != null && newTag == null) {
                 speakerDrawable.setCustomEndFrame(currentProgress == 0 ? 17 : 34);
@@ -961,7 +1041,8 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
             path.close();
             canvas.drawPath(path, paint);
 
-            int percent = (int) (ChatObject.getParticipantVolume(currentParticipant) / 100.0);
+            // Draw the live preview even while the participant still holds the server value.
+            int percent = (int) Math.round(currentProgress * 20000) / 100;
             int cx = imageView.getLeft() + imageView.getMeasuredWidth() / 2 + dp(5);
             int cy = imageView.getTop() + imageView.getMeasuredHeight() / 2;
             for (int a = 0; a < volumeAlphas.length; a++) {
@@ -1263,7 +1344,8 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
                     for (int i = 0; i < visibleVideoParticipants.size(); i++) {
                         ChatObject.VideoParticipant participant = visibleVideoParticipants.get(i);
                         boolean newSpeaking = call.currentSpeakingPeers.get(MessageObject.getPeerId(participant.participant.peer), null) != null;
-                        if (newSpeaking && !participant.participant.muted_by_you && renderersContainer.fullscreenPeerId != MessageObject.getPeerId(participant.participant.peer)) {
+                        // Skip locally muted speakers when following the active speaker.
+                        if (newSpeaking && !VoIPService.isMutedForMe(participant.participant) && renderersContainer.fullscreenPeerId != MessageObject.getPeerId(participant.participant.peer)) {
                             currentSpeaker = participant;
                         }
                     }
@@ -1637,6 +1719,10 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
         }
         noiseItem.setIcon(SharedConfig.noiseSupression ? R.drawable.msg_noise_on : R.drawable.msg_noise_off);
         noiseItem.setSubtext(SharedConfig.noiseSupression ? getString(R.string.VoipNoiseCancellationEnabled) : getString(R.string.VoipNoiseCancellationDisabled));
+        // Both administrators and regular members normally report volume changes.
+        GroupCallVolume volumeSession = getVolumeSession();
+        localVolumeItem.setVisibility(volumeSession == null ? View.GONE : View.VISIBLE);
+        localVolumeItem.setChecked(volumeSession != null && volumeSession.localOnly);
         liveCaptionsItem.setVisibility(call == null || call.isScheduled() || !LiveCaptions.isAvailable() ? View.GONE : View.VISIBLE);
         updateLiveCaptionsItem(false);
         updateLiveCaptions();
@@ -2128,6 +2214,8 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
                     accountSelectCell.setVisibility(View.GONE);
                     soundItem.setVisibility(View.GONE);
                     noiseItem.setVisibility(View.GONE);
+                    // The permissions submenu only contains group-wide settings.
+                    localVolumeItem.setVisibility(View.GONE);
                     liveCaptionsItem.setVisibility(View.GONE);
                     otherItem.forceUpdatePopupPosition();
                 } else if (id == edit_item) {
@@ -2273,6 +2361,11 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
                     LiveCaptions.setEnabled(!LiveCaptions.isEnabled());
                     updateLiveCaptionsItem(true);
                     updateLiveCaptions();
+                } else if (id == local_volume_item) {
+                    // Discard local gains when switching back to Telegram's controls.
+                    if (getVolumeSession() != null) {
+                        VoIPService.getSharedInstance().toggleLocalVolume();
+                    }
                 } else if (id == noise_item) {
                     SharedConfig.toggleNoiseSupression();
                     VoIPService service = VoIPService.getSharedInstance();
@@ -4757,6 +4850,11 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
 
         noiseItem = otherItem.addSubItem(noise_item, R.drawable.msg_noise_on, null, getString(R.string.VoipNoiseCancellation), true, false);
         noiseItem.setItemHeight(56);
+
+        // Keep this per-call toggle next to the other audio controls.
+        localVolumeItem = otherItem.addSubItem(local_volume_item, R.drawable.msg_voice_speaker, getString(R.string.VoipLocalVolume), true);
+        localVolumeItem.setCheckColor(Theme.key_voipgroup_checkMenu);
+        setSubItemColors(localVolumeItem, Theme.getColor(Theme.key_voipgroup_actionBarItems));
 
         liveCaptionsDrawable = new LiveCaptionsDrawable(LiveCaptions.isEnabled());
         liveCaptionsItem = otherItem.addSubItem(live_captions_item, 0, liveCaptionsDrawable, getString(R.string.SpeechToTextLiveCaptions), false, false);
@@ -7732,6 +7830,12 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
         }
     }
 
+    // Both actions affect only the playback session while local mixing is enabled.
+    private void updateLocalMuteItem(ActionBarMenuSubItem item, boolean muted) {
+        item.setTextAndIcon(getString(muted ? R.string.VoipGroupUnmuteForMe : R.string.VoipGroupMuteForMe),
+                muted ? R.drawable.msg_voice_unmuted : R.drawable.msg_voice_muted);
+    }
+
     private boolean showMenuForCell(View rendererCell) {
         if (itemAnimator.isRunning() || getContext() == null) {
             return false;
@@ -7844,28 +7948,40 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
             @Override
             protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
                 int width = MeasureSpec.getSize(widthMeasureSpec);
+                // Let the menu determine the width and measure each row at its own height.
                 buttonsLayout.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
-                if (volumeLayout != null) {
-                    volumeLayout.measure(MeasureSpec.makeMeasureSpec(buttonsLayout.getMeasuredWidth(), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
-                    setMeasuredDimension(buttonsLayout.getMeasuredWidth(), buttonsLayout.getMeasuredHeight() + volumeLayout.getMeasuredHeight());
-                } else {
-                    setMeasuredDimension(buttonsLayout.getMeasuredWidth(), buttonsLayout.getMeasuredHeight());
-                }
+                super.onMeasure(MeasureSpec.makeMeasureSpec(buttonsLayout.getMeasuredWidth(), MeasureSpec.EXACTLY), heightMeasureSpec);
             }
         };
         linearLayout.setMinimumWidth(dp(240));
         linearLayout.setOrientation(LinearLayout.VERTICAL);
         VolumeSlider volumeSlider = null;
+        // Bind all participant actions to the same mode and permissions as the hint.
+        final GroupCallVolume volumeSession = getVolumeSession();
+        final boolean localOnly = volumeSession != null && volumeSession.localOnly;
+        final boolean manager = canManageCall();
 
         int color = AndroidUtilities.getOffsetColor(Theme.getColor(Theme.key_voipgroup_listViewBackgroundUnscrolled), Theme.getColor(Theme.key_voipgroup_listViewBackground), colorProgress, 1.0f);
         if (volumeLayout != null && !view.isSelfUser() && !participant.muted_by_you && (!participant.muted || participant.can_self_unmute)) {
             Drawable shadowDrawable = getContext().getResources().getDrawable(R.drawable.popup_fixed_alert).mutate();
             shadowDrawable.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.MULTIPLY));
             volumeLayout.setBackgroundDrawable(shadowDrawable);
-            linearLayout.addView(volumeLayout, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 0));
-
-            volumeSlider = new VolumeSlider(getContext(), participant);
+            // Only the slider belongs inside the padded volume background.
+            linearLayout.addView(volumeLayout, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            volumeSlider = new VolumeSlider(getContext(), participant, volumeSession);
             volumeLayout.addView(volumeSlider, LayoutHelper.MATCH_PARENT, 48);
+            if (volumeSession != null) {
+                TextView hint = new TextView(getContext());
+                hint.setText(getString(localOnly ? R.string.VoipLocalVolumeHint :
+                        manager ? R.string.VoipAdminVolumeHint : R.string.VoipSyncedVolumeHint));
+                hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+                hint.setGravity(Gravity.CENTER);
+                hint.setSingleLine();
+                hint.setEllipsize(TextUtils.TruncateAt.END);
+                ThemeBind.textColor(hint, Theme.key_voipgroup_lastSeenText);
+                // Center the hint between the two popup backgrounds, outside their padding.
+                linearLayout.addView(hint, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 8, 0, 8, 0));
+            }
         }
 
         buttonsLayout.setMinimumWidth(dp(240));
@@ -7873,7 +7989,9 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
         Drawable shadowDrawable = getContext().getResources().getDrawable(R.drawable.popup_fixed_alert).mutate();
         shadowDrawable.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.MULTIPLY));
         buttonsLayout.setBackgroundDrawable(shadowDrawable);
-        linearLayout.addView(buttonsLayout, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, volumeSlider != null ? -8 : 0, 0, 0));
+        // Overlap shadows only when the menu sits directly below the slider.
+        int menuTopMargin = volumeSlider != null && volumeSession == null ? -8 : 0;
+        linearLayout.addView(buttonsLayout, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, menuTopMargin, 0, 0));
 
         ScrollView scrollView;
         scrollView = new ScrollView(getContext(), null, 0, R.style.scrollbarShapeStyle) {
@@ -7911,6 +8029,15 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
         } else {
             isAdmin = peerId == -getChatId();
         }
+        // Never reuse the server-backed "mute for me" option for a local mute.
+        if (localOnly && volumeSlider != null) {
+            items.add(getString(R.string.VoipGroupMuteForMe));
+            icons.add(R.drawable.msg_voice_muted);
+            options.add(LOCAL_TOGGLE_MUTE);
+            items.add(getString(R.string.VoipResetVolume));
+            icons.add(R.drawable.msg_reset);
+            options.add(LOCAL_RESET);
+        }
         if (view.isSelfUser()) {
             if (isConference() && view.isHandRaised()) {
                 items.add(getString(R.string.VoipGroupCancelRaiseHand));
@@ -7933,8 +8060,9 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
             items.add(peerId > 0 ? getString(R.string.VoipEditName) : getString(R.string.VoipEditTitle));
             icons.add(R.drawable.msg_edit);
             options.add(11);
-        } else if (canManageCall()) {
-            if (isConference() || !isAdmin || !participant.muted) {
+        } else if (manager) {
+            // Global mute and allow-to-speak require explicitly leaving local mode.
+            if (!localOnly && (isConference() || !isAdmin || !participant.muted)) {
                 if (!participant.muted || participant.can_self_unmute) {
                     items.add(getString(R.string.VoipGroupMute));
                     icons.add(R.drawable.msg_voice_muted);
@@ -7968,14 +8096,17 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
                 options.add(2);
             }
         } else {
-            if (participant.muted_by_you) {
-                items.add(getString(R.string.VoipGroupUnmuteForMe));
-                icons.add(R.drawable.msg_voice_unmuted);
-                options.add(4);
-            } else {
-                items.add(getString(R.string.VoipGroupMuteForMe));
-                icons.add(R.drawable.msg_voice_muted);
-                options.add(5);
+            // Telegram's personal mute also sends an edit, even without admin rights.
+            if (!localOnly) {
+                if (participant.muted_by_you) {
+                    items.add(getString(R.string.VoipGroupUnmuteForMe));
+                    icons.add(R.drawable.msg_voice_unmuted);
+                    options.add(4);
+                } else {
+                    items.add(getString(R.string.VoipGroupMuteForMe));
+                    icons.add(R.drawable.msg_voice_muted);
+                    options.add(5);
+                }
             }
 
             if (participant.peer != null && participant.peer.channel_id != 0 && !ChatObject.isMegagroup(currentAccount, participant.peer.channel_id)) {
@@ -7998,6 +8129,11 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
             }
             cell.setSelectorColor(Theme.getColor(Theme.key_voipgroup_listSelector));
             cell.setTextAndIcon(items.get(a), icons.get(a));
+            // Reflect an existing mute when the participant popup is reopened.
+            if (options.get(a) == LOCAL_TOGGLE_MUTE) {
+                volumeSlider.localMuteItem = cell;
+                updateLocalMuteItem(cell, volumeSession.isMuted(peerId));
+            }
             buttonsLayout.addView(cell);
             final int i = a;
             cell.setTag(options.get(a));
@@ -8009,7 +8145,21 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
                 if (participant1 == null) {
                     participant1 = participant;
                 }
-                processSelectedOption(participant1, MessageObject.getPeerId(participant1.peer), options.get(i));
+                // Discard stale audio actions instead of sending them after a mode switch.
+                int option = options.get(i);
+                if (option == LOCAL_TOGGLE_MUTE || option == LOCAL_RESET) {
+                    VoIPService service = VoIPService.getSharedInstance();
+                    if (service != null && volumeSession == getVolumeSession()) {
+                        if (option == LOCAL_RESET || volumeSession.isMuted(peerId)) {
+                            service.restoreLocalVolume(volumeSession, peerId, option == LOCAL_RESET);
+                        } else {
+                            service.setLocalVolume(volumeSession, peerId, 0);
+                        }
+                    }
+                } else if (option != 0 && option != 1 && option != 4 && option != 5 ||
+                        volumeSession == getVolumeSession() && manager == canManageCall() && !localOnly) {
+                    processSelectedOption(participant1, MessageObject.getPeerId(participant1.peer), option);
+                }
                 if (scrimPopupWindow != null) {
                     scrimPopupWindow.dismiss();
                 } else {
@@ -10576,6 +10726,8 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
             setSubItemColors(disableComments, items);
             setSubItemColors(soundItem, items);
             setSubItemColors(noiseItem, items);
+            // Match the rest of the voice chat menu after a theme change.
+            setSubItemColors(localVolumeItem, items);
             setSubItemColors(liveCaptionsItem, items);
             setSubItemColors(leaveItem, Theme.getColor(Theme.key_voipgroup_leaveCallMenu));
             setSubItemColors(inviteItem, items);
