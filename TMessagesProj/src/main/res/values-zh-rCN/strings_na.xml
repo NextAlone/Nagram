@@ -494,4 +494,9 @@
     <string name="VoipAdminVolumeHint">调音和静音可能影响其他成员</string>
     <string name="VoipSyncedVolumeHint">调音和静音将上报 Telegram</string>
     <string name="VoipResetVolume">恢复跟随</string>
+    <string name="HideChannelStarsReaction">隐藏频道发送 Star 表情回应</string>
+    <string name="ConfirmStarsReaction">发送 Star 表情回应前确认</string>
+    <string name="StarsReactionPremiumRequired">需要 Telegram Premium</string>
+    <string name="ConfirmSendStarsReactionOne">确定发送 1 个 Star 表情回应吗？</string>
+    <string name="ConfirmSendStarsReactionMany">确定发送 %1$d 个 Star 表情回应吗？</string>
 </resources>

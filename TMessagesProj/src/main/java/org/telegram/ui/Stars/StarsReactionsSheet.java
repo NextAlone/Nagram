@@ -583,15 +583,27 @@ public class StarsReactionsSheet extends BottomSheet implements NotificationCent
                     }
                 };
 
-                if (starsController.balanceAvailable() && starsController.getBalance().amount < totalStars) {
-                    if (liveStories) {
-                        new StarsIntroActivity.StarsNeededSheet(context, resourcesProvider, totalStars, StarsIntroActivity.StarsNeededSheet.TYPE_LIVE_COMMENTS, DialogObject.getShortName(currentAccount, dialogId), send, dialogId).show();
+                final Runnable proceedSend = () -> {
+                    if (starsController.balanceAvailable() && starsController.getBalance().amount < totalStars) {
+                        if (liveStories) {
+                            new StarsIntroActivity.StarsNeededSheet(context, resourcesProvider, totalStars, StarsIntroActivity.StarsNeededSheet.TYPE_LIVE_COMMENTS, DialogObject.getShortName(currentAccount, dialogId), send, dialogId).show();
+                        } else {
+                            new StarsIntroActivity.StarsNeededSheet(context, resourcesProvider, totalStars, StarsIntroActivity.StarsNeededSheet.TYPE_REACTIONS, chat == null ? "" : chat.title, send, dialogId).show();
+                        }
                     } else {
-                        new StarsIntroActivity.StarsNeededSheet(context, resourcesProvider, totalStars, StarsIntroActivity.StarsNeededSheet.TYPE_REACTIONS, chat == null ? "" : chat.title, send, dialogId).show();
+                        send.run();
                     }
-                } else {
-                    send.run();
+                };
+                if (!liveStories && onSendListener == null && xyz.nextalone.nagram.NaConfig.INSTANCE.shouldConfirmStarsReaction(currentAccount)) {
+                    xyz.nextalone.nagram.helper.StarsReactionConfirmHelper.createDialog(
+                            context,
+                            resourcesProvider,
+                            totalStars,
+                            proceedSend,
+                            null).show();
+                    return;
                 }
+                proceedSend.run();
             });
         }
 

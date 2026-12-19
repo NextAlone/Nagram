@@ -495,4 +495,9 @@
     <string name="VoipAdminVolumeHint">Changes may affect other members</string>
     <string name="VoipSyncedVolumeHint">Changes are sent to Telegram</string>
     <string name="VoipResetVolume">Reset volume</string>
+    <string name="HideChannelStarsReaction">Hide channel Star reaction sending</string>
+    <string name="ConfirmStarsReaction">Confirm before sending Star reactions</string>
+    <string name="StarsReactionPremiumRequired">Requires Telegram Premium</string>
+    <string name="ConfirmSendStarsReactionOne">Send 1 Star reaction?</string>
+    <string name="ConfirmSendStarsReactionMany">Send %1$d Stars reaction?</string>
 </resources>

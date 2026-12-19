@@ -357,6 +357,26 @@ public class StarReactionsOverlay extends View {
 
     public void tap(float x, float y, boolean send, boolean ripple) {
         if (cell == null || hidden) return;
+        if (send && xyz.nextalone.nagram.NaConfig.INSTANCE.shouldConfirmStarsReaction(chatActivity.getCurrentAccount())) {
+            AndroidUtilities.cancelRunOnUIThread(hideCounterRunnable);
+            chatActivity.showDialog(xyz.nextalone.nagram.helper.StarsReactionConfirmHelper.createDialog(
+                    getContext(),
+                    chatActivity.getResourceProvider(),
+                    1,
+                    () -> tapConfirmed(x, y, true, ripple),
+                    () -> {
+                        if (!hidden) {
+                            AndroidUtilities.cancelRunOnUIThread(hideCounterRunnable);
+                            AndroidUtilities.runOnUIThread(hideCounterRunnable, 1500);
+                        }
+                    }));
+            return;
+        }
+        tapConfirmed(x, y, send, ripple);
+    }
+
+    private void tapConfirmed(float x, float y, boolean send, boolean ripple) {
+        if (cell == null || hidden) return;
 
         final MessageObject msg = getMessageObject();
         final ReactionsLayoutInBubble reactionsLayoutInBubble = getReactionsLayoutInBubble();

@@ -38,6 +38,7 @@ import org.telegram.ui.Cells.ShadowSectionCell;
 import org.telegram.ui.Cells.TextCheckCell;
 import org.telegram.ui.Cells.TextDetailSettingsCell;
 import org.telegram.ui.Cells.TextSettingsCell;
+import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.SeekBarView;
@@ -271,6 +272,21 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
     // Reaction
     private final AbstractConfigCell headerReaction = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString("ReactionSettings", R.string.ReactionSettings)));
     private final AbstractConfigCell disableReactionsWhenSelectingRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.disableReactionsWhenSelecting));
+    private final AbstractConfigCell hideChannelStarsReactionRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getHideChannelStarsReaction()) {
+        @Override
+        public void onBindViewHolder(RecyclerView.ViewHolder holder) {
+            super.onBindViewHolder(holder);
+            if (!isEnabled()) {
+                ((TextCheckCell) holder.itemView).setTextAndValueAndCheck(
+                        getTitle(),
+                        LocaleController.getString(R.string.StarsReactionPremiumRequired),
+                        false,
+                        true,
+                        cellGroup.needSetDivider(this));
+                ((TextCheckCell) holder.itemView).setEnabled(false, null);
+            }
+        }
+    });
     private final AbstractConfigCell dividerReaction = cellGroup.appendCell(new ConfigCellDivider());
 
     // Operation Confirmatation
@@ -281,6 +297,21 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
     private final AbstractConfigCell skipOpenLinkConfirmRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.skipOpenLinkConfirm));
     private final AbstractConfigCell confirmAVRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.confirmAVMessage));
     private final AbstractConfigCell repeatConfirmRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.repeatConfirm));
+    private final AbstractConfigCell confirmStarsReactionRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getConfirmStarsReaction()) {
+        @Override
+        public void onBindViewHolder(RecyclerView.ViewHolder holder) {
+            super.onBindViewHolder(holder);
+            if (!isEnabled()) {
+                ((TextCheckCell) holder.itemView).setTextAndValueAndCheck(
+                        getTitle(),
+                        LocaleController.getString(R.string.StarsReactionPremiumRequired),
+                        false,
+                        true,
+                        cellGroup.needSetDivider(this));
+                ((TextCheckCell) holder.itemView).setEnabled(false, null);
+            }
+        }
+    });
     private final AbstractConfigCell dividerConfirms = cellGroup.appendCell(new ConfigCellDivider());
 
     // search tag
@@ -361,6 +392,10 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
         // Fragment: Set OnClick Callbacks
         listView.setOnItemClickListener((view, position, x, y) -> {
             AbstractConfigCell a = cellGroup.rows.get(position);
+            if ((a == hideChannelStarsReactionRow || a == confirmStarsReactionRow) && !NaConfig.INSTANCE.isRealPremium(currentAccount)) {
+                BulletinFactory.of(this).createSimpleBulletin(R.raw.info, LocaleController.getString(R.string.StarsReactionPremiumRequired)).show();
+                return;
+            }
             if (a instanceof ConfigCellTextCheck) {
                 ((ConfigCellTextCheck) a).onClick((TextCheckCell) view);
             } else if (a instanceof ConfigCellSelectBox) {
@@ -752,6 +787,10 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
             cellGroup.rows.remove(autoReplaceRepeatRow);
             NaConfig.INSTANCE.getAutoReplaceRepeat().setConfigBool(false);
         }
+
+        boolean isRealPremium = NaConfig.INSTANCE.isRealPremium(currentAccount);
+        ((ConfigCellTextCheck) hideChannelStarsReactionRow).setEnabled(isRealPremium);
+        ((ConfigCellTextCheck) confirmStarsReactionRow).setEnabled(isRealPremium);
 
         addRowsToMap();
     }
