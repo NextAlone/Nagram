@@ -1336,10 +1336,10 @@ public class FileLoadOperation {
         } else {
             started = true;
             try {
-                onFinishLoadingFile(false, FINISH_CODE_FILE_ALREADY_EXIST, false);
                 if (pathSaveData != null) {
                     delegate.saveFilePath(pathSaveData, cacheFileFinal);
                 }
+                onFinishLoadingFile(false, FINISH_CODE_FILE_ALREADY_EXIST, false);
             } catch (Exception e) {
                 FileLog.e(e, false);
                 if (AndroidUtilities.isENOSPC(e)) {

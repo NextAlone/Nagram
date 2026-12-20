@@ -277,9 +277,9 @@ public class FilePathDatabase {
             } catch (Exception ignore) {
             }
             if (res[0] != null) {
-                cache.put(key, res[0]);
+                cache.putIfAbsent(key, res[0]);
             } else {
-                cache.put(key, NULL_PATH);
+                cache.putIfAbsent(key, NULL_PATH);
             }
             return res[0];
         } else {
@@ -304,9 +304,9 @@ public class FilePathDatabase {
                 }
             }
             if (res != null) {
-                cache.put(key, res);
+                cache.putIfAbsent(key, res);
             } else {
-                cache.put(key, NULL_PATH);
+                cache.putIfAbsent(key, NULL_PATH);
             }
             return res;
         }
@@ -334,6 +334,16 @@ public class FilePathDatabase {
     }
 
     public void putPath(long id, int dc, int type, int flags, String path) {
+        final String key = id + "_" + dc + "_" + type;
+        if (path != null) {
+            cache.put(key, path);
+            invalidateDirCache(path);
+        } else {
+            String prev = cache.put(key, NULL_PATH);
+            if (prev != null && prev != NULL_PATH) {
+                invalidateDirCache(prev);
+            }
+        }
         postRunnable(() -> {
             if (BuildVars.DEBUG_VERSION) {
                 FileLog.d("put file path id=" + id + " dc=" + dc + " type=" + type + " path=" + path);
@@ -359,14 +369,8 @@ public class FilePathDatabase {
                     state.bindInteger(5, flags);
                     state.step();
                     state.dispose();
-                    cache.put(id + "_" + dc + "_" + type, path);
-                    invalidateDirCache(path);
                 } else {
                     database.executeFast("DELETE FROM paths WHERE document_id = " + id + " AND dc_id = " + dc + " AND type = " + type).stepThis().dispose();
-                    String prev = cache.put(id + "_" + dc + "_" + type, NULL_PATH);
-                    if (prev != null && prev != NULL_PATH) {
-                        invalidateDirCache(prev);
-                    }
                 }
             } catch (SQLiteException e) {
                 FileLog.e(e);
