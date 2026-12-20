@@ -66,6 +66,7 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
     public static final int TYPE_FLICKER = 15;
     public static final int TYPE_CHECK2 = 16;
     public static final int TYPE_CHECKBOX2 = 17;
+    public static final int TYPE_NAGRAM_INTRO = 18;
 
 
     protected RecyclerListView listView;
