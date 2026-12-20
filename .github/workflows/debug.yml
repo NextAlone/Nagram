@@ -142,3 +142,105 @@ jobs:
             *arm64-v8a.apk | arm64-v8a · 大多数设备
             *armeabi-v7a.apk | armeabi-v7a · 旧设备
           buttons: success:Commit=${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }} | danger:问题反馈=https://t.me/OrIssuesBot
+  prerelease:
+    name: Publish pre-release
+    runs-on: ubuntu-24.04
+    needs:
+      - build
+    permissions:
+      contents: write
+    concurrency:
+      group: dev-prerelease
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      KEEP_PRERELEASES: "3"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Download Artifacts
+        uses: actions/download-artifact@v8
+        with:
+          name: Release
+          path: artifacts
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: 3.12
+      - name: Publish pre-release and prune old ones
+        env:
+          COMMITS: ${{ toJSON(github.event.commits) }}
+          BEFORE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+          REPO: ${{ github.repository }}
+          SERVER_URL: ${{ github.server_url }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+
+          stage_dir="${RUNNER_TEMP}/prerelease"
+          mkdir -p "${stage_dir}"
+          find artifacts \( -name '*arm64-v8a.apk' -o -name '*armeabi-v7a.apk' \) \
+            -exec cp {} "${stage_dir}/" \;
+
+          apks=("${stage_dir}"/*.apk)
+          if [ "${#apks[@]}" -eq 0 ]; then
+            echo "::error::No supported APK found in Release artifact."
+            exit 1
+          fi
+
+          arm64_apks=("${stage_dir}"/*arm64-v8a.apk)
+          version_apk="${arm64_apks[0]:-${apks[0]}}"
+          python bin/scripts/apk_version.py "${version_apk}" > "${RUNNER_TEMP}/apk-version"
+          VERSION="$(sed -n 's/^version=//p' "${RUNNER_TEMP}/apk-version")"
+          BUILD="$(sed -n 's/^build=//p' "${RUNNER_TEMP}/apk-version")"
+          SHORT_SHA="${HEAD_SHA:0:7}"
+          TAG="dev-${BUILD}-${SHORT_SHA}"
+          TITLE="${VERSION}.${BUILD}-dev (${SHORT_SHA})"
+
+          commits_file="${RUNNER_TEMP}/commits.json"
+          notes_file="${RUNNER_TEMP}/release-notes.md"
+          printf '%s\n' "${COMMITS:-[]}" > "${commits_file}"
+          python bin/scripts/prerelease.py render-notes \
+            --version "${VERSION}" \
+            --build "${BUILD}" \
+            --sha "${HEAD_SHA}" \
+            --before "${BEFORE_SHA:-}" \
+            --repo "${REPO}" \
+            --server-url "${SERVER_URL}" \
+            --commits-file "${commits_file}" \
+            --output "${notes_file}"
+
+          # Re-runs for the same commit overwrite assets and metadata in place.
+          if gh release view "${TAG}" --repo "${REPO}" > /dev/null 2>&1; then
+            gh release upload "${TAG}" "${apks[@]}" --clobber --repo "${REPO}"
+            gh release edit "${TAG}" \
+              --repo "${REPO}" \
+              --title "${TITLE}" \
+              --notes-file "${notes_file}" \
+              --prerelease
+          else
+            gh release create "${TAG}" "${apks[@]}" \
+              --repo "${REPO}" \
+              --target "${HEAD_SHA}" \
+              --title "${TITLE}" \
+              --notes-file "${notes_file}" \
+              --prerelease
+          fi
+
+          releases_file="${RUNNER_TEMP}/releases.json"
+          stale_file="${RUNNER_TEMP}/stale-tags.txt"
+          gh api --paginate --slurp "repos/${REPO}/releases?per_page=100" > "${releases_file}"
+          python bin/scripts/prerelease.py stale-tags \
+            --releases-file "${releases_file}" \
+            --keep "${KEEP_PRERELEASES}" \
+            --protect "${TAG}" > "${stale_file}"
+
+          while IFS= read -r stale_tag; do
+            if [ -n "${stale_tag}" ]; then
+              echo "Deleting old pre-release: ${stale_tag}"
+              gh release delete "${stale_tag}" --yes --cleanup-tag --repo "${REPO}"
+            fi
+          done < "${stale_file}"
