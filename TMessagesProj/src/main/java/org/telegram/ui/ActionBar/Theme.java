@@ -5814,7 +5814,7 @@ public class Theme {
                     next.run();
                 });
                 if (themeInfo.assetName != null) {
-                    getThemeFileValuesInBackground(null, themeInfo.assetName, null, apply);
+                    getThemeFileValuesInBackground(null, themeInfo.assetName, null, "Monet AMOLED".equals(themeInfo.name), apply);
                 } else {
                     getThemeFileValuesInBackground(new File(themeInfo.pathToFile), null, wallpaperLink, apply);
                 }
@@ -7452,8 +7452,12 @@ public class Theme {
     }
 
     public static void getThemeFileValuesInBackground(File file, String assetName, String[] wallpaperLink, Utilities.Callback<SparseIntArray> onDone) {
+        getThemeFileValuesInBackground(file, assetName, wallpaperLink, false, onDone);
+    }
+
+    public static void getThemeFileValuesInBackground(File file, String assetName, String[] wallpaperLink, boolean monetAmoled, Utilities.Callback<SparseIntArray> onDone) {
         Utilities.themeQueue.postRunnable(() -> {
-            onDone.run(getThemeFileValues(file, assetName, wallpaperLink));
+            onDone.run(getThemeFileValues(file, assetName, wallpaperLink, monetAmoled));
         });
     }
 
