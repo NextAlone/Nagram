@@ -80,7 +80,7 @@
     <string name="CheckAllAdministrated">新增管理的群組與頻道</string>
     <string name="RearVideoMessages">影片留言預設使用後置攝像頭</string>
     <string name="HideAllTab">隱藏「全部對話」</string>
-    <string name="HideAllTabAbout">在主頁按返回鍵開啟全部對話。</string>
+    <string name="HideAllTabAbout">長按主頁標題欄以開啟全部對話。</string>
     <string name="TabTitleType">在標籤欄上顯示</string>
     <string name="TabTitleTypeTip">圖示由 Telegram 雲同步。</string>
     <string name="TabTitleTypeText">標題</string>

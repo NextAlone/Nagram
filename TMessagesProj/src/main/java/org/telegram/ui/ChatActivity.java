@@ -47522,7 +47522,11 @@ public class ChatActivity extends BaseFragment implements
                 showFieldPanelForReply(messageObject);
             }
         } else if (id == nkbtn_translate) {
-            nkbtn_translate(null, selectedObjectGroup);
+            ArrayList<MessageObject> messages = getSelectedMessages();
+            clearSelectionMode();
+            if (!messages.isEmpty()) {
+                MessageTransKt.translateMessages(this, messages);
+            }
         } else if (id == nkbtn_unpin) {
             for (MessageObject selectedMessage : getSelectedMessages()) {
                 if (selectedMessage.messageOwner.pinned) {

@@ -80,7 +80,7 @@
     <string name="CheckAllAdministrated">Add administrated</string>
     <string name="RearVideoMessages">Rear camera in video messages</string>
     <string name="HideAllTab">Hide \"All Chats\" tab</string>
-    <string name="HideAllTabAbout">Press \"Back\" on home page to open it.</string>
+    <string name="HideAllTabAbout">Long press the home page title bar to open it.</string>
     <string name="TabTitleType">Show on tabs</string>
     <string name="TabTitleTypeTip">Emoticons are cloud-synced by Telegram.</string>
     <string name="TabTitleTypeText">Titles</string>
