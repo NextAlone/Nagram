@@ -13243,7 +13243,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                     if (parentFragment.messagePreviewParams != null) {
                         parentFragment.messagePreviewParams.updateLink(currentAccount, null, "", null, null, null);
                     }
-                    setWebPage(null, true);
+                    setWebPage(null, delegate.getDisableLinkPreviewStatus() == 1);
                     parentFragment.fallbackFieldPanel();
                 }
                 if (internalParams.sendAsRichMessage) {
