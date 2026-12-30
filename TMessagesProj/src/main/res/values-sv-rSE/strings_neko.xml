@@ -80,7 +80,7 @@
     <string name="CheckAllAdministrated">Lägg till administrerad</string>
     <string name="RearVideoMessages">Bakre kamera i videomeddelanden</string>
     <string name="HideAllTab">Göm \"Alla Chattar\" fliken</string>
-    <string name="HideAllTabAbout">Tryck på \"tillbaka\" på hemsidan för att öppna den.</string>
+    <string name="HideAllTabAbout">Tryck länge på rubriken för att öppna den.</string>
     <string name="TabTitleType">Visa i flikar</string>
     <string name="TabTitleTypeTip">Emoticons är molnsynkroniserade av Telegram.</string>
     <string name="TabTitleTypeText">Titlar</string>

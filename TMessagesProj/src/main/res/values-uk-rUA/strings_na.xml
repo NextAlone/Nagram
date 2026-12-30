@@ -488,4 +488,15 @@
     <string name="ContactOriginalNameBotConfirmTitle">Запит через %1$s?</string>
     <string name="ContactOriginalNameBotConfirmText">This will send \"/info %2$d\" to %1$s from your account to look up the user\'s Telegram name. Make sure you have started %1$s before querying.</string>
     <string name="ContactOriginalNameBotConfirmButton">Запит</string>
+    <!-- Per-call volume controls and the scope of changes to other participants. -->
+    <string name="VoipLocalVolume">Тільки локальний обсяг</string>
+    <string name="VoipLocalVolumeHint">Регулювання гучності і звуку застосовуються тільки тут</string>
+    <string name="VoipAdminVolumeHint">Зміни можуть вплинути на інших членів</string>
+    <string name="VoipSyncedVolumeHint">Зміни відправляються в Telegram</string>
+    <string name="VoipResetVolume">Скинути гучність</string>
+    <string name="HideChannelStarsReaction">Приховати реакцію здійснення каналу зірки</string>
+    <string name="ConfirmStarsReaction">Підтвердіть перед надсиланням відступів</string>
+    <string name="StarsReactionPremiumRequired">Потребує преміум в Telegram</string>
+    <string name="ConfirmSendStarsReactionOne">Надіслати 1 Зоряну реакцію?</string>
+    <string name="ConfirmSendStarsReactionMany">Надіслати реакцію %1$d Повідомлень?</string>
 </resources>

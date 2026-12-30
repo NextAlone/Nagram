@@ -488,4 +488,15 @@
     <string name="ContactOriginalNameBotConfirmTitle">Fråga via %1$s?</string>
     <string name="ContactOriginalNameBotConfirmText">Detta kommer att skicka \"/info %2$d\" till %1$s från ditt konto för att slå upp användarens Telegramnamn. Se till att du har startat %1$s innan du frågar.</string>
     <string name="ContactOriginalNameBotConfirmButton">Fråga</string>
+    <!-- Per-call volume controls and the scope of changes to other participants. -->
+    <string name="VoipLocalVolume">Endast lokal volym</string>
+    <string name="VoipLocalVolumeHint">Volym och tystning gäller endast här</string>
+    <string name="VoipAdminVolumeHint">Ändringar kan påverka andra medlemmar</string>
+    <string name="VoipSyncedVolumeHint">Ändringar skickas till Telegram</string>
+    <string name="VoipResetVolume">Återställ volymen</string>
+    <string name="HideChannelStarsReaction">Dölj kanal Stjärnreaktion skicka</string>
+    <string name="ConfirmStarsReaction">Bekräfta innan du skickar stjärnreaktioner</string>
+    <string name="StarsReactionPremiumRequired">Kräver Telegram Premium</string>
+    <string name="ConfirmSendStarsReactionOne">Skicka 1 stjärna reaktion?</string>
+    <string name="ConfirmSendStarsReactionMany">Skicka %1$d Stjärnor reaktion?</string>
 </resources>

@@ -80,7 +80,7 @@
     <string name="CheckAllAdministrated">افزودن سرپرست</string>
     <string name="RearVideoMessages">دوربین پشت در تلسکوپ</string>
     <string name="HideAllTab">پنهانکردن تب \"همه گفتگو‌ها\"</string>
-    <string name="HideAllTabAbout">برای نمایش، در رویه آغازین \"بازگشت\" را فشار دهید.</string>
+    <string name="HideAllTabAbout">Long press the home page title bar to open it.</string>
     <string name="TabTitleType">نمایش در پوشه‌ها</string>
     <string name="TabTitleTypeTip">شکلک‌ها بدست تلگرام به شیوه ابری همگام‌سازی می‌شوند.</string>
     <string name="TabTitleTypeText">سرنویس ها</string>

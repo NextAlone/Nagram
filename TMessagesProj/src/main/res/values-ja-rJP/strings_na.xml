@@ -488,4 +488,15 @@
     <string name="ContactOriginalNameBotConfirmTitle">%1$s 経由でクエリしますか？</string>
     <string name="ContactOriginalNameBotConfirmText">This will send \"/info %2$d\" to %1$s from your account to look up the user\'s Telegram name. Make sure you have started %1$s before querying.</string>
     <string name="ContactOriginalNameBotConfirmButton">クエリ</string>
+    <!-- Per-call volume controls and the scope of changes to other participants. -->
+    <string name="VoipLocalVolume">ローカルボリュームのみ</string>
+    <string name="VoipLocalVolumeHint">音量とミュートはここでのみ適用されます</string>
+    <string name="VoipAdminVolumeHint">変更は他のメンバーに影響を与える可能性があります</string>
+    <string name="VoipSyncedVolumeHint">変更はTelegramに送信されます。</string>
+    <string name="VoipResetVolume">音量をリセット</string>
+    <string name="HideChannelStarsReaction">Hide channel Star reaction sent</string>
+    <string name="ConfirmStarsReaction">スターリアクションを送信する前に確認する</string>
+    <string name="StarsReactionPremiumRequired">Telegram Premiumが必要です</string>
+    <string name="ConfirmSendStarsReactionOne">スターリアクションを1つ送信しますか？</string>
+    <string name="ConfirmSendStarsReactionMany">%1$d スターのリアクションを送信しますか？</string>
 </resources>

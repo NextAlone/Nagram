@@ -80,7 +80,7 @@
     <string name="CheckAllAdministrated">Yönetilen grup ve kanalları ekle</string>
     <string name="RearVideoMessages">Görüntülü mesajlarda arka kamerayı kullan</string>
     <string name="HideAllTab">\"Tüm Sohbetler\" sekmesini gizle</string>
-    <string name="HideAllTabAbout">Açmak için ana sayfada \"Geri\" tuşuna basın.</string>
+    <string name="HideAllTabAbout">Long press the home page title bar to open it.</string>
     <string name="TabTitleType">Sekmelerde göster</string>
     <string name="TabTitleTypeTip">İfadeler Telegram tarafından bulutta eşzamanlanır.</string>
     <string name="TabTitleTypeText">Başlıklar</string>

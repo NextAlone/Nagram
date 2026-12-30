@@ -80,7 +80,7 @@
     <string name="CheckAllAdministrated">Aggiungi amministratore</string>
     <string name="RearVideoMessages">Usa fotocamera posteriore nei Video Messaggi</string>
     <string name="HideAllTab">Nascondi la scheda \"Tutte le chat\"</string>
-    <string name="HideAllTabAbout">Premi \"Indietro\" sulla pagina home per aprirlo.</string>
+    <string name="HideAllTabAbout">Premi a lungo la barra del titolo della pagina iniziale per aprirla.</string>
     <string name="TabTitleType">Mostra sulle schede</string>
     <string name="TabTitleTypeTip">Le emoticon sono sincronizzate sul cloud tramite Telegram.</string>
     <string name="TabTitleTypeText">Titoli</string>

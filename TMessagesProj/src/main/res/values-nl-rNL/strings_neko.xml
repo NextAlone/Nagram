@@ -80,7 +80,7 @@
     <string name="CheckAllAdministrated">Beheerdersrechten toevoegen</string>
     <string name="RearVideoMessages">Camera achterzijde in videoberichten</string>
     <string name="HideAllTab">\"Alle Chats\" tabblad verbergen</string>
-    <string name="HideAllTabAbout">Druk op \"Terug\" op de homepage om deze te openen.</string>
+    <string name="HideAllTabAbout">Druk lang op de titelbalk van de startpagina om deze te openen.</string>
     <string name="TabTitleType">Toon op tabbladen</string>
     <string name="TabTitleTypeTip">Emoticons worden bewolkt door Telegram.</string>
     <string name="TabTitleTypeText">Titels</string>

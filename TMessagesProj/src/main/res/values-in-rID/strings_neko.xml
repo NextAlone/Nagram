@@ -80,7 +80,7 @@
     <string name="CheckAllAdministrated">Tambahkan Pengelola</string>
     <string name="RearVideoMessages">Pakai kamera belakang ketika mengirim pesan video</string>
     <string name="HideAllTab">Sembunyikan folder \"Semua Obrolan\"</string>
-    <string name="HideAllTabAbout">Tekan \"Kembali\" di beranda untuk membukanya.</string>
+    <string name="HideAllTabAbout">Long press the home page title bar to open it.</string>
     <string name="TabTitleType">Tampilkan judul tab</string>
     <string name="TabTitleTypeTip">Emoti disinkronkan otomatis oleh Telegram.</string>
     <string name="TabTitleTypeText">Judul</string>

@@ -80,7 +80,7 @@
     <string name="CheckAllAdministrated">Добавить управляемые</string>
     <string name="RearVideoMessages">Задняя камера для видеосообщений</string>
     <string name="HideAllTab">Скрыть вкладку «Все»</string>
-    <string name="HideAllTabAbout">Нажмите «Назад», чтобы открыть вкладку «Все» снова.</string>
+    <string name="HideAllTabAbout">Длительное нажатие на заголовке страницы для ее открытия.</string>
     <string name="TabTitleType">Показывать на вкладках</string>
     <string name="TabTitleTypeTip">Эмодзи синхронизируются с Telegram.</string>
     <string name="TabTitleTypeText">Названия</string>

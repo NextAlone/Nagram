@@ -80,7 +80,7 @@
     <string name="CheckAllAdministrated">Tilføj administreret</string>
     <string name="RearVideoMessages">Bageste kamera i videobeskeder</string>
     <string name="HideAllTab">Skjul fanen \"Alle Chats\"</string>
-    <string name="HideAllTabAbout">Tryk \"Tilbage\" på startsiden for at åbne den.</string>
+    <string name="HideAllTabAbout">Langt tryk på hjemmesidens titellinje for at åbne den.</string>
     <string name="TabTitleType">Vis på faneblade</string>
     <string name="TabTitleTypeTip">Emotikoner er cloud-synket af Telegram.</string>
     <string name="TabTitleTypeText">Titler</string>

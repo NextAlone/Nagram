@@ -488,4 +488,15 @@
     <string name="ContactOriginalNameBotConfirmTitle">Dotaz přes %1$s?</string>
     <string name="ContactOriginalNameBotConfirmText">Toto odešle \"/info %2$d\" z tvého účtu %1$s a hledej uživatelské jméno Telegramu. Ujistěte se, že jste spustili %1$s před dotazem.</string>
     <string name="ContactOriginalNameBotConfirmButton">Dotaz</string>
+    <!-- Per-call volume controls and the scope of changes to other participants. -->
+    <string name="VoipLocalVolume">Pouze místní hlasitost</string>
+    <string name="VoipLocalVolumeHint">Hlasitost a ztlumit použít pouze zde</string>
+    <string name="VoipAdminVolumeHint">Změny mohou mít vliv na ostatní členy</string>
+    <string name="VoipSyncedVolumeHint">Změny jsou odeslány Telegram</string>
+    <string name="VoipResetVolume">Obnovit hlasitost</string>
+    <string name="HideChannelStarsReaction">Skrýt Hvězdné odesílání kanálu</string>
+    <string name="ConfirmStarsReaction">Potvrdit před odesláním hvězdných reakcí</string>
+    <string name="StarsReactionPremiumRequired">Vyžaduje Premium Telegram</string>
+    <string name="ConfirmSendStarsReactionOne">Odeslat 1 hvězdičku?</string>
+    <string name="ConfirmSendStarsReactionMany">Poslat odpověď z %1$d hvězd?</string>
 </resources>

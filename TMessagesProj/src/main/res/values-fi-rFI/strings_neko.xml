@@ -80,7 +80,7 @@
     <string name="CheckAllAdministrated">Lisää ylläpidetty</string>
     <string name="RearVideoMessages">Takakamera videoviesteissä</string>
     <string name="HideAllTab">Piilota \"Kaikki chatit\" -välilehti</string>
-    <string name="HideAllTabAbout">Paina \"Takaisin\" kotisivulla avataksesi sen.</string>
+    <string name="HideAllTabAbout">Avaa se painamalla etusivun otsikkopalkkia pitkään.</string>
     <string name="TabTitleType">Näytä välilehdissä</string>
     <string name="TabTitleTypeTip">Hymiöt synkronoidaan Telegramin pilviin.</string>
     <string name="TabTitleTypeText">Otsikot</string>

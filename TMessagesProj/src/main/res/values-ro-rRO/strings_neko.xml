@@ -80,7 +80,7 @@
     <string name="CheckAllAdministrated">Adaugă Administrat</string>
     <string name="RearVideoMessages">Cameră foto spate în mesaje video</string>
     <string name="HideAllTab">Ascunde fila \"All Chats\"</string>
-    <string name="HideAllTabAbout">Apăsați \"Back\" pe pagina principală pentru a o deschide.</string>
+    <string name="HideAllTabAbout">Apăsați lung bara de titlu a paginii principale pentru a o deschide.</string>
     <string name="TabTitleType">Arată în file</string>
     <string name="TabTitleTypeTip">Emoticoanele sunt sincronizate de Telegram.</string>
     <string name="TabTitleTypeText">Titluri</string>

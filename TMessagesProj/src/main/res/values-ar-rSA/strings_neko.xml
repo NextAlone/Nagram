@@ -80,7 +80,7 @@
     <string name="CheckAllAdministrated">إضافة ادارة</string>
     <string name="RearVideoMessages">الكاميرا الخلفية في رسائل الفيديو</string>
     <string name="HideAllTab">إخفاء علامة التبويب \"كل الدردشة\"</string>
-    <string name="HideAllTabAbout">اضغط على \"العودة\" على الصفحة الرئيسية لفتحها.</string>
+    <string name="HideAllTabAbout">اضغط مطولاً على شريط عنوان الصفحة الرئيسية لفتحه.</string>
     <string name="TabTitleType">إظهار على علامات التبويب</string>
     <string name="TabTitleTypeTip">تتم مزامنة الإيموتيكون السحابية بواسطة تيليجرام.</string>
     <string name="TabTitleTypeText">العناوين</string>

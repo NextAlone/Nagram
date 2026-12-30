@@ -80,7 +80,7 @@
     <string name="CheckAllAdministrated">Přidat spravované</string>
     <string name="RearVideoMessages">Zadní kamera ve Video Zprávách</string>
     <string name="HideAllTab">Skrýt kartu „Všechny chaty“</string>
-    <string name="HideAllTabAbout">Stisknutím tlačítka „Zpět“ na domovské stránce ji otevřete.</string>
+    <string name="HideAllTabAbout">Dlouze podržte titulní panel domovské stránky pro jeho otevření.</string>
     <string name="TabTitleType">Zobrazit na kartách</string>
     <string name="TabTitleTypeTip">Emotikony jsou synchronizovány pomocí cloudu Telegramu.</string>
     <string name="TabTitleTypeText">Názvy</string>

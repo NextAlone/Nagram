@@ -80,7 +80,7 @@
     <string name="CheckAllAdministrated">Admin hinzufügen</string>
     <string name="RearVideoMessages">Hintere Kamera in Videonachrichten</string>
     <string name="HideAllTab">\"Alle Chats\" Tab ausblenden</string>
-    <string name="HideAllTabAbout">\"Zurück\" auf Startseite antippen, um sie zu öffnen.</string>
+    <string name="HideAllTabAbout">Lange drücken Sie die Titelleiste der Startseite um sie zu öffnen.</string>
     <string name="TabTitleType">Auf Tabs anzeigen</string>
     <string name="TabTitleTypeTip">Emoticons werden von Telegram mit der Cloud synchronisiert.</string>
     <string name="TabTitleTypeText">Titel</string>

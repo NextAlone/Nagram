@@ -488,4 +488,15 @@
     <string name="ContactOriginalNameBotConfirmTitle">Query via %1$s?</string>
     <string name="ContactOriginalNameBotConfirmText">Dit stuurt \"/info %2$d\" naar %1$s vanuit je account om de naam van de gebruiker op te zoeken. Zorg ervoor dat u %1$s bent gestart voor u zoekt.</string>
     <string name="ContactOriginalNameBotConfirmButton">Zoekopdracht</string>
+    <!-- Per-call volume controls and the scope of changes to other participants. -->
+    <string name="VoipLocalVolume">Alleen lokaal volume</string>
+    <string name="VoipLocalVolumeHint">Volume en dempen alleen hier</string>
+    <string name="VoipAdminVolumeHint">Wijzigingen kunnen van invloed zijn op andere leden</string>
+    <string name="VoipSyncedVolumeHint">Wijzigingen worden verzonden naar Telegram</string>
+    <string name="VoipResetVolume">Reset volume</string>
+    <string name="HideChannelStarsReaction">Verberg kanaal ster-reactie</string>
+    <string name="ConfirmStarsReaction">Bevestig voordat u sterrenreacties verstuurt</string>
+    <string name="StarsReactionPremiumRequired">Vereist Telegram Premium</string>
+    <string name="ConfirmSendStarsReactionOne">Reactie van 1 ster verzenden?</string>
+    <string name="ConfirmSendStarsReactionMany">Reactie van %1$d sterren versturen?</string>
 </resources>

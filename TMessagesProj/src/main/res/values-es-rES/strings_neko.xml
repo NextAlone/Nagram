@@ -80,7 +80,7 @@
     <string name="CheckAllAdministrated">Añadir chats que administras</string>
     <string name="RearVideoMessages">Usar la cámara trasera en los mensajes de video</string>
     <string name="HideAllTab">Ocultar la pestaña \"Todos los chats\"</string>
-    <string name="HideAllTabAbout">Presiona \"Atrás\" en la página de inicio para abrirlo.</string>
+    <string name="HideAllTabAbout">Mantenga pulsada la barra de título de la página de inicio para abrirla.</string>
     <string name="TabTitleType">Mostrar en las pestañas</string>
     <string name="TabTitleTypeTip">Los emojis son sincronizados con la nube por Telegram.</string>
     <string name="TabTitleTypeText">Títulos</string>

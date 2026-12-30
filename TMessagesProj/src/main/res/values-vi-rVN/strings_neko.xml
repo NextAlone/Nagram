@@ -80,7 +80,7 @@
     <string name="CheckAllAdministrated">Thêm quản trị viên</string>
     <string name="RearVideoMessages">Camera phía sau trong tin nhắn Video</string>
     <string name="HideAllTab">Ẩn tab \"Tất cả trò chuyện\"</string>
-    <string name="HideAllTabAbout">Nhấn \"Quay lại\" trên trang chủ để mở.</string>
+    <string name="HideAllTabAbout">Long press the home page title bar to open it.</string>
     <string name="TabTitleType">Hiển thị trên các tab</string>
     <string name="TabTitleTypeTip">Biểu tượng cảm xúc được đồng bộ hóa bởi đám mây của Telegram.</string>
     <string name="TabTitleTypeText">Tiêu đề</string>

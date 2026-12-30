@@ -80,7 +80,7 @@
     <string name="CheckAllAdministrated">Ajouter les conversations dont vous êtes administrateur</string>
     <string name="RearVideoMessages">Utiliser la caméra arrière pour les messages vidéos</string>
     <string name="HideAllTab">Masquer l\'onglet \"Toutes les conversations\"</string>
-    <string name="HideAllTabAbout">Appuyez sur \"Retour\" sur la page d\'accueil pour l\'ouvrir.</string>
+    <string name="HideAllTabAbout">Appuyez longuement sur la barre de titre de la page d\'accueil pour l\'ouvrir.</string>
     <string name="TabTitleType">Afficher sur les onglets</string>
     <string name="TabTitleTypeTip">Les émoticônes sont synchronisées par Telegram.</string>
     <string name="TabTitleTypeText">Titres</string>

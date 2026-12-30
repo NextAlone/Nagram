@@ -80,7 +80,7 @@
     <string name="CheckAllAdministrated">Legg til administrerte</string>
     <string name="RearVideoMessages">Baksidekamera i videomeldinger</string>
     <string name="HideAllTab">Skjul «Alle sludringer»-fanen</string>
-    <string name="HideAllTabAbout">Trykk «Tilbake» på hjemmesiden for å åpne den.</string>
+    <string name="HideAllTabAbout">Trykk lenge på tittellinjen hjemme for å åpne den.</string>
     <string name="TabTitleType">Vis på faneblad</string>
     <string name="TabTitleTypeTip">Smilefjes sky-synkroniseres av Telegram.</string>
     <string name="TabTitleTypeText">Titler</string>

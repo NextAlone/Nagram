@@ -80,7 +80,7 @@
     <string name="CheckAllAdministrated">Додати адміністративну</string>
     <string name="RearVideoMessages">Задня камера в відеоповідомленнях</string>
     <string name="HideAllTab">Сховати вкладку \"Усі чати\"</string>
-    <string name="HideAllTabAbout">Натисніть \"Назад\" на головній сторінці, щоб відкрити її.</string>
+    <string name="HideAllTabAbout">Натисніть і утримуйте кнопку \"Назву сторінки\", щоб відкрити її.</string>
     <string name="TabTitleType">Показувати на вкладках</string>
     <string name="TabTitleTypeTip">Смайли синхронізуються в Telegram.</string>
     <string name="TabTitleTypeText">Заголовки</string>

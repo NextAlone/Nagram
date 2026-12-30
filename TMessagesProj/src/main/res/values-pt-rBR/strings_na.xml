@@ -488,4 +488,15 @@
     <string name="ContactOriginalNameBotConfirmTitle">Consulta via %1$s?</string>
     <string name="ContactOriginalNameBotConfirmText">Isso irá enviar \"/info %2$d\" para %1$s de sua conta para procurar o nome do Telegram do usuário. Certifique-se de ter iniciado %1$s antes de consultar.</string>
     <string name="ContactOriginalNameBotConfirmButton">Requisição</string>
+    <!-- Per-call volume controls and the scope of changes to other participants. -->
+    <string name="VoipLocalVolume">Apenas volume local</string>
+    <string name="VoipLocalVolumeHint">Aplicam-se somente aqui o volume e o mudo</string>
+    <string name="VoipAdminVolumeHint">As alterações podem afetar outros membros</string>
+    <string name="VoipSyncedVolumeHint">As alterações são enviadas ao Telegram</string>
+    <string name="VoipResetVolume">Redefinir volume</string>
+    <string name="HideChannelStarsReaction">Ocultar envio de reações das estrelas do canal</string>
+    <string name="ConfirmStarsReaction">Confirmar antes de enviar reações por estrela</string>
+    <string name="StarsReactionPremiumRequired">Requer Premium do Telegram</string>
+    <string name="ConfirmSendStarsReactionOne">Enviar uma reação de 1 estrela?</string>
+    <string name="ConfirmSendStarsReactionMany">Enviar reação a %1$d estrelas?</string>
 </resources>

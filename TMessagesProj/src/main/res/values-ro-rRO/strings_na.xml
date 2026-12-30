@@ -488,4 +488,15 @@
     <string name="ContactOriginalNameBotConfirmTitle">Interogare prin %1$s?</string>
     <string name="ContactOriginalNameBotConfirmText">Aceasta va trimite \"/info %2$d\" către %1$s din contul tău pentru a căuta numele de Telegramă al utilizatorului. Asigurați-vă că ați pornit %1$s înainte de a interoga.</string>
     <string name="ContactOriginalNameBotConfirmButton">Interogare</string>
+    <!-- Per-call volume controls and the scope of changes to other participants. -->
+    <string name="VoipLocalVolume">Doar volumul local</string>
+    <string name="VoipLocalVolumeHint">Volum și mute se aplică numai aici</string>
+    <string name="VoipAdminVolumeHint">Modificările pot afecta alţi membri</string>
+    <string name="VoipSyncedVolumeHint">Modificările sunt trimise la Telegram</string>
+    <string name="VoipResetVolume">Resetare volum</string>
+    <string name="HideChannelStarsReaction">Ascunde trimiterea reacțiilor la Steaua canalului</string>
+    <string name="ConfirmStarsReaction">Confirmați înainte de a trimite reacții la Star</string>
+    <string name="StarsReactionPremiumRequired">Necesită Telegram Premium</string>
+    <string name="ConfirmSendStarsReactionOne">Trimiteti 1 reactie Stela?</string>
+    <string name="ConfirmSendStarsReactionMany">Trimite reacţie %1$d Stele?</string>
 </resources>

@@ -488,4 +488,15 @@
     <string name="ContactOriginalNameBotConfirmTitle">Zapytać przez %1$s?</string>
     <string name="ContactOriginalNameBotConfirmText">Spowoduje to wysłanie \"/info %2$d\" do %1$s z Twojego konta, aby wyszukać nazwę użytkownika Telegram. Upewnij się, że rozpoczęłeś %1$s przed zapytaniem.</string>
     <string name="ContactOriginalNameBotConfirmButton">Zapytanie</string>
+    <!-- Per-call volume controls and the scope of changes to other participants. -->
+    <string name="VoipLocalVolume">Tylko lokalna głośność</string>
+    <string name="VoipLocalVolumeHint">Głośność i wyciszenie stosowane tylko tutaj</string>
+    <string name="VoipAdminVolumeHint">Zmiany mogą mieć wpływ na innych członków</string>
+    <string name="VoipSyncedVolumeHint">Zmiany są wysyłane do Telegram</string>
+    <string name="VoipResetVolume">Resetuj głośność</string>
+    <string name="HideChannelStarsReaction">Ukryj wysyłanie reakcji z gwiazdką kanału</string>
+    <string name="ConfirmStarsReaction">Potwierdź przed wysłaniem reakcji Gwiazdki</string>
+    <string name="StarsReactionPremiumRequired">Wymaga Telegram Premium</string>
+    <string name="ConfirmSendStarsReactionOne">Wysłać reakcję 1 gwiazdki?</string>
+    <string name="ConfirmSendStarsReactionMany">Wysłać reakcję %1$d gwiazdek?</string>
 </resources>

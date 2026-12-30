@@ -488,4 +488,15 @@
     <string name="ContactOriginalNameBotConfirmTitle">Запрос через %1$s?</string>
     <string name="ContactOriginalNameBotConfirmText">Это отправит \"/info %2$d\" на %1$s из вашей учетной записи для поиска имени пользователя Telegram. Перед запросом убедитесь, что вы запустили %1$s.</string>
     <string name="ContactOriginalNameBotConfirmButton">Запрос</string>
+    <!-- Per-call volume controls and the scope of changes to other participants. -->
+    <string name="VoipLocalVolume">Только локальная громкость</string>
+    <string name="VoipLocalVolumeHint">Громкость и отключение звука применяются только здесь</string>
+    <string name="VoipAdminVolumeHint">Изменения могут повлиять на других участников</string>
+    <string name="VoipSyncedVolumeHint">Изменения отправляются в Telegram</string>
+    <string name="VoipResetVolume">Сбросить громкость</string>
+    <string name="HideChannelStarsReaction">Скрыть отправку реакции на канал</string>
+    <string name="ConfirmStarsReaction">Подтвердить перед отправкой реакции Звезды</string>
+    <string name="StarsReactionPremiumRequired">Требуется Премиум Telegram</string>
+    <string name="ConfirmSendStarsReactionOne">Отправить 1 звезду реакции?</string>
+    <string name="ConfirmSendStarsReactionMany">Send %1$d Stars reaction?</string>
 </resources>

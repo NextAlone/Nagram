@@ -80,7 +80,7 @@
     <string name="CheckAllAdministrated">Dodaj administrowane</string>
     <string name="RearVideoMessages">Główna kamera w wiadomościach wideo</string>
     <string name="HideAllTab">Ukryj folder „Wszystkie czaty”</string>
-    <string name="HideAllTabAbout">Naciśnij „Wstecz” na stronie głównej, aby go otworzyć.</string>
+    <string name="HideAllTabAbout">Przytrzymaj pasek tytułowy strony głównej, aby go otworzyć.</string>
     <string name="TabTitleType">Pokaż na zakładkach folderów</string>
     <string name="TabTitleTypeTip">Emotikony są synchronizowane w chmurze przez Telegram.</string>
     <string name="TabTitleTypeText">Tytuły</string>

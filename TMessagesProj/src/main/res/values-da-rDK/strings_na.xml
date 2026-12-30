@@ -488,4 +488,15 @@
     <string name="ContactOriginalNameBotConfirmTitle">Forespørgsel via %1$s?</string>
     <string name="ContactOriginalNameBotConfirmText">Dette vil sende \"/info %2$d\" til %1$s fra din konto for at slå brugerens Telegram navn op. Sørg for at du har startet %1$s , før du spørger.</string>
     <string name="ContactOriginalNameBotConfirmButton">Forespørgsel</string>
+    <!-- Per-call volume controls and the scope of changes to other participants. -->
+    <string name="VoipLocalVolume">Kun lokal lydstyrke</string>
+    <string name="VoipLocalVolumeHint">Lydstyrke og mute gælder kun her</string>
+    <string name="VoipAdminVolumeHint">Ændringer kan påvirke andre medlemmer</string>
+    <string name="VoipSyncedVolumeHint">Ændringer sendes til Telegram</string>
+    <string name="VoipResetVolume">Nulstil lydstyrke</string>
+    <string name="HideChannelStarsReaction">Skjul afsendelse af kanal Stjernemarkering</string>
+    <string name="ConfirmStarsReaction">Bekræft før du sender Stjerne reaktioner</string>
+    <string name="StarsReactionPremiumRequired">Kræver Telegram Premium</string>
+    <string name="ConfirmSendStarsReactionOne">Send 1 stjerne reaktion?</string>
+    <string name="ConfirmSendStarsReactionMany">Send %1$d Stars reaktion?</string>
 </resources>

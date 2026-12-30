@@ -488,4 +488,15 @@
     <string name="ContactOriginalNameBotConfirmTitle">Spørring via %1$s?</string>
     <string name="ContactOriginalNameBotConfirmText">This will send \"/info %2$d\" to %1$s from your account to look up the user\'s Telegram name. Make sure you have started %1$s before querying.</string>
     <string name="ContactOriginalNameBotConfirmButton">Spørring</string>
+    <!-- Per-call volume controls and the scope of changes to other participants. -->
+    <string name="VoipLocalVolume">Kun lokalt volum</string>
+    <string name="VoipLocalVolumeHint">Volum og demping gjelder bare her</string>
+    <string name="VoipAdminVolumeHint">Endringer kan påvirke andre medlemmer</string>
+    <string name="VoipSyncedVolumeHint">Endringer sendes til Telegram</string>
+    <string name="VoipResetVolume">Tilbakestill volum</string>
+    <string name="HideChannelStarsReaction">Skjul kanalstjerne reaksjon sending</string>
+    <string name="ConfirmStarsReaction">Bekreft før du sender stjernereaksjoner</string>
+    <string name="StarsReactionPremiumRequired">Krever Telegram Premium</string>
+    <string name="ConfirmSendStarsReactionOne">Sende 1 stjerne reaksjon?</string>
+    <string name="ConfirmSendStarsReactionMany">Sende %1$d stjerner reaksjon?</string>
 </resources>

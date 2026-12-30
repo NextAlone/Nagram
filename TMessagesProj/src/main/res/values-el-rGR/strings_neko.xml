@@ -80,7 +80,7 @@
     <string name="CheckAllAdministrated">Προσθήκη διαχειριζόμενη</string>
     <string name="RearVideoMessages">Πίσω κάμερα σε μηνύματα βίντεο</string>
     <string name="HideAllTab">Απόκρυψη καρτέλας \"Όλες\"</string>
-    <string name="HideAllTabAbout">Πατήστε \"Πίσω\" στην αρχική σελίδα για να την ανοίξετε.</string>
+    <string name="HideAllTabAbout">Πατήστε παρατεταμένα τη γραμμή τίτλου της αρχικής σελίδας για να την ανοίξετε.</string>
     <string name="TabTitleType">Εμφάνιση στις καρτέλες</string>
     <string name="TabTitleTypeTip">Τα emoticon συγχρονίζονται μέσω cloud από το Telegram.</string>
     <string name="TabTitleTypeText">Τίτλοι</string>

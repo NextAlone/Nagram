@@ -488,4 +488,15 @@
     <string name="ContactOriginalNameBotConfirmTitle">Ερώτημα μέσω %1$s?</string>
     <string name="ContactOriginalNameBotConfirmText">Αυτό θα στείλει \"/info %2$d\" στο %1$s από το λογαριασμό σας για να αναζητήσετε το όνομα Telegram του χρήστη. Βεβαιωθείτε ότι έχετε ξεκινήσει το %1$s πριν από την αναζήτηση.</string>
     <string name="ContactOriginalNameBotConfirmButton">Ερώτημα</string>
+    <!-- Per-call volume controls and the scope of changes to other participants. -->
+    <string name="VoipLocalVolume">Τοπική ένταση μόνο</string>
+    <string name="VoipLocalVolumeHint">Ένταση και σίγαση ισχύουν μόνο εδώ</string>
+    <string name="VoipAdminVolumeHint">Αλλαγές μπορεί να επηρεάσουν άλλα μέλη</string>
+    <string name="VoipSyncedVolumeHint">Οι αλλαγές αποστέλλονται στο Telegram</string>
+    <string name="VoipResetVolume">Επαναφορά έντασης</string>
+    <string name="HideChannelStarsReaction">Απόκρυψη αποστολής αντίδρασης καναλιού Star</string>
+    <string name="ConfirmStarsReaction">Επιβεβαίωση πριν την αποστολή Αστέρων αντιδράσεων</string>
+    <string name="StarsReactionPremiumRequired">Απαιτεί Telegram Premium</string>
+    <string name="ConfirmSendStarsReactionOne">Αποστολή 1 Αστέρων αντίδραση?</string>
+    <string name="ConfirmSendStarsReactionMany">Αποστολή %1$d Αστέρια αντίδραση?</string>
 </resources>

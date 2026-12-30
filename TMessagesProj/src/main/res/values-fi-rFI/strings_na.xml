@@ -488,4 +488,15 @@
     <string name="ContactOriginalNameBotConfirmTitle">Kysy kohteen %1$s kautta?</string>
     <string name="ContactOriginalNameBotConfirmText">Tämä lähettää \"/info %2$d\" tilillesi %1$s , jotta voit etsiä käyttäjän Telegram-nimen. Varmista, että olet aloittanut %1$s ennen kyselyä.</string>
     <string name="ContactOriginalNameBotConfirmButton">Kysely</string>
+    <!-- Per-call volume controls and the scope of changes to other participants. -->
+    <string name="VoipLocalVolume">Vain paikallinen taltio</string>
+    <string name="VoipLocalVolumeHint">Äänenvoimakkuus ja mykistys vain tässä</string>
+    <string name="VoipAdminVolumeHint">Muutokset voivat vaikuttaa muihin jäseniin</string>
+    <string name="VoipSyncedVolumeHint">Muutokset lähetetään Telegramiin</string>
+    <string name="VoipResetVolume">Nollaa äänenvoimakkuus</string>
+    <string name="HideChannelStarsReaction">Piilota kanavatähti -reaktion lähetys</string>
+    <string name="ConfirmStarsReaction">Vahvista ennen tähtien reaktioiden lähettämistä</string>
+    <string name="StarsReactionPremiumRequired">Vaatii Telegram Premiumin</string>
+    <string name="ConfirmSendStarsReactionOne">Lähetetäänkö 1 tähden reaktio?</string>
+    <string name="ConfirmSendStarsReactionMany">Lähetetäänkö %1$d Tähdet -reaktio?</string>
 </resources>

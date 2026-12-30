@@ -488,4 +488,15 @@
     <string name="ContactOriginalNameBotConfirmTitle">استعلام عبر %1$s؟</string>
     <string name="ContactOriginalNameBotConfirmText">هذا سوف يرسل \"/info %2$d\" إلى %1$s من حسابك للبحث عن اسم المستخدم تيليجرام. تأكد من أنك بدأت %1$s قبل الاستفسار.</string>
     <string name="ContactOriginalNameBotConfirmButton">الاستعلام</string>
+    <!-- Per-call volume controls and the scope of changes to other participants. -->
+    <string name="VoipLocalVolume">مستوى الصوت المحلي فقط</string>
+    <string name="VoipLocalVolumeHint">لا ينطبق الصوت والكتم إلا هنا</string>
+    <string name="VoipAdminVolumeHint">التغييرات قد تؤثر على الأعضاء الآخرين</string>
+    <string name="VoipSyncedVolumeHint">يتم إرسال التغييرات إلى تيليجرام</string>
+    <string name="VoipResetVolume">إعادة تعيين الصوت</string>
+    <string name="HideChannelStarsReaction">إخفاء رد فعل نجمة القناة</string>
+    <string name="ConfirmStarsReaction">تأكيد قبل إرسال ردود فعل النجمة</string>
+    <string name="StarsReactionPremiumRequired">يتطلب Telegram Premium</string>
+    <string name="ConfirmSendStarsReactionOne">إرسال رد فعل 1 نجوم؟</string>
+    <string name="ConfirmSendStarsReactionMany">إرسال رد فعل %1$d نجوم؟</string>
 </resources>
