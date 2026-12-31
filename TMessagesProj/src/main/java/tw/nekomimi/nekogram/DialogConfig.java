@@ -7,6 +7,7 @@ import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.MessageObject;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -120,17 +121,17 @@ public class DialogConfig {
         return resultList;
     }
 
-    public static ArrayList<TLRPC.TL_topPeer> getShareTargetUpdate() {
+    public static ArrayList<TLGen_TopPeer> getShareTargetUpdate() {
         ArrayList<Long> ids = getShareTargetAll(true);
-        ArrayList<TLRPC.TL_topPeer> resultList = new ArrayList<>();
+        ArrayList<TLGen_TopPeer> resultList = new ArrayList<>();
 
         for (Long peerId : ids) {
             if (!DialogObject.isUserDialog(peerId)) {
                 continue;
             }
-            TLRPC.TL_peerUser peer = new TLRPC.TL_peerUser();
+            TLGen_Peer_peerUser peer = new TLGen_Peer_peerUser();
             peer.user_id = peerId;
-            TLRPC.TL_topPeer topPeer = new TLRPC.TL_topPeer();
+            TLGen_TopPeer topPeer = new TLGen_TopPeer();
             topPeer.peer = peer;
             topPeer.rating = 0;
             resultList.add(topPeer);
@@ -138,14 +139,14 @@ public class DialogConfig {
         return resultList;
     }
 
-    public static void modifyShareTarget(ArrayList<TLRPC.TL_topPeer> hintsFinal) {
+    public static void modifyShareTarget(ArrayList<TLGen_TopPeer> hintsFinal) {
         ArrayList<Long> toDelete = getShareTargetAll(false);
-        ArrayList<TLRPC.TL_topPeer> toAdd = getShareTargetUpdate();
+        ArrayList<TLGen_TopPeer> toAdd = getShareTargetUpdate();
 
         if (!toDelete.isEmpty()) {
-            Iterator<TLRPC.TL_topPeer> iterator = hintsFinal.iterator();
+            Iterator<TLGen_TopPeer> iterator = hintsFinal.iterator();
             while (iterator.hasNext()) {
-                TLRPC.TL_topPeer peer = iterator.next();
+                TLGen_TopPeer peer = iterator.next();
                 if (peer.peer != null && toDelete.contains(MessageObject.getPeerId(peer.peer))) {
                     iterator.remove();
                 }

@@ -8,6 +8,8 @@
 
 package org.telegram.ui;
 
+import org.telegram.messenger.simbinding.SimBindActivity;
+import org.telegram.messenger.simbinding.SimBindController;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.formatPluralString;
 import static org.telegram.messenger.LocaleController.formatString;
@@ -54,6 +56,7 @@ import android.text.Spannable;
 import android.text.SpannableStringBuilder;
 import android.text.TextPaint;
 import android.text.TextUtils;
+import android.content.pm.PackageManager;
 import android.text.style.ClickableSpan;
 import android.util.Base64;
 import android.util.SparseIntArray;
@@ -158,11 +161,9 @@ import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLParseException;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.Vector;
-import org.telegram.tgnet.tl.TL_account;
-import org.telegram.tgnet.tl.TL_chatlists;
-import org.telegram.tgnet.tl.TL_forum;
 import org.telegram.tgnet.tl.TL_stars;
 import org.telegram.tgnet.tl.TL_stories;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.ActionBarLayout;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
@@ -224,6 +225,7 @@ import org.telegram.ui.Components.spoilers.SpoilerEffect2;
 import org.telegram.ui.Components.voip.VoIPHelper;
 import org.telegram.ui.Components.voip.VoIPPiPView;
 import org.telegram.ui.Gifts.GiftSheet;
+import org.telegram.ui.Gifts.ResaleGiftsFragment;
 import org.telegram.ui.Stars.ISuperRipple;
 import org.telegram.ui.Gifts.AuctionJoinSheet;
 import org.telegram.ui.Stars.StarGiftPreviewSheet;
@@ -266,7 +268,6 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
-import java.util.HashSet;
 
 import cn.hutool.core.util.StrUtil;
 import kotlin.Unit;
@@ -329,7 +330,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     private Uri exportingChatUri;
     private String documentsMimeType;
     private ArrayList<String> documentsOriginalPathsArray;
-    private ArrayList<TLRPC.User> contactsToSend;
+    private ArrayList<TLGen_User> contactsToSend;
     private Uri contactsToSendUri;
     private int currentConnectionState;
     private final ArrayList<BaseFragment> mainFragmentsStack = new ArrayList<>();
@@ -393,7 +394,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
     private String loadingThemeFileName;
     private String loadingThemeWallpaperName;
-    private TLRPC.TL_wallPaper loadingThemeWallpaper;
+    private TLGen_WallPaper_wallPaper loadingThemeWallpaper;
     private Theme.ThemeInfo loadingThemeInfo;
     private TLRPC.TL_theme loadingTheme;
     private boolean loadingThemeAccent;
@@ -641,7 +642,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                     long topicId = savedInstanceState.getLong("topic_id");
                                     long chatId = args.getLong("chat_id");
                                     if (topicId != 0 && chatId != 0) {
-                                        TLRPC.Chat currentChat = MessagesController.getInstance(currentAccount).getChat(chatId);
+                                        TLGen_Chat currentChat = MessagesController.getInstance(currentAccount).getChat(chatId);
                                         if (ChatObject.isForum(currentChat) && !ChatObject.areTabsEnabled(currentChat) && !ChatObject.isSidebarEnabled(currentChat)) {
                                             Bundle topicsArgs = new Bundle();
                                             topicsArgs.putLong("chat_id", chatId);
@@ -934,14 +935,14 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     private Object onBackAnimationCallback;
     private Object onBackInvokedCallback;
 
-    public static void showAttachMenuBot(LaunchActivity launchActivity, int currentAccount, TLRPC.TL_attachMenuBot attachMenuBot, String startApp, boolean sidemenu) {
+    public static void showAttachMenuBot(LaunchActivity launchActivity, int currentAccount, TLGen_AttachMenuBot attachMenuBot, String startApp, boolean sidemenu) {
         BaseFragment lastFragment = getLastFragment();
         if (lastFragment == null) return;
         WebViewRequestProps props = WebViewRequestProps.of(currentAccount, attachMenuBot.bot_id, attachMenuBot.bot_id, attachMenuBot.short_name, null, BotWebViewAttachedSheet.TYPE_SIMPLE_WEB_VIEW_BUTTON, 0, 0L, false, null, false, startApp, null, BotWebViewSheet.FLAG_FROM_SIDE_MENU, false, false);
         if (launchActivity.getBottomSheetTabs() != null && launchActivity.getBottomSheetTabs().tryReopenTab(props) != null) {
             return;
         }
-        TLRPC.User bot = MessagesController.getInstance(currentAccount).getUser(attachMenuBot.bot_id);
+        TLGen_User bot = MessagesController.getInstance(currentAccount).getUser(attachMenuBot.bot_id);
         final String restriction_reason = bot == null ? null : MessagesController.getInstance(currentAccount).getRestrictionReason(bot.restriction_reason);
         if (!TextUtils.isEmpty(restriction_reason)) {
             MessagesController.getInstance(currentAccount).showCantOpenAlert(lastFragment, restriction_reason);
@@ -1332,6 +1333,97 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         SharedConfig.rebuildDirectShare();
 
         switchingAccount = false;
+        checkSimBindRoot();
+        showSimBindSuggest();
+    }
+
+    /**
+     * A frozen account (SIM binding) sees only the "Verify your SIM" screen as its root; whatever was open,
+     * including fragments opened from intents, goes away. When the freeze is lifted the chats come back.
+     */
+    private void checkSimBindRoot() {
+        if (actionBarLayout == null || switchingAccount || !UserConfig.getInstance(currentAccount).isClientActivated()) {
+            return;
+        }
+        final boolean frozen = SimBindController.isFrozen(currentAccount);
+        final List<BaseFragment> stack = actionBarLayout.getFragmentStack();
+        boolean shown = !stack.isEmpty() && stack.get(0) instanceof SimBindActivity;
+        if (!shown && AndroidUtilities.isTablet() && layersActionBarLayout != null) {
+            // on tablets needAddFragmentToStack moves the screen to the layers layout, actionBarLayout stays empty
+            final List<BaseFragment> layers = layersActionBarLayout.getFragmentStack();
+            shown = stack.isEmpty() && !layers.isEmpty() && layers.get(0) instanceof SimBindActivity;
+        }
+        if (frozen == shown) {
+            return;
+        }
+        if (AndroidUtilities.isTablet()) {
+            layersActionBarLayout.removeAllFragments();
+            rightActionBarLayout.removeAllFragments();
+            if (!tabletFullSize) {
+                if (rightActionBarLayout.getFragmentStack().isEmpty()) {
+                    backgroundTablet.setVisibility(View.VISIBLE);
+                }
+                rightActionBarLayout.getView().setVisibility(View.GONE);
+            }
+            layersActionBarLayout.getView().setVisibility(View.GONE);
+        }
+        actionBarLayout.removeAllFragments();
+        actionBarLayout.addFragmentToStack(frozen ? new SimBindActivity() : new MainTabsActivity(), INavigationLayout.FORCE_ATTACH_VIEW_AS_FIRST);
+        actionBarLayout.rebuildFragments(INavigationLayout.REBUILD_FLAG_REBUILD_LAST);
+        if (AndroidUtilities.isTablet()) {
+            layersActionBarLayout.rebuildFragments(INavigationLayout.REBUILD_FLAG_REBUILD_LAST);
+            rightActionBarLayout.rebuildFragments(INavigationLayout.REBUILD_FLAG_REBUILD_LAST);
+        }
+    }
+
+    private static final int REQUEST_CODE_SIM_NUMBER = 240;
+    private Dialog simBindSuggestDialog;
+    private int simBindPermissionAccount = -1;
+    private boolean simBindLimitedShown;
+
+    /** The SIM prompt of the selected account (permission or binding), or the limited notice once per start. */
+    private void showSimBindSuggest() {
+        if (simBindSuggestDialog != null && simBindSuggestDialog.isShowing() || SharedConfig.isWaitingForPasscodeEnter) {
+            return;
+        }
+        final int account = currentAccount;
+        final SimBindController controller = SimBindController.getInstance(account);
+        final BaseFragment fragment = getSafeLastFragment();
+        if (fragment == null || fragment.getParentActivity() == null || fragment instanceof SimBindActivity) {
+            return;
+        }
+        final TLGen_User user = UserConfig.getInstance(account).getCurrentUser();
+        final String phone = user != null && !TextUtils.isEmpty(user.phone) ? PhoneFormat.getInstance().format("+" + user.phone) : "";
+        if (controller.isLimited() && !simBindLimitedShown) {
+            simBindLimitedShown = true;
+            simBindSuggestDialog = SimBindActivity.showLimitedAlert(fragment);
+            return;
+        }
+        final int prompt = controller.promptToShow();
+        if (prompt == SimBindController.PROMPT_PERMISSION) {
+            simBindSuggestDialog = fragment.showDialog(new AlertDialog.Builder(fragment.getParentActivity())
+                .setTitle(LocaleController.getString(R.string.SimBindPermissionTitle))
+                .setMessage(AndroidUtilities.replaceTags(LocaleController.formatString(R.string.SimBindPermissionText, phone)))
+                .setPositiveButton(LocaleController.getString(R.string.SimBindPermissionAllow), (d, w) -> {
+                    simBindPermissionAccount = account;
+                    requestPermissions(new String[] { SimBindController.numberPermission() }, REQUEST_CODE_SIM_NUMBER);
+                })
+                .setNegativeButton(LocaleController.getString(R.string.SimBindLater), null)
+                .create());
+        } else if (prompt == SimBindController.PROMPT_BIND) {
+            simBindSuggestDialog = fragment.showDialog(new AlertDialog.Builder(fragment.getParentActivity())
+                .setTitle(LocaleController.getString(R.string.SimBindSuggestTitle))
+                .setMessage(LocaleController.getString(R.string.SimBindSuggestText))
+                .setPositiveButton(LocaleController.getString(R.string.SimBindVerify), (d, w) -> SimBindActivity.verifyOrBind(fragment))
+                .setNegativeButton(LocaleController.getString(R.string.SimBindLater), null)
+                .create());
+        } else {
+            return;
+        }
+        if (simBindSuggestDialog != null) {
+            controller.markPrompted();
+            controller.onVerifyShown();
+        }
     }
 
     private void switchToAvailableAccountOrLogout() {
@@ -1408,6 +1500,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             .add(NotificationCenter.attachMenuBotsDidLoad)
             .add(NotificationCenter.didUpdateConnectionState)
             .add(NotificationCenter.needShowAlert)
+            .add(NotificationCenter.simBindStateChanged)
+            .add(NotificationCenter.simBindUnfrozen)
+            .add(NotificationCenter.simBindSuggest)
             .add(NotificationCenter.wasUnableToFindCurrentLocation)
             .add(NotificationCenter.openArticle)
             .add(NotificationCenter.hasNewContactsToImport)
@@ -1484,7 +1579,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         }
     }
 
-    private void showUpdateActivity(int account, TLRPC.TL_help_appUpdate update, boolean check) {
+    private void showUpdateActivity(int account, TLGen_help_AppUpdate_appUpdate update, boolean check) {
         if (blockingUpdateView == null) {
             blockingUpdateView = new BlockingUpdateView(LaunchActivity.this);
             drawerLayoutContainer.addView(blockingUpdateView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
@@ -1492,7 +1587,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         blockingUpdateView.show(account, update, check);
     }
 
-    private void showTosActivity(int account, TLRPC.TL_help_termsOfService tos) {
+    private void showTosActivity(int account, TLGen_help_TermsOfService tos) {
         if (termsOfServiceView == null) {
             termsOfServiceView = new TermsOfServiceView(this);
             termsOfServiceView.setAlpha(0f);
@@ -1519,7 +1614,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 }
             });
         }
-        TLRPC.TL_help_termsOfService currentTos = UserConfig.getInstance(account).unacceptedTermsOfService;
+        TLGen_help_TermsOfService currentTos = UserConfig.getInstance(account).unacceptedTermsOfService;
         if (currentTos != tos && (currentTos == null || !currentTos.id.data.equals(tos.id.data))) {
             UserConfig.getInstance(account).unacceptedTermsOfService = tos;
             UserConfig.getInstance(account).saveConfig(false);
@@ -1616,8 +1711,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         return overlayPasscodeViews.isEmpty() && this.passcodeDialog != null ? passcodeView == this.passcodeDialog.passcodeView : overlayPasscodeViews.get(overlayPasscodeViews.size() - 1) == passcodeView;
     }
 
-    public static TLRPC.User resolveLinkUserOrShowError(int account, long userId) {
-        TLRPC.User user = MessagesController.getInstance(account).getUser(userId);
+    public static TLGen_User resolveLinkUserOrShowError(int account, long userId) {
+        TLGen_User user = MessagesController.getInstance(account).getUser(userId);
         if (user == null) {
             user = MessagesStorage.getInstance(account).getUserSync(userId);
             if (user != null) {
@@ -1913,6 +2008,16 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 } else if (Intent.ACTION_SEND_MULTIPLE.equals(intent.getAction())) {
                     boolean error = false;
                     try {
+                        CharSequence text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
+                        if (text == null) {
+                            ArrayList<CharSequence> texts = intent.getCharSequenceArrayListExtra(Intent.EXTRA_TEXT);
+                            if (texts != null && !texts.isEmpty()) {
+                                text = TextUtils.join("\n", texts);
+                            }
+                        }
+                        if (!TextUtils.isEmpty(text)) {
+                            sendingText = text.toString();
+                        }
                         ArrayList<Parcelable> uris = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
                         String type = intent.getType();
                         if (uris != null) {
@@ -2071,7 +2176,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                         String noPaidMessagesToken = null;
                         String folderSlug = null;
                         String chatLinkSlug = null;
-                        TLRPC.TL_wallPaper wallPaper = null;
+                        TLGen_WallPaper_wallPaper wallPaper = null;
                         String inputInvoiceSlug = null;
                         String uniqueGiftSlug = null;
                         Integer messageId = null;
@@ -2125,8 +2230,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                             } else if (path.startsWith("nft/")) {
                                                 uniqueGiftSlug = path.substring(path.indexOf('/') + 1);
                                             } else if (path.startsWith("bg/")) {
-                                                wallPaper = new TLRPC.TL_wallPaper();
-                                                wallPaper.settings = new TLRPC.TL_wallPaperSettings();
+                                                wallPaper = new TLGen_WallPaper_wallPaper();
+                                                wallPaper.settings = new TLGen_WallPaperSettings_wallPaperSettings();
                                                 wallPaper.slug = path.replace("bg/", "");
                                                 boolean ok = false;
                                                 if (wallPaper.slug != null && wallPaper.slug.length() == 6) {
@@ -2580,8 +2685,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                     } else if (url.startsWith("tg:bg") || url.startsWith("tg://bg")) {
                                         url = url.replace("tg:bg", "tg://telegram.org").replace("tg://bg", "tg://telegram.org");
                                         data = Uri.parse(url);
-                                        wallPaper = new TLRPC.TL_wallPaper();
-                                        wallPaper.settings = new TLRPC.TL_wallPaperSettings();
+                                        wallPaper = new TLGen_WallPaper_wallPaper();
+                                        wallPaper.settings = new TLGen_WallPaperSettings_wallPaperSettings();
                                         wallPaper.slug = data.getQueryParameter("slug");
                                         if (wallPaper.slug == null) {
                                             wallPaper.slug = data.getQueryParameter("color");
@@ -2848,7 +2953,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                                 final String callFormat = data.getQueryParameter("format");
                                                 final String callUserName = data.getQueryParameter("name");
                                                 final String callPhone = data.getQueryParameter("phone");
-                                                final List<TLRPC.TL_contact> contacts = findContacts(callUserName, callPhone, false);
+                                                final List<TLGen_Contact> contacts = findContacts(callUserName, callPhone, false);
 
                                                 if (contacts.isEmpty() && callPhone != null) {
                                                     newContactName = callUserName;
@@ -2928,12 +3033,20 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                         }
                                         presentFragment(new StarsIntroActivity());
                                         return pushOpened;
+                                    } else if (url.startsWith("tg:gifts") || url.startsWith("tg://gifts")) {
+                                        if (progress != null) {
+                                            progress.end();
+                                        }
+                                        final Uri link = Uri.parse(url.replace("tg:gifts", "tg://gifts"));
+                                        presentFragment(ResaleGiftsFragment.createMarket(intentAccount[0]).applyLink(link));
+                                        return pushOpened;
                                     } else if (url.startsWith("tg:send_gift") || url.startsWith("tg://send_gift")) {
                                         String toParam = data.getQueryParameter("to");
                                         if (toParam != null && toParam.startsWith("@")) {
                                             toParam = toParam.substring(1);
                                         }
                                         final String to = toParam;
+                                        final boolean collectibles = "collectibles".equals(data.getQueryParameter("type"));
                                         if (TextUtils.isEmpty(to)) {
                                             if (progress != null) {
                                                 progress.end();
@@ -2943,9 +3056,13 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                         }
 
                                         long toId = 0;
-                                        try {
-                                            toId = Long.parseLong(to);
-                                        } catch (Exception e) {}
+                                        if ("me".equals(to)) {
+                                            toId = UserConfig.getInstance(intentAccount[0]).getClientUserId();
+                                        } else {
+                                            try {
+                                                toId = Long.parseLong(to);
+                                            } catch (Exception e) {}
+                                        }
 
                                         if (toId != 0) {
                                             if (progress != null) {
@@ -2961,8 +3078,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                                 }
                                                 return pushOpened;
                                             }
-                                            new GiftSheet(this, intentAccount[0], toId, null)
-                                                .show();
+                                            final GiftSheet sheet = new GiftSheet(this, intentAccount[0], toId, null);
+                                            if (collectibles) sheet.openOnCollectibles();
+                                            sheet.show();
                                             return pushOpened;
                                         }
 
@@ -2985,8 +3103,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                                 return;
                                             }
 
-                                            new GiftSheet(this, intentAccount[0], peerId, null)
-                                                .show();
+                                            final GiftSheet sheet = new GiftSheet(this, intentAccount[0], peerId, null);
+                                            if (collectibles) sheet.openOnCollectibles();
+                                            sheet.show();
                                         });
                                         if (progress != null && cancel != null) {
                                             progress.onCancel(cancel);
@@ -3019,9 +3138,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                 cancelDeleteProgressDialog.setCanCancel(false);
                                 cancelDeleteProgressDialog.show();
 
-                                TL_account.sendConfirmPhoneCode req = new TL_account.sendConfirmPhoneCode();
+                                TLMethod_account_sendConfirmPhoneCode req = new TLMethod_account_sendConfirmPhoneCode();
                                 req.hash = phoneHash;
-                                req.settings = new TLRPC.TL_codeSettings();
+                                req.settings = new TLGen_CodeSettings();
                                 req.settings.allow_flashcall = false;
                                 req.settings.allow_app_hash = req.settings.allow_firebase = PushListenerController.getProvider().hasServices();
                                 SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Activity.MODE_PRIVATE);
@@ -3038,7 +3157,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                 ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                                     cancelDeleteProgressDialog.dismiss();
                                     if (error == null) {
-                                        presentFragment(new LoginActivity().cancelAccountDeletion(finalPhone, params, (TLRPC.TL_auth_sentCode) response));
+                                        presentFragment(new LoginActivity().cancelAccountDeletion(finalPhone, params, (TLGen_auth_SentCode_sentCode) response));
                                     } else {
                                         AlertsCreator.processError(currentAccount, error, getActionBarLayout().getLastFragment(), req);
                                     }
@@ -3100,17 +3219,17 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                     long topicId = intent.getLongExtra("topicId", 0);
                     final String oauth_url = intent.getStringExtra("oauth_url");
                     if (oauth_url != null) {
-                        final TLRPC.TL_messages_requestUrlAuth req = new TLRPC.TL_messages_requestUrlAuth();
+                        final TLMethod_messages_requestUrlAuth req = new TLMethod_messages_requestUrlAuth();
                         req.url = oauth_url;
                         req.flags |= 4;
                         ConnectionsManager.getInstance(intentAccount[0]).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                             final BaseFragment fragment = getSafeLastFragment();
                             if (response != null) {
-                                if (response instanceof TLRPC.TL_urlAuthResultRequest) {
-                                    OAuthSheet.handle(false, currentAccount, req, (TLRPC.TL_urlAuthResultRequest) response);
-                                } else if (response instanceof TLRPC.TL_urlAuthResultAccepted) {
-                                    OAuthSheet.handle(false, currentAccount, req, (TLRPC.TL_urlAuthResultAccepted) response);
-                                } else if (response instanceof TLRPC.TL_urlAuthResultDefault) {
+                                if (response instanceof TLGen_UrlAuthResult_urlAuthResultRequest) {
+                                    OAuthSheet.handle(false, currentAccount, req, (TLGen_UrlAuthResult_urlAuthResultRequest) response);
+                                } else if (response instanceof TLGen_UrlAuthResult_urlAuthResultAccepted) {
+                                    OAuthSheet.handle(false, currentAccount, req, (TLGen_UrlAuthResult_urlAuthResultAccepted) response);
+                                } else if (response instanceof TLGen_UrlAuthResult_urlAuthResultDefault) {
                                     AlertsCreator.showOpenUrlAlert(fragment, oauth_url, false, true);
                                 }
                             } else if (error != null) {
@@ -3224,7 +3343,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                     }
                 }
             } else if (open_user_id != 0) {
-                TLRPC.User user = resolveLinkUserOrShowError(intentAccount[0], open_user_id);
+                TLGen_User user = resolveLinkUserOrShowError(intentAccount[0], open_user_id);
                 if (user != null) {
                     BaseFragment lastFragment = actionBarLayout.getLastFragment();
                     if (lastFragment != null) {
@@ -3386,9 +3505,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                     fragment = new PrivacyControlActivity(ContactsController.PRIVACY_RULES_TYPE_PHONE);
                 } else if (open_settings == 15) {
 
-                    ConnectionsManager.getInstance(currentAccount).sendRequest(new TL_account.getPassword(), (response, error) -> {
+                    ConnectionsManager.getInstance(currentAccount).sendRequest(new TLMethod_account_getPassword(), (response, error) -> {
                         if (response != null) {
-                            TL_account.Password password = (TL_account.Password) response;
+                            TLGen_account_Password password = (TLGen_account_Password) response;
                             AndroidUtilities.runOnUIThread(() -> {
                                 openEmailSettings(password);
                             });
@@ -3433,7 +3552,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 contactsFragment.setInitialSearchString(callSearchQuery);
                 final boolean videoCall = videoCallUser;
                 contactsFragment.setDelegate((user, param, activity) -> {
-                    final TLRPC.UserFull userFull = MessagesController.getInstance(currentAccount).getUserFull(user.id);
+                    final TLGen_UserFull userFull = MessagesController.getInstance(currentAccount).getUserFull(user.id);
                     VoIPHelper.startCall(user, videoCall, userFull != null && userFull.video_calls_available, LaunchActivity.this, userFull, AccountInstance.getInstance(intentAccount[0]), true);
                 });
                 getActionBarLayout().presentFragment(new INavigationLayout.NavigationParams(contactsFragment).setRemoveLast(actionBarLayout.getLastFragment() instanceof ContactsActivity));
@@ -3449,14 +3568,14 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                     progressDialog.setCanCancel(false);
                     progressDialog.show();
                     byte[] token = Base64.decode(code.substring("tg://login?token=".length()), Base64.URL_SAFE);
-                    TLRPC.TL_auth_acceptLoginToken req = new TLRPC.TL_auth_acceptLoginToken();
+                    TLMethod_auth_acceptLoginToken req = new TLMethod_auth_acceptLoginToken();
                     req.token = token;
                     ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                         try {
                             progressDialog.dismiss();
                         } catch (Exception ignore) {
                         }
-                        if (!(response instanceof TLRPC.TL_authorization)) {
+                        if (!(response instanceof TLGen_Authorization)) {
                             AndroidUtilities.runOnUIThread(() -> AlertsCreator.showSimpleAlert(fragment, LocaleController.getString(R.string.AuthAnotherClient), LocaleController.getString(R.string.ErrorOccurred) + "\n" + error.text));
                         }
                     }));
@@ -3585,7 +3704,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         return pushOpened;
     }
 
-    public void openEmailSettings(TL_account.Password currentPassword) {
+    public void openEmailSettings(TLGen_account_Password currentPassword) {
         final LoginActivity loginActivity = new LoginActivity().changeEmail(() -> {
             Bulletin.LottieLayout layout = new Bulletin.LottieLayout(this, null);
             layout.setAnimation(R.raw.email_check_inbox);
@@ -3743,21 +3862,21 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         }
     }
 
-    private int runCommentRequest(int intentAccount, Runnable dismissLoading, Integer messageId, Integer commentId, Long threadId, Integer taskId, TLRPC.Chat chat) {
+    private int runCommentRequest(int intentAccount, Runnable dismissLoading, Integer messageId, Integer commentId, Long threadId, Integer taskId, TLGen_Chat chat) {
         return runCommentRequest(intentAccount, dismissLoading, messageId, commentId, threadId, taskId, null, chat, null, null, 0, -1);
     }
 
-    private int runCommentRequest(int intentAccount, Runnable dismissLoading, Integer messageId, Integer commentId, Long threadId, Integer taskId, byte[] pollOptionId, TLRPC.Chat chat, Runnable onOpened, String quote, int fromMessageId, int quoteOffset) {
+    private int runCommentRequest(int intentAccount, Runnable dismissLoading, Integer messageId, Integer commentId, Long threadId, Integer taskId, byte[] pollOptionId, TLGen_Chat chat, Runnable onOpened, String quote, int fromMessageId, int quoteOffset) {
         if (chat == null) {
             return 0;
         }
-        TLRPC.TL_messages_getDiscussionMessage req = new TLRPC.TL_messages_getDiscussionMessage();
+        TLMethod_messages_getDiscussionMessage req = new TLMethod_messages_getDiscussionMessage();
         req.peer = MessagesController.getInputPeer(chat);
         req.msg_id = commentId != null ? messageId : (int) (long) threadId;
         return ConnectionsManager.getInstance(intentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
             boolean chatOpened = false;
-            if (response instanceof TLRPC.TL_messages_discussionMessage) {
-                TLRPC.TL_messages_discussionMessage res = (TLRPC.TL_messages_discussionMessage) response;
+            if (response instanceof TLGen_messages_DiscussionMessage) {
+                TLGen_messages_DiscussionMessage res = (TLGen_messages_DiscussionMessage) response;
                 MessagesController.getInstance(intentAccount).putUsers(res.users, false);
                 MessagesController.getInstance(intentAccount).putChats(res.chats, false);
                 ArrayList<MessageObject> arrayList = new ArrayList<>();
@@ -3822,17 +3941,17 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         }));
     }
 
-    private void openTopicRequest(int intentAccount, int topicId, TLRPC.Chat chat, int messageId, TLRPC.TL_forumTopic forumTopic, Runnable whenDone, String quote, Integer taskId, byte[] pollOptionId, int fromMessageId, ArrayList<MessageObject> arrayList, int quoteOffset) {
+    private void openTopicRequest(int intentAccount, int topicId, TLGen_Chat chat, int messageId, TLRPC.TL_forumTopic forumTopic, Runnable whenDone, String quote, Integer taskId, byte[] pollOptionId, int fromMessageId, ArrayList<MessageObject> arrayList, int quoteOffset) {
         if (forumTopic == null) {
             forumTopic = MessagesController.getInstance(intentAccount).getTopicsController().findTopic(chat.id, topicId);
         }
         if (forumTopic == null) {
-            TL_forum.TL_messages_getForumTopicsByID getForumTopicsByID = new TL_forum.TL_messages_getForumTopicsByID();
+            TLMethod_messages_getForumTopicsByID getForumTopicsByID = new TLMethod_messages_getForumTopicsByID();
             getForumTopicsByID.peer = MessagesController.getInstance(currentAccount).getInputPeer(-chat.id);
             getForumTopicsByID.topics.add(topicId);
             ConnectionsManager.getInstance(intentAccount).sendRequest(getForumTopicsByID, (response2, error2) -> AndroidUtilities.runOnUIThread(() -> {
                 if (error2 == null) {
-                    TLRPC.TL_messages_forumTopics topics = (TLRPC.TL_messages_forumTopics) response2;
+                    TLGen_messages_ForumTopics topics = (TLGen_messages_ForumTopics) response2;
                     LongSparseArray<TLRPC.Message> messagesMap = new LongSparseArray<>();
                     for (int i = 0; i < topics.messages.size(); i++) {
                         messagesMap.put(topics.messages.get(i).id, topics.messages.get(i));
@@ -3868,7 +3987,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             if (arrayList.isEmpty()) {
                 TLRPC.Message message = new TLRPC.Message();
                 message.id = 1;
-                message.action = new TLRPC.TL_messageActionChannelMigrateFrom();
+                message.action = new TLGen_MessageAction_messageActionChannelMigrateFrom();
                 arrayList.add(new MessageObject(intentAccount, message, false, false));
             }
             chatActivity.setThreadMessages(arrayList, chat, messageId, forumTopic.read_inbox_max_id, forumTopic.read_outbox_max_id, forumTopic);
@@ -3969,12 +4088,12 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
         String content = readImport(importUri);
         if (content == null) return;
-        final TLRPC.TL_messages_checkHistoryImport req = new TLRPC.TL_messages_checkHistoryImport();
+        final TLMethod_messages_checkHistoryImport req = new TLMethod_messages_checkHistoryImport();
         req.import_head = content;
         requestId[0] = ConnectionsManager.getInstance(intentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
             if (!LaunchActivity.this.isFinishing()) {
                 if (response != null && actionBarLayout != null) {
-                    final TLRPC.TL_messages_historyImportParsed res = (TLRPC.TL_messages_historyImportParsed) response;
+                    final TLGen_messages_HistoryImportParsed res = (TLGen_messages_HistoryImportParsed) response;
                     Bundle args = new Bundle();
                     args.putBoolean("onlySelect", true);
                     args.putString("importTitle", res.title);
@@ -4069,13 +4188,13 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         }
     }
 
-    private void openGroupCall(AccountInstance accountInstance, TLRPC.Chat chat, String hash) {
+    private void openGroupCall(AccountInstance accountInstance, TLGen_Chat chat, String hash) {
         VoIPHelper.startCall(chat, null, hash, false, this, mainFragmentsStack.get(mainFragmentsStack.size() - 1), accountInstance);
     }
 
     public void openMessage(long dialogId, int messageId, String quote, final Browser.Progress progress, int fromMessageId, final int quoteOffset, Integer task_id, byte[] pollOption) {
         if (dialogId < 0) {
-            TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(-dialogId);
+            TLGen_Chat chat = MessagesController.getInstance(currentAccount).getChat(-dialogId);
             if (chat != null && ChatObject.isForum(chat)) {
                 if (progress != null) {
                     progress.init();
@@ -4095,7 +4214,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         if (dialogId >= 0) {
             args.putLong("user_id", dialogId);
         } else {
-            TLRPC.Chat chatLocal = MessagesController.getInstance(currentAccount).getChat(-dialogId);
+            TLGen_Chat chatLocal = MessagesController.getInstance(currentAccount).getChat(-dialogId);
             if (chatLocal != null && chatLocal.forum) {
                 openForumFromLink(dialogId, messageId, quote, task_id, pollOption, () -> {
                     if (progress != null) {
@@ -4121,8 +4240,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                     chatActivity.setHighlightQuote(messageId, quote, quoteOffset);
                 }
                 if (!(AndroidUtilities.isTablet() ? rightActionBarLayout : getActionBarLayout()).presentFragment(chatActivity) && dialogId < 0) {
-                    TLRPC.TL_channels_getChannels req = new TLRPC.TL_channels_getChannels();
-                    TLRPC.TL_inputChannel inputChannel = new TLRPC.TL_inputChannel();
+                    TLMethod_channels_getChannels req = new TLMethod_channels_getChannels();
+                    TLGen_InputChannel_inputChannel inputChannel = new TLGen_InputChannel_inputChannel();
                     inputChannel.channel_id = -dialogId;
                     req.id.add(inputChannel);
                     final int reqId = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
@@ -4130,12 +4249,12 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                             progress.end();
                         }
                         boolean notFound = true;
-                        if (response instanceof TLRPC.TL_messages_chats) {
-                            TLRPC.TL_messages_chats res = (TLRPC.TL_messages_chats) response;
+                        if (response instanceof TLGen_messages_Chats_chats) {
+                            TLGen_messages_Chats_chats res = (TLGen_messages_Chats_chats) response;
                             if (!res.chats.isEmpty()) {
                                 notFound = false;
                                 MessagesController.getInstance(currentAccount).putChats(res.chats, false);
-                                TLRPC.Chat chat = res.chats.get(0);
+                                TLGen_Chat chat = res.chats.get(0);
                                 if (chat != null && chat.forum) {
                                     openForumFromLink(-dialogId, messageId, null, task_id, pollOption, null, 0, -1);
                                 }
@@ -4171,7 +4290,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         }
         final MessagesController messagesController = MessagesController.getInstance(account);
         messagesController.getUserNameResolver().resolve(username, null, peerId -> {
-            final TLRPC.User user = peerId != null && peerId > 0 && peerId != Long.MAX_VALUE ? messagesController.getUser(peerId) : null;
+            final TLGen_User user = peerId != null && peerId > 0 && peerId != Long.MAX_VALUE ? messagesController.getUser(peerId) : null;
             if (user == null || UserObject.isUserSelf(user)) {
                 if (progress != null) {
                     progress.end();
@@ -4196,10 +4315,10 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             progress.init();
         }
         final MessagesController messagesController = MessagesController.getInstance(account);
-        final TLRPC.TL_contacts_importContactToken req = new TLRPC.TL_contacts_importContactToken();
+        final TLMethod_contacts_importContactToken req = new TLMethod_contacts_importContactToken();
         req.token = contactToken;
         ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
-            if (!(response instanceof TLRPC.User)) {
+            if (!(response instanceof TLGen_User)) {
                 if (progress != null) {
                     progress.end();
                 }
@@ -4210,7 +4329,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 }
                 return;
             }
-            final TLRPC.User user = (TLRPC.User) response;
+            final TLGen_User user = (TLGen_User) response;
             messagesController.putUser(user, false);
             if (UserObject.isUserSelf(user)) {
                 if (progress != null) {
@@ -4223,9 +4342,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         }));
     }
 
-    private void importNoPaidMessagesToken(final int account, final TLRPC.User user, final String token, final Browser.Progress progress) {
+    private void importNoPaidMessagesToken(final int account, final TLGen_User user, final String token, final Browser.Progress progress) {
         final MessagesController messagesController = MessagesController.getInstance(account);
-        final TLRPC.TL_contacts_importNoPaidMessagesToken req = new TLRPC.TL_contacts_importNoPaidMessagesToken();
+        final TLMethod_contacts_importNoPaidMessagesToken req = new TLMethod_contacts_importNoPaidMessagesToken();
         req.user_id = messagesController.getInputUser(user);
         req.token = token;
         ConnectionsManager.getInstance(account).sendRequestTyped(req, AndroidUtilities::runOnUIThread, (res, err) -> {
@@ -4246,7 +4365,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         args.putLong("user_id", userId);
         final ChatActivity chatActivity = new ChatActivity(args);
         presentFragment(chatActivity);
-        final TLRPC.User user = MessagesController.getInstance(account).getUser(userId); // the link's account
+        final TLGen_User user = MessagesController.getInstance(account).getUser(userId); // the link's account
         AndroidUtilities.runOnUIThread(() -> {
             if (error != null) {
                 // e.g. a temporary code that has already expired
@@ -4281,7 +4400,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         final String unsupportedUrl,
         final String code,
         final String loginToken,
-        final TLRPC.TL_wallPaper wallPaper,
+        final TLGen_WallPaper_wallPaper wallPaper,
         final String inputInvoiceSlug,
         final String uniqueGiftSlug,
         final String theme,
@@ -4361,11 +4480,11 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         Runnable cancelRunnable = null;
 
         if (contactToken != null) {
-            TLRPC.TL_contacts_importContactToken req = new TLRPC.TL_contacts_importContactToken();
+            TLMethod_contacts_importContactToken req = new TLMethod_contacts_importContactToken();
             req.token = contactToken;
             requestId[0] = ConnectionsManager.getInstance(intentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
-                if (response instanceof TLRPC.User) {
-                    TLRPC.User user = (TLRPC.User) response;
+                if (response instanceof TLGen_User) {
+                    TLGen_User user = (TLGen_User) response;
                     MessagesController.getInstance(intentAccount).putUser(user, false);
                     Bundle args = new Bundle();
                     args.putLong("user_id", user.id);
@@ -4382,24 +4501,24 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 }
             }));
         } else if (folderSlug != null) {
-            TL_chatlists.TL_chatlists_checkChatlistInvite req = new TL_chatlists.TL_chatlists_checkChatlistInvite();
+            TLMethod_chatlists_checkChatlistInvite req = new TLMethod_chatlists_checkChatlistInvite();
             req.slug = folderSlug;
             requestId[0] = ConnectionsManager.getInstance(intentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                 BaseFragment fragment = mainFragmentsStack.get(mainFragmentsStack.size() - 1);
-                if (response instanceof TL_chatlists.chatlist_ChatlistInvite) {
-                    TL_chatlists.chatlist_ChatlistInvite inv = (TL_chatlists.chatlist_ChatlistInvite) response;
-                    ArrayList<TLRPC.Chat> chats = null;
-                    ArrayList<TLRPC.User> users = null;
-                    if (inv instanceof TL_chatlists.TL_chatlists_chatlistInvite) {
-                        chats = ((TL_chatlists.TL_chatlists_chatlistInvite) inv).chats;
-                        users = ((TL_chatlists.TL_chatlists_chatlistInvite) inv).users;
-                    } else if (inv instanceof TL_chatlists.TL_chatlists_chatlistInviteAlready) {
-                        chats = ((TL_chatlists.TL_chatlists_chatlistInviteAlready) inv).chats;
-                        users = ((TL_chatlists.TL_chatlists_chatlistInviteAlready) inv).users;
+                if (response instanceof TLGen_chatlists_ChatlistInvite) {
+                    TLGen_chatlists_ChatlistInvite inv = (TLGen_chatlists_ChatlistInvite) response;
+                    ArrayList<TLGen_Chat> chats = null;
+                    ArrayList<TLGen_User> users = null;
+                    if (inv instanceof TLGen_chatlists_ChatlistInvite_chatlistInvite) {
+                        chats = ((TLGen_chatlists_ChatlistInvite_chatlistInvite) inv).chats;
+                        users = ((TLGen_chatlists_ChatlistInvite_chatlistInvite) inv).users;
+                    } else if (inv instanceof TLGen_chatlists_ChatlistInvite_chatlistInviteAlready) {
+                        chats = ((TLGen_chatlists_ChatlistInvite_chatlistInviteAlready) inv).chats;
+                        users = ((TLGen_chatlists_ChatlistInvite_chatlistInviteAlready) inv).users;
                     }
                     MessagesController.getInstance(intentAccount).putChats(chats, false);
                     MessagesController.getInstance(intentAccount).putUsers(users, false);
-                    if (!(inv instanceof TL_chatlists.TL_chatlists_chatlistInvite && ((TL_chatlists.TL_chatlists_chatlistInvite) inv).peers.isEmpty())) {
+                    if (!(inv instanceof TLGen_chatlists_ChatlistInvite_chatlistInvite && ((TLGen_chatlists_ChatlistInvite_chatlistInvite) inv).peers.isEmpty())) {
                         final FolderBottomSheet sheet = new FolderBottomSheet(fragment, folderSlug, inv);
                         if (fragment != null) {
                             fragment.showDialog(sheet);
@@ -4455,7 +4574,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 }
             });
         } else if (uniqueGiftSlug != null) {
-            TL_stars.getUniqueStarGift req = new TL_stars.getUniqueStarGift();
+            TLMethod_payments_getUniqueStarGift req = new TLMethod_payments_getUniqueStarGift();
             req.slug = uniqueGiftSlug;
             requestId[0] = ConnectionsManager.getInstance(intentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                 if (error != null) {
@@ -4470,8 +4589,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                             .createSimpleBulletin(R.raw.error, LocaleController.getString(R.string.UniqueGiftNotFound))
                             .show();
                     }
-                } else if (response instanceof TL_stars.TL_payments_uniqueStarGift) {
-                    final TL_stars.TL_payments_uniqueStarGift r = (TL_stars.TL_payments_uniqueStarGift) response;
+                } else if (response instanceof TLGen_payments_UniqueStarGift) {
+                    final TLGen_payments_UniqueStarGift r = (TLGen_payments_UniqueStarGift) response;
                     MessagesController.getInstance(currentAccount).putUsers(r.users, false);
                     MessagesController.getInstance(currentAccount).putChats(r.chats, false);
                     BaseFragment lastFragment = getSafeLastFragment();
@@ -4497,8 +4616,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 }
             }));
         } else if (inputInvoiceSlug != null) {
-            TLRPC.TL_payments_getPaymentForm req = new TLRPC.TL_payments_getPaymentForm();
-            TLRPC.TL_inputInvoiceSlug invoiceSlug = new TLRPC.TL_inputInvoiceSlug();
+            TLMethod_payments_getPaymentForm req = new TLMethod_payments_getPaymentForm();
+            TLGen_InputInvoice_inputInvoiceSlug invoiceSlug = new TLGen_InputInvoice_inputInvoiceSlug();
             invoiceSlug.slug = inputInvoiceSlug;
             req.invoice = invoiceSlug;
             requestId[0] = ConnectionsManager.getInstance(intentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
@@ -4510,10 +4629,10 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                     }
                 } else if (!LaunchActivity.this.isFinishing()) {
                     PaymentFormActivity paymentFormActivity = null;
-                    if (response instanceof TLRPC.TL_payments_paymentFormStars) {
+                    if (response instanceof TLGen_payments_PaymentForm_paymentFormStars) {
                         Runnable callback = navigateToPremiumGiftCallback;
                         navigateToPremiumGiftCallback = null;
-                        StarsController.getInstance(currentAccount).openPaymentForm(null, invoiceSlug, (TLRPC.TL_payments_paymentFormStars) response, () -> {
+                        StarsController.getInstance(currentAccount).openPaymentForm(null, invoiceSlug, (TLGen_payments_PaymentForm_paymentFormStars) response, () -> {
                             try {
                                 dismissLoading.run();
                             } catch (Exception e) {
@@ -4525,12 +4644,12 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                             }
                         });
                         return;
-                    } else if (response instanceof TLRPC.PaymentForm) {
-                        TLRPC.PaymentForm form = (TLRPC.PaymentForm) response;
+                    } else if (response instanceof TLGen_payments_PaymentForm) {
+                        TLGen_payments_PaymentForm form = (TLGen_payments_PaymentForm) response;
                         MessagesController.getInstance(intentAccount).putUsers(form.users, false);
                         paymentFormActivity = new PaymentFormActivity(form, inputInvoiceSlug, getActionBarLayout().getLastFragment());
-                    } else if (response instanceof TLRPC.PaymentReceipt) {
-                        paymentFormActivity = new PaymentFormActivity((TLRPC.PaymentReceipt) response);
+                    } else if (response instanceof TLGen_payments_PaymentReceipt) {
+                        paymentFormActivity = new PaymentFormActivity((TLGen_payments_PaymentReceipt) response);
                     }
 
                     if (paymentFormActivity != null) {
@@ -4662,30 +4781,30 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                         });
                     } else if (peerId != null && actionBarLayout != null && (game == null && voicechat == null || game != null && peerId > 0 || voicechat != null && peerId > 0 || videochat && peerId < 0 || livestream != null && peerId < 0)) {
                         if (!TextUtils.isEmpty(botAppMaybe)) {
-                            final TLRPC.User user = MessagesController.getInstance(intentAccount).getUser(peerId);
+                            final TLGen_User user = MessagesController.getInstance(intentAccount).getUser(peerId);
                             if (user != null && user.bot) {
                                 if (user.bot_attach_menu && !MediaDataController.getInstance(intentAccount).botInAttachMenu(user.id)) {
-                                    final TLRPC.TL_messages_getAttachMenuBot getAttachMenuBot = new TLRPC.TL_messages_getAttachMenuBot();
+                                    final TLMethod_messages_getAttachMenuBot getAttachMenuBot = new TLMethod_messages_getAttachMenuBot();
                                     getAttachMenuBot.bot = MessagesController.getInstance(intentAccount).getInputUser(peerId);
                                     ConnectionsManager.getInstance(intentAccount).sendRequest(getAttachMenuBot, (response1, error1) -> AndroidUtilities.runOnUIThread(() -> {
                                         if (error1 != null) {
                                             AndroidUtilities.runOnUIThread(() -> runLinkRequest(intentAccount, username, group, sticker, emoji, botUser, botChat, botChannel, botChatAdminParams, message, contactToken, folderSlug, text, hasUrl, messageId, channelId, threadId, commentId, game, auth, lang, unsupportedUrl, code, loginToken, wallPaper, inputInvoiceSlug, uniqueGiftSlug, theme, voicechat, videochat, livestream, state, videoTimestamp, setAsAttachBot, attachMenuBotToOpen, attachMenuBotChoose, null, null, progress, forceNotInternalForApps, storyId, liveStory, storyAlbumId, giftCollectionId, auctionSlug, stargiftPreviewSlug, isBoost, chatLinkSlug, botCompact, botFullscreen, openedTelegram, openProfile, forceRequest, referrer, taskId, openDirect, pollOptionId));
-                                        } else if (response1 instanceof TLRPC.TL_attachMenuBotsBot) {
-                                            TLRPC.TL_attachMenuBotsBot bot = (TLRPC.TL_attachMenuBotsBot) response1;
-                                            TLRPC.TL_attachMenuBot attachBot = bot.bot;
+                                        } else if (response1 instanceof TLGen_AttachMenuBotsBot) {
+                                            TLGen_AttachMenuBotsBot bot = (TLGen_AttachMenuBotsBot) response1;
+                                            TLGen_AttachMenuBot attachBot = bot.bot;
                                             final boolean botAttachable = attachBot != null && (attachBot.show_in_side_menu || attachBot.show_in_attach_menu);
                                             if ((attachBot.inactive || attachBot.side_menu_disclaimer_needed) && botAttachable) {
                                                 WebAppDisclaimerAlert.show(this, (allowSendMessage) -> {
                                                     attachBot.inactive = false;
                                                     attachBot.request_write_access = false;
 
-                                                    TLRPC.TL_messages_toggleBotInAttachMenu botRequest = new TLRPC.TL_messages_toggleBotInAttachMenu();
+                                                    TLMethod_messages_toggleBotInAttachMenu botRequest = new TLMethod_messages_toggleBotInAttachMenu();
                                                     botRequest.bot = MessagesController.getInstance(intentAccount).getInputUser(peerId);
                                                     botRequest.enabled = true;
                                                     botRequest.write_allowed = true;
 
                                                     ConnectionsManager.getInstance(intentAccount).sendRequest(botRequest, (response2, error2) -> AndroidUtilities.runOnUIThread(() -> {
-                                                        if (response2 instanceof TLRPC.TL_boolTrue) {
+                                                        if (TLGen_Bool.boolTrue.is(response2)) {
                                                             MediaDataController.getInstance(intentAccount).loadAttachMenuBots(false, true, null);
                                                         }
                                                     }), ConnectionsManager.RequestFlagInvokeAfter | ConnectionsManager.RequestFlagFailOnServerErrors);
@@ -4699,12 +4818,12 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                                     attachBot.inactive = false;
                                                     attachBot.request_write_access = !allowWrite.get();
 
-                                                    TLRPC.TL_messages_toggleBotInAttachMenu botRequest = new TLRPC.TL_messages_toggleBotInAttachMenu();
+                                                    TLMethod_messages_toggleBotInAttachMenu botRequest = new TLMethod_messages_toggleBotInAttachMenu();
                                                     botRequest.bot = MessagesController.getInstance(intentAccount).getInputUser(peerId);
                                                     botRequest.write_allowed = allowWrite.get();
 
                                                     ConnectionsManager.getInstance(intentAccount).sendRequest(botRequest, (response2, error2) -> AndroidUtilities.runOnUIThread(() -> {
-                                                        if (response2 instanceof TLRPC.TL_boolTrue) {
+                                                        if (TLGen_Bool.boolTrue.is(response2)) {
                                                             MediaDataController.getInstance(intentAccount).loadAttachMenuBots(false, true, null);
                                                         }
                                                     }), ConnectionsManager.RequestFlagInvokeAfter | ConnectionsManager.RequestFlagFailOnServerErrors);
@@ -4723,7 +4842,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                         }
 
                         if (isBoost) {
-                            TLRPC.Chat chat = MessagesController.getInstance(intentAccount).getChat(-peerId);
+                            TLGen_Chat chat = MessagesController.getInstance(intentAccount).getChat(-peerId);
                             if (ChatObject.isBoostSupported(chat)) {
                                 processBoostDialog(peerId, dismissLoading, progress);
                                 return;
@@ -4731,12 +4850,12 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                         }
 
                         if (botAppStartParam != null) {
-                            TLRPC.User user = MessagesController.getInstance(intentAccount).getUser(peerId);
+                            TLGen_User user = MessagesController.getInstance(intentAccount).getUser(peerId);
                             if (user != null && user.bot) {
                                 MessagesController.getInstance(intentAccount).openApp(null, user, botAppStartParam, 0, progress, botCompact, botFullscreen);
                             }
                         } else if (setAsAttachBot != null && attachMenuBotToOpen == null) {
-                            TLRPC.User user = MessagesController.getInstance(intentAccount).getUser(peerId);
+                            TLGen_User user = MessagesController.getInstance(intentAccount).getUser(peerId);
                             if (user != null && user.bot) {
                                 if (user.bot_attach_menu) {
                                     processAttachMenuBot(intentAccount, peerId, attachMenuBotChoose, user, setAsAttachBot, botAppStartParam);
@@ -4747,7 +4866,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                 BulletinFactory.of(mainFragmentsStack.get(mainFragmentsStack.size() - 1)).createErrorBulletin(LocaleController.getString(R.string.BotSetAttachLinkNotBot)).show();
                             }
                         } else if (messageId != null && (commentId != null || threadId != null) && peerId < 0) {
-                            TLRPC.Chat chat = MessagesController.getInstance(intentAccount).getChat(-peerId);
+                            TLGen_Chat chat = MessagesController.getInstance(intentAccount).getChat(-peerId);
                             requestId[0] = runCommentRequest(intentAccount, dismissLoading, messageId, commentId, threadId, null, chat);
                             if (requestId[0] != 0) {
                                 hideProgressDialog = false;
@@ -4760,11 +4879,11 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                             args.putString("selectAlertString", LocaleController.getString(R.string.SendGameToText));
                             args.putString("selectAlertStringGroup", LocaleController.getString(R.string.SendGameToGroupText));
                             DialogsActivity fragment = new DialogsActivity(args);
-                            TLRPC.User user = MessagesController.getInstance(intentAccount).getUser(peerId);
+                            TLGen_User user = MessagesController.getInstance(intentAccount).getUser(peerId);
                             fragment.setDelegate((fragment1, dids, message1, param, notify, scheduleDate, scheduleRepeatPeriod, topicsFragment) -> {
                                 long did = dids.get(0).dialogId;
                                 TLRPC.TL_inputMediaGame inputMediaGame = new TLRPC.TL_inputMediaGame();
-                                inputMediaGame.id = new TLRPC.TL_inputGameShortName();
+                                inputMediaGame.id = new TLGen_InputGame_inputGameShortName();
                                 inputMediaGame.id.short_name = game;
                                 inputMediaGame.id.bot_id = MessagesController.getInstance(intentAccount).getInputUser(user);
                                 SendMessagesHelper.getInstance(intentAccount).sendGame(MessagesController.getInstance(intentAccount).getInputPeer(did), inputMediaGame, 0, 0);
@@ -4810,7 +4929,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                 rightActionBarLayout.rebuildFragments(INavigationLayout.REBUILD_FLAG_REBUILD_LAST);
                             }
                         } else if (botChat != null || botChannel != null) {
-                            final TLRPC.User user = MessagesController.getInstance(intentAccount).getUser(peerId);
+                            final TLGen_User user = MessagesController.getInstance(intentAccount).getUser(peerId);
                             if (user == null || user.bot && user.bot_nochats) {
                                 try {
                                     if (!mainFragmentsStack.isEmpty()) {
@@ -4834,7 +4953,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                             fragment.setDelegate((fragment12, dids, message1, param, notify, scheduleDate, scheduleRepeatPeriod, topicsFragment) -> {
                                 long did = dids.get(0).dialogId;
 
-                                TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(-did);
+                                TLGen_Chat chat = MessagesController.getInstance(currentAccount).getChat(-did);
                                 if (chat != null && (chat.creator || chat.admin_rights != null && chat.admin_rights.add_admins)) {
                                     MessagesController.getInstance(intentAccount).checkIsInChat(false, chat, user, (isInChatAlready, currentRights, currentRank) -> AndroidUtilities.runOnUIThread(() -> {
                                         TLRPC.TL_chatAdminRights requestingRights = null;
@@ -4934,7 +5053,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                                 }
 
                                                 @Override
-                                                public void didChangeOwner(TLRPC.User user) {
+                                                public void didChangeOwner(TLGen_User user) {
                                                 }
                                             });
                                             getActionBarLayout().presentFragment(editRightsActivity, false);
@@ -4965,22 +5084,22 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                             long dialog_id;
                             boolean isBot = false;
                             final Bundle args = new Bundle();
-                            final TLRPC.User user = MessagesController.getInstance(intentAccount).getUser(peerId);
+                            final TLGen_User user = MessagesController.getInstance(intentAccount).getUser(peerId);
                             if (peerId < 0) {
-                                final TLRPC.Chat chat = MessagesController.getInstance(intentAccount).getChat(-peerId);
+                                final TLGen_Chat chat = MessagesController.getInstance(intentAccount).getChat(-peerId);
                                 if (openDirect && chat.linked_monoforum_id != 0) {
-                                    final TLRPC.Chat directChat = MessagesController.getInstance(intentAccount).getChat(chat.linked_monoforum_id);
+                                    final TLGen_Chat directChat = MessagesController.getInstance(intentAccount).getChat(chat.linked_monoforum_id);
                                     if (directChat == null) {
-                                        final TLRPC.TL_channels_getFullChannel req = new TLRPC.TL_channels_getFullChannel();
+                                        final TLMethod_channels_getFullChannel req = new TLMethod_channels_getFullChannel();
                                         req.channel = MessagesController.getInputChannel(chat);
                                         ConnectionsManager.getInstance(intentAccount).sendRequest(req, (res3, err) -> AndroidUtilities.runOnUIThread(() -> {
-                                            if (res3 instanceof TLRPC.TL_messages_chatFull) {
-                                                final TLRPC.TL_messages_chatFull r = (TLRPC.TL_messages_chatFull) res3;
+                                            if (res3 instanceof TLGen_messages_ChatFull) {
+                                                final TLGen_messages_ChatFull r = (TLGen_messages_ChatFull) res3;
                                                 MessagesController.getInstance(intentAccount).putUsers(r.users, false);
                                                 MessagesController.getInstance(intentAccount).putChats(r.chats, false);
                                                 MessagesStorage.getInstance(intentAccount).putUsersAndChats(r.users, r.chats, false, true);
 
-                                                final TLRPC.Chat directChat2 = MessagesController.getInstance(intentAccount).getChat(chat.linked_monoforum_id);
+                                                final TLGen_Chat directChat2 = MessagesController.getInstance(intentAccount).getChat(chat.linked_monoforum_id);
                                                 if (directChat2 == null) {
                                                     try {
                                                         dismissLoading.run();
@@ -5062,7 +5181,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                 } else if (attachMenuBotToOpen != null && sameDialogId) {
                                     ((ChatActivity) lastFragment).openAttachBotLayout(attachMenuBotToOpen);
                                 } else {
-                                    TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(-dialog_id);
+                                    TLGen_Chat chat = MessagesController.getInstance(currentAccount).getChat(-dialog_id);
                                     if (openProfile || giftCollectionId > 0) {
                                         try {
                                             dismissLoading.run();
@@ -5157,7 +5276,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                                             if (cachedCall != null) {
                                                                 VoIPHelper.startCall(accountInstance.getMessagesController().getChat(-dialog_id), accountInstance.getMessagesController().getInputPeer(dialog_id), null, false, cachedCall == null || !cachedCall.call.rtmp_stream, LaunchActivity.this, voipLastFragment, accountInstance);
                                                             } else {
-                                                                TLRPC.ChatFull chatFull = accountInstance.getMessagesController().getChatFull(-dialog_id);
+                                                                TLGen_ChatFull chatFull = accountInstance.getMessagesController().getChatFull(-dialog_id);
                                                                 if (chatFull != null) {
                                                                     if (chatFull.call == null) {
                                                                         if (voipLastFragment.getParentActivity() != null) {
@@ -5223,16 +5342,16 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             });
         } else if (group != null) {
             if (state == 0 || state == 3) {
-                final TLRPC.TL_messages_checkChatInvite req = new TLRPC.TL_messages_checkChatInvite();
+                final TLMethod_messages_checkChatInvite req = new TLMethod_messages_checkChatInvite();
                 req.hash = group;
                 requestId[0] = ConnectionsManager.getInstance(intentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                     if (!LaunchActivity.this.isFinishing()) {
                         boolean hideProgressDialog = true;
                         if (error == null && actionBarLayout != null) {
-                            TLRPC.ChatInvite invite = (TLRPC.ChatInvite) response;
-                            if (invite.chat != null && (!ChatObject.isLeftFromChat(invite.chat) || !invite.chat.kicked && (ChatObject.isPublic(invite.chat) || invite instanceof TLRPC.TL_chatInvitePeek || invite.chat.has_geo))) {
+                            TLGen_ChatInvite invite = (TLGen_ChatInvite) response;
+                            if (invite.chat != null && (!ChatObject.isLeftFromChat(invite.chat) || !invite.chat.kicked && (ChatObject.isPublic(invite.chat) || invite instanceof TLGen_ChatInvite_chatInvitePeek || invite.chat.has_geo))) {
                                 MessagesController.getInstance(intentAccount).putChat(invite.chat, false);
-                                ArrayList<TLRPC.Chat> chats = new ArrayList<>();
+                                ArrayList<TLGen_Chat> chats = new ArrayList<>();
                                 chats.add(invite.chat);
                                 MessagesStorage.getInstance(intentAccount).putUsersAndChats(null, chats, false, true);
                                 Bundle args = new Bundle();
@@ -5257,7 +5376,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                                     return;
                                                 }
                                                 ChatActivity fragment = new ChatActivity(args);
-                                                if (invite instanceof TLRPC.TL_chatInvitePeek) {
+                                                if (invite instanceof TLGen_ChatInvite_chatInvitePeek) {
                                                     fragment.setChatInvite(invite);
                                                 }
                                                 getActionBarLayout().presentFragment(fragment);
@@ -5291,7 +5410,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                             BaseFragment chatActivity = ChatActivity.of(dialogId);
                                             lastFragment.presentFragment(chatActivity);
 
-                                            TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(-dialogId);
+                                            TLGen_Chat chat = MessagesController.getInstance(currentAccount).getChat(-dialogId);
                                             if (chat != null) {
                                                 AndroidUtilities.runOnUIThread(() -> {
                                                     BulletinFactory.of(chatActivity).createSimpleBulletin(R.raw.stars_send, LocaleController.getString(R.string.StarsSubscriptionCompleted), AndroidUtilities.replaceTags(formatPluralString("StarsSubscriptionCompletedText", (int) stars, chat.title))).show(true);
@@ -5331,15 +5450,15 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                     }
                 }), ConnectionsManager.RequestFlagFailOnServerErrors);
             } else if (state == 1) {
-                TLRPC.TL_messages_importChatInvite req = new TLRPC.TL_messages_importChatInvite();
+                TLMethod_messages_importChatInvite req = new TLMethod_messages_importChatInvite();
                 req.hash = group;
                 ConnectionsManager.getInstance(intentAccount).sendRequestTyped(req, null, (response, error) -> {
-                    final TLRPC.Updates updates;
-                    if (response instanceof TLRPC.TL_chatInviteJoinResultOk) {
-                        updates = ((TLRPC.TL_chatInviteJoinResultOk) response).updates;
+                    final TLGen_Updates updates;
+                    if (response instanceof TLGen_messages_ChatInviteJoinResult_chatInviteJoinResultOk) {
+                        updates = ((TLGen_messages_ChatInviteJoinResult_chatInviteJoinResultOk) response).updates;
                         MessagesController.getInstance(currentAccount).processUpdates(updates, false);
-                    } else if (response instanceof TLRPC.TL_chatInviteJoinResultWebView) {
-                        TLRPC.TL_chatInviteJoinResultWebView resultWebView = (TLRPC.TL_chatInviteJoinResultWebView) response;
+                    } else if (response instanceof TLGen_messages_ChatInviteJoinResult_chatInviteJoinResultWebView) {
+                        TLGen_messages_ChatInviteJoinResult_chatInviteJoinResultWebView resultWebView = (TLGen_messages_ChatInviteJoinResult_chatInviteJoinResultWebView) response;
                         AndroidUtilities.runOnUIThread(() -> {
                             MessagesController.getInstance(currentAccount).putUsers(resultWebView.users, false);
                             BotGuardHelper.getInstance(currentAccount).openGuardBotWebApp(resultWebView.bot_id,
@@ -5360,7 +5479,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                             if (error == null) {
                                 if (actionBarLayout != null) {
                                     if (updates != null && !updates.chats.isEmpty()) {
-                                        TLRPC.Chat chat = updates.chats.get(0);
+                                        TLGen_Chat chat = updates.chats.get(0);
                                         chat.left = false;
                                         chat.kicked = false;
                                         MessagesController.getInstance(intentAccount).putUsers(updates.users, false);
@@ -5393,16 +5512,16 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             }
         } else if (sticker != null) {
             if (!mainFragmentsStack.isEmpty()) {
-                TLRPC.InputStickerSet input;
+                TLGen_InputStickerSet input;
                 if ("emoji".equals(sticker)) {
-                    input = new TLRPC.TL_inputStickerSetAnimatedEmoji();
+                    input = new TLGen_InputStickerSet_inputStickerSetAnimatedEmoji();
                 } else if (sticker.startsWith("dice/")) {
-                    TLRPC.TL_inputStickerSetDice stickerset = new TLRPC.TL_inputStickerSetDice();
+                    TLGen_InputStickerSet_inputStickerSetDice stickerset = new TLGen_InputStickerSet_inputStickerSetDice();
                     stickerset.emoticon = StrUtil.subAfter(sticker, "dice/", true);
                     input = stickerset;
                 } else {
-                    TLRPC.TL_inputStickerSetShortName stickerset = new TLRPC.TL_inputStickerSetShortName();
-                    stickerset.short_name = sticker != null ? sticker : emoji;
+                    TLGen_InputStickerSet_inputStickerSetShortName stickerset = new TLGen_InputStickerSet_inputStickerSetShortName();
+                    stickerset.short_name = sticker;
                     input = stickerset;
                 }
                 BaseFragment fragment = mainFragmentsStack.get(mainFragmentsStack.size() - 1);
@@ -5420,9 +5539,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             return;
         } else if (emoji != null) {
             if (!mainFragmentsStack.isEmpty()) {
-                TLRPC.TL_inputStickerSetShortName stickerset = new TLRPC.TL_inputStickerSetShortName();
+                TLGen_InputStickerSet_inputStickerSetShortName stickerset = new TLGen_InputStickerSet_inputStickerSetShortName();
                 stickerset.short_name = sticker != null ? sticker : emoji;
-                ArrayList<TLRPC.InputStickerSet> sets = new ArrayList<>(1);
+                ArrayList<TLGen_InputStickerSet> sets = new ArrayList<>(1);
                 sets.add(stickerset);
                 BaseFragment fragment = mainFragmentsStack.get(mainFragmentsStack.size() - 1);
                 EmojiPacksAlert alert;
@@ -5469,14 +5588,14 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             final String payload = auth.get("payload");
             final String nonce = auth.get("nonce");
             final String callbackUrl = auth.get("callback_url");
-            final TL_account.getAuthorizationForm req = new TL_account.getAuthorizationForm();
+            final TLMethod_account_getAuthorizationForm req = new TLMethod_account_getAuthorizationForm();
             req.bot_id = bot_id;
             req.scope = auth.get("scope");
             req.public_key = auth.get("public_key");
             requestId[0] = ConnectionsManager.getInstance(intentAccount).sendRequest(req, (response, error) -> {
-                final TL_account.authorizationForm authorizationForm = (TL_account.authorizationForm) response;
+                final TLGen_account_AuthorizationForm authorizationForm = (TLGen_account_AuthorizationForm) response;
                 if (authorizationForm != null) {
-                    TL_account.getPassword req2 = new TL_account.getPassword();
+                    TLMethod_account_getPassword req2 = new TLMethod_account_getPassword();
                     requestId[0] = ConnectionsManager.getInstance(intentAccount).sendRequest(req2, (response1, error1) -> AndroidUtilities.runOnUIThread(() -> {
                         try {
                             dismissLoading.run();
@@ -5484,7 +5603,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                             FileLog.e(e);
                         }
                         if (response1 != null) {
-                            TL_account.Password accountPassword = (TL_account.Password) response1;
+                            TLGen_account_Password accountPassword = (TLGen_account_Password) response1;
                             MessagesController.getInstance(intentAccount).putUsers(authorizationForm.users, false);
                             presentFragment(new PassportActivity(PassportActivity.TYPE_PASSWORD, req.bot_id, req.scope, req.public_key, payload, nonce, callbackUrl, authorizationForm, accountPassword));
                         }
@@ -5505,7 +5624,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 }
             });
         } else if (unsupportedUrl != null) {
-            TLRPC.TL_help_getDeepLinkInfo req = new TLRPC.TL_help_getDeepLinkInfo();
+            TLMethod_help_getDeepLinkInfo req = new TLMethod_help_getDeepLinkInfo();
             req.path = unsupportedUrl;
             requestId[0] = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                 try {
@@ -5514,13 +5633,13 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                     FileLog.e(e);
                 }
 
-                if (response instanceof TLRPC.TL_help_deepLinkInfo) {
-                    TLRPC.TL_help_deepLinkInfo res = (TLRPC.TL_help_deepLinkInfo) response;
+                if (response instanceof TLGen_help_DeepLinkInfo_deepLinkInfo) {
+                    TLGen_help_DeepLinkInfo_deepLinkInfo res = (TLGen_help_DeepLinkInfo_deepLinkInfo) response;
                     AlertsCreator.showUpdateAppAlert(LaunchActivity.this, res.message, res.update_app);
                 }
             }));
         } else if (lang != null) {
-            TLRPC.TL_langpack_getLanguage req = new TLRPC.TL_langpack_getLanguage();
+            TLMethod_langpack_getLanguage req = new TLMethod_langpack_getLanguage();
             req.lang_code = lang;
             req.lang_pack = "android";
             requestId[0] = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
@@ -5529,9 +5648,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 } catch (Exception e) {
                     FileLog.e(e);
                 }
-                if (response instanceof TLRPC.TL_langPackLanguage) {
-                    TLRPC.TL_langPackLanguage res = (TLRPC.TL_langPackLanguage) response;
-                    AlertsCreator.createLanguageAlert(LaunchActivity.this, res).show();
+                if (response instanceof TLGen_LangPackLanguage) {
+                    TLGen_LangPackLanguage res = (TLGen_LangPackLanguage) response;
+                    showAlertDialog(AlertsCreator.createLanguageAlert(LaunchActivity.this, res, null));
                 } else if (error != null) {
                     if ("LANG_CODE_NOT_SUPPORTED".equals(error.text)) {
                         showAlertDialog(AlertsCreator.createSimpleAlert(LaunchActivity.this, LocaleController.getString(R.string.LanguageUnsupportedError)));
@@ -5558,8 +5677,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 }
             }
             if (!ok) {
-                TL_account.getWallPaper req = new TL_account.getWallPaper();
-                TLRPC.TL_inputWallPaperSlug inputWallPaperSlug = new TLRPC.TL_inputWallPaperSlug();
+                TLMethod_account_getWallPaper req = new TLMethod_account_getWallPaper();
+                TLGen_InputWallPaper_inputWallPaperSlug inputWallPaperSlug = new TLGen_InputWallPaper_inputWallPaperSlug();
                 inputWallPaperSlug.slug = wallPaper.slug;
                 req.wallpaper = inputWallPaperSlug;
                 requestId[0] = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
@@ -5568,8 +5687,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                     } catch (Exception e) {
                         FileLog.e(e);
                     }
-                    if (response instanceof TLRPC.TL_wallPaper) {
-                        TLRPC.TL_wallPaper res = (TLRPC.TL_wallPaper) response;
+                    if (response instanceof TLGen_WallPaper_wallPaper) {
+                        TLGen_WallPaper_wallPaper res = (TLGen_WallPaper_wallPaper) response;
                         Object object;
                         if (res.pattern) {
                             WallpapersListActivity.ColorWallpaper colorWallpaper = new WallpapersListActivity.ColorWallpaper(res.slug, wallPaper.settings.background_color, wallPaper.settings.second_background_color, wallPaper.settings.third_background_color, wallPaper.settings.fourth_background_color, AndroidUtilities.getWallpaperRotation(wallPaper.settings.rotation, false), wallPaper.settings.intensity / 100.0f, wallPaper.settings.motion, null);
@@ -5599,16 +5718,16 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                     progress.end();
                 }
             };
-            TL_account.getTheme req = new TL_account.getTheme();
+            TLMethod_account_getTheme req = new TLMethod_account_getTheme();
             req.format = "android";
-            TLRPC.TL_inputThemeSlug inputThemeSlug = new TLRPC.TL_inputThemeSlug();
+            TLGen_InputTheme_inputThemeSlug inputThemeSlug = new TLGen_InputTheme_inputThemeSlug();
             inputThemeSlug.slug = theme;
             req.theme = inputThemeSlug;
             requestId[0] = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                 int notFound = 2;
                 if (response instanceof TLRPC.TL_theme) {
                     TLRPC.TL_theme t = (TLRPC.TL_theme) response;
-                    TLRPC.ThemeSettings settings = null;
+                    TLGen_ThemeSettings settings = null;
                     if (t.settings.size() > 0) {
                         settings = t.settings.get(0);
                     }
@@ -5616,9 +5735,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                         String key = Theme.getBaseThemeKey(settings);
                         Theme.ThemeInfo info = Theme.getTheme(key);
                         if (info != null) {
-                            TLRPC.TL_wallPaper object;
-                            if (settings.wallpaper instanceof TLRPC.TL_wallPaper) {
-                                object = (TLRPC.TL_wallPaper) settings.wallpaper;
+                            TLGen_WallPaper_wallPaper object;
+                            if (settings.wallpaper instanceof TLGen_WallPaper_wallPaper) {
+                                object = (TLGen_WallPaper_wallPaper) settings.wallpaper;
                                 File path = FileLoader.getInstance(currentAccount).getPathToAttach(object.document, true);
                                 if (!path.exists()) {
                                     loadingThemeProgressDialog = progressDialog;
@@ -5671,18 +5790,18 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             }));
         } else if (channelId != null && (messageId != null || isBoost)) {
             if (threadId != null) {
-                TLRPC.Chat chat = MessagesController.getInstance(intentAccount).getChat(channelId);
+                TLGen_Chat chat = MessagesController.getInstance(intentAccount).getChat(channelId);
                 if (chat != null) {
                     requestId[0] = runCommentRequest(intentAccount, dismissLoading, messageId, commentId, threadId, taskId, chat);
                 } else {
-                    TLRPC.TL_channels_getChannels req = new TLRPC.TL_channels_getChannels();
-                    TLRPC.TL_inputChannel inputChannel = new TLRPC.TL_inputChannel();
+                    TLMethod_channels_getChannels req = new TLMethod_channels_getChannels();
+                    TLGen_InputChannel_inputChannel inputChannel = new TLGen_InputChannel_inputChannel();
                     inputChannel.channel_id = channelId;
                     req.id.add(inputChannel);
                     requestId[0] = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                         boolean notFound = true;
-                        if (response instanceof TLRPC.TL_messages_chats) {
-                            TLRPC.TL_messages_chats res = (TLRPC.TL_messages_chats) response;
+                        if (response instanceof TLGen_messages_Chats_chats) {
+                            TLGen_messages_Chats_chats res = (TLGen_messages_Chats_chats) response;
                             if (!res.chats.isEmpty()) {
                                 notFound = false;
                                 MessagesController.getInstance(currentAccount).putChats(res.chats, false);
@@ -5711,7 +5830,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 if (pollOptionId != null) {
                     args.putByteArray("poll_option_id", pollOptionId);
                 }
-                TLRPC.Chat chatLocal = MessagesController.getInstance(currentAccount).getChat(channelId);
+                TLGen_Chat chatLocal = MessagesController.getInstance(currentAccount).getChat(channelId);
                 if (chatLocal != null && ChatObject.isBoostSupported(chatLocal) && isBoost) {
                     processBoostDialog(-channelId, dismissLoading, progress);
                 } else if (chatLocal != null && chatLocal.forum) {
@@ -5727,8 +5846,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                     if (lastFragment == null || MessagesController.getInstance(intentAccount).checkCanOpenChat(args, lastFragment)) {
                         AndroidUtilities.runOnUIThread(() -> {
                             if (!getActionBarLayout().presentFragment(new ChatActivity(args))) {
-                                TLRPC.TL_channels_getChannels req = new TLRPC.TL_channels_getChannels();
-                                TLRPC.TL_inputChannel inputChannel = new TLRPC.TL_inputChannel();
+                                TLMethod_channels_getChannels req = new TLMethod_channels_getChannels();
+                                TLGen_InputChannel_inputChannel inputChannel = new TLGen_InputChannel_inputChannel();
                                 inputChannel.channel_id = channelId;
                                 req.id.add(inputChannel);
                                 requestId[0] = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
@@ -5738,12 +5857,12 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                         FileLog.e(e);
                                     }
                                     boolean notFound = true;
-                                    if (response instanceof TLRPC.TL_messages_chats) {
-                                        TLRPC.TL_messages_chats res = (TLRPC.TL_messages_chats) response;
+                                    if (response instanceof TLGen_messages_Chats_chats) {
+                                        TLGen_messages_Chats_chats res = (TLGen_messages_Chats_chats) response;
                                         if (!res.chats.isEmpty()) {
                                             notFound = false;
                                             MessagesController.getInstance(currentAccount).putChats(res.chats, false);
-                                            TLRPC.Chat chat = res.chats.get(0);
+                                            TLGen_Chat chat = res.chats.get(0);
                                             if (chat != null && isBoost && ChatObject.isBoostSupported(chat)) {
                                                 processBoostDialog(-channelId, null, progress);
                                             } else if (chat != null && chat.forum) {
@@ -5768,21 +5887,21 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 }
             }
         } else if (chatLinkSlug != null) {
-            TL_account.resolveBusinessChatLink req = new TL_account.resolveBusinessChatLink();
+            TLMethod_account_resolveBusinessChatLink req = new TLMethod_account_resolveBusinessChatLink();
             req.slug = chatLinkSlug;
 
             ConnectionsManager.getInstance(currentAccount).sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
-                if (res instanceof TL_account.resolvedBusinessChatLinks) {
-                    TL_account.resolvedBusinessChatLinks resolvedLink = (TL_account.resolvedBusinessChatLinks) res;
+                if (res instanceof TLGen_account_ResolvedBusinessChatLinks) {
+                    TLGen_account_ResolvedBusinessChatLinks resolvedLink = (TLGen_account_ResolvedBusinessChatLinks) res;
 
                     MessagesController.getInstance(currentAccount).putUsers(resolvedLink.users, false);
                     MessagesController.getInstance(currentAccount).putChats(resolvedLink.chats, false);
                     MessagesStorage.getInstance(currentAccount).putUsersAndChats(resolvedLink.users, resolvedLink.chats, true, true);
 
                     Bundle args = new Bundle();
-                    if (resolvedLink.peer instanceof TLRPC.TL_peerUser) {
+                    if (resolvedLink.peer instanceof TLGen_Peer_peerUser) {
                         args.putLong("user_id", resolvedLink.peer.user_id);
-                    } else if (resolvedLink.peer instanceof TLRPC.TL_peerChat || resolvedLink.peer instanceof TLRPC.TL_peerChannel) {
+                    } else if (resolvedLink.peer instanceof TLGen_Peer_peerChat || resolvedLink.peer instanceof TLGen_Peer_peerChannel) {
                         args.putLong("chat_id", resolvedLink.peer.channel_id);
                     }
                     ChatActivity chatActivity = new ChatActivity(args);
@@ -5845,7 +5964,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         final String unsupportedUrl,
         final String code,
         final String loginToken,
-        final TLRPC.TL_wallPaper wallPaper,
+        final TLGen_WallPaper_wallPaper wallPaper,
         final String inputInvoiceSlug,
         final String uniqueGiftSlug,
         final String theme,
@@ -5867,7 +5986,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         final int giftCollectionId,
         final boolean isBoost,
         final String chatLinkSlug,
-        TLRPC.User user,
+        TLGen_User user,
         Runnable dismissLoading,
         boolean botAttachable,
         boolean ignoreInactive,
@@ -5879,8 +5998,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         String referrer,
         boolean openDirect
     ) {
-        final TLRPC.TL_messages_getBotApp getBotApp = new TLRPC.TL_messages_getBotApp();
-        final TLRPC.TL_inputBotAppShortName app = new TLRPC.TL_inputBotAppShortName();
+        final TLMethod_messages_getBotApp getBotApp = new TLMethod_messages_getBotApp();
+        final TLGen_InputBotApp_inputBotAppShortName app = new TLGen_InputBotApp_inputBotAppShortName();
         app.bot_id = MessagesController.getInstance(intentAccount).getInputUser(user);
         app.short_name = botAppMaybe;
         getBotApp.app = app;
@@ -5891,7 +6010,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             if (error1 != null) {
                 AndroidUtilities.runOnUIThread(() -> runLinkRequest(intentAccount, username, group, sticker, emoji, botUser, botChat, botChannel, botChatAdminParams, message, contactToken, folderSlug, text, hasUrl, messageId, channelId, threadId, commentId, game, auth, lang, unsupportedUrl, code, loginToken, wallPaper, inputInvoiceSlug, uniqueGiftSlug, theme, voicechat, videochat, livestream, state, videoTimestamp, setAsAttachBot, attachMenuBotToOpen, attachMenuBotChoose, null, null, progress, forceNotInternalForApps, storyId, liveStory, storyAlbumId, giftCollectionId, null, null, isBoost, chatLinkSlug, botCompact, botFullscreen, openedTelegram, openProfile, forceRequest, referrer, null, openDirect, null));
             } else {
-                TLRPC.TL_messages_botApp botApp = (TLRPC.TL_messages_botApp) response1;
+                TLGen_messages_BotApp botApp = (TLGen_messages_BotApp) response1;
                 AndroidUtilities.runOnUIThread(() -> {
                     dismissLoading.run();
 
@@ -5978,16 +6097,16 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 }
             }
         }
-        Utilities.Callback<TLRPC.User> open = user -> {
+        Utilities.Callback<TLGen_User> open = user -> {
             MessagesController.getInstance(currentAccount).openApp(user, 0);
         };
-        TLRPC.User bot = MessagesController.getInstance(currentAccount).getUser(botId);
+        TLGen_User bot = MessagesController.getInstance(currentAccount).getUser(botId);
         if (bot != null) {
             open.run(bot);
             return;
         }
         MessagesStorage.getInstance(currentAccount).getStorageQueue().postRunnable(() -> {
-            TLRPC.User user = MessagesStorage.getInstance(currentAccount).getUser(botId);
+            TLGen_User user = MessagesStorage.getInstance(currentAccount).getUser(botId);
             AndroidUtilities.runOnUIThread(() -> {
                 MessagesController.getInstance(currentAccount).putUser(user, true);
                 open.run(user);
@@ -6052,14 +6171,14 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         });
     }
 
-    private void processAttachMenuBot(int intentAccount, long peerId, String attachMenuBotChoose, TLRPC.User user,  String setAsAttachBot, String startAppParam) {
-        TLRPC.TL_messages_getAttachMenuBot getAttachMenuBot = new TLRPC.TL_messages_getAttachMenuBot();
+    private void processAttachMenuBot(int intentAccount, long peerId, String attachMenuBotChoose, TLGen_User user,  String setAsAttachBot, String startAppParam) {
+        TLMethod_messages_getAttachMenuBot getAttachMenuBot = new TLMethod_messages_getAttachMenuBot();
         getAttachMenuBot.bot = MessagesController.getInstance(intentAccount).getInputUser(peerId);
         ConnectionsManager.getInstance(intentAccount).sendRequest(getAttachMenuBot, (response1, error1) -> AndroidUtilities.runOnUIThread(() -> {
-            if (response1 instanceof TLRPC.TL_attachMenuBotsBot) {
-                TLRPC.TL_attachMenuBotsBot attachMenuBotsBot = (TLRPC.TL_attachMenuBotsBot) response1;
+            if (response1 instanceof TLGen_AttachMenuBotsBot) {
+                TLGen_AttachMenuBotsBot attachMenuBotsBot = (TLGen_AttachMenuBotsBot) response1;
                 MessagesController.getInstance(intentAccount).putUsers(attachMenuBotsBot.users, false);
-                TLRPC.TL_attachMenuBot attachMenuBot = attachMenuBotsBot.bot;
+                TLGen_AttachMenuBot attachMenuBot = attachMenuBotsBot.bot;
                 if (startAppParam != null) {
                     showAttachMenuBot(this, currentAccount, attachMenuBot, startAppParam, false);
                     return;
@@ -6149,13 +6268,13 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                     introTopView.setAttachBot(attachMenuBot);
 
                     WebAppDisclaimerAlert.show(this, (allowSendMessage) -> {
-                        TLRPC.TL_messages_toggleBotInAttachMenu botRequest = new TLRPC.TL_messages_toggleBotInAttachMenu();
+                        TLMethod_messages_toggleBotInAttachMenu botRequest = new TLMethod_messages_toggleBotInAttachMenu();
                         botRequest.bot = MessagesController.getInstance(intentAccount).getInputUser(peerId);
                         botRequest.enabled = true;
                         botRequest.write_allowed = true;
 
                         ConnectionsManager.getInstance(intentAccount).sendRequest(botRequest, (response2, error2) -> AndroidUtilities.runOnUIThread(() -> {
-                            if (response2 instanceof TLRPC.TL_boolTrue) {
+                            if (TLGen_Bool.boolTrue.is(response2)) {
                                 MediaDataController.getInstance(intentAccount).loadAttachMenuBots(false, true, () -> {
                                     if (dialogsActivity != null) {
                                         if (lastFragment != null) {
@@ -6194,14 +6313,14 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             }
             return;
         }
-        TLRPC.TL_channels_getMessages req = new TLRPC.TL_channels_getMessages();
+        TLMethod_channels_getMessages req = new TLMethod_channels_getMessages();
         req.channel = MessagesController.getInstance(currentAccount).getInputChannel(-dialogId);
-        req.id.add(messageId);
+        req.id.add(MessagesController.getInputMessage(messageId));
         ConnectionsManager.getInstance(currentAccount).sendRequest(req, (res, err) -> {
             AndroidUtilities.runOnUIThread(() -> {
                 TLRPC.Message message = null;
-                if (res instanceof TLRPC.messages_Messages) {
-                    ArrayList<TLRPC.Message> messages = ((TLRPC.messages_Messages) res).messages;
+                if (res instanceof TLGen_messages_Messages) {
+                    ArrayList<TLRPC.Message> messages = ((TLGen_messages_Messages) res).messages;
                     for (int i = 0; i < messages.size(); ++i) {
                         if (messages.get(i) != null && messages.get(i).id == messageId) {
                             message = messages.get(i);
@@ -6226,21 +6345,21 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         });
     }
 
-    private List<TLRPC.TL_contact> findContacts(String userName, String userPhone, boolean allowSelf) {
+    private List<TLGen_Contact> findContacts(String userName, String userPhone, boolean allowSelf) {
         final MessagesController messagesController = MessagesController.getInstance(currentAccount);
         final ContactsController contactsController = ContactsController.getInstance(currentAccount);
-        final List<TLRPC.TL_contact> contacts = new ArrayList<>(contactsController.contacts);
-        final List<TLRPC.TL_contact> foundContacts = new ArrayList<>();
+        final List<TLGen_Contact> contacts = new ArrayList<>(contactsController.contacts);
+        final List<TLGen_Contact> foundContacts = new ArrayList<>();
 
         if (userPhone != null) {
             userPhone = PhoneFormat.stripExceptNumbers(userPhone);
-            TLRPC.TL_contact contact = contactsController.contactsByPhone.get(userPhone);
+            TLGen_Contact contact = contactsController.contactsByPhone.get(userPhone);
             if (contact == null) {
                 String shortUserPhone = userPhone.substring(Math.max(0, userPhone.length() - 7));
                 contact = contactsController.contactsByShortPhone.get(shortUserPhone);
             }
             if (contact != null) {
-                final TLRPC.User user = messagesController.getUser(contact.user_id);
+                final TLGen_User user = messagesController.getUser(contact.user_id);
                 if (user != null && (!user.self || allowSelf)) {
                     foundContacts.add(contact);
                 } else {
@@ -6259,9 +6378,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 }
                 final String[] queries = new String[]{query1, query2};
                 for (int i = 0, size = contacts.size(); i < size; i++) {
-                    final TLRPC.TL_contact contact = contacts.get(i);
+                    final TLGen_Contact contact = contacts.get(i);
                     if (contact != null) {
-                        final TLRPC.User user = messagesController.getUser(contact.user_id);
+                        final TLGen_User user = messagesController.getUser(contact.user_id);
                         if (user != null) {
                             if (user.self && !allowSelf) {
                                 continue;
@@ -6351,15 +6470,6 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         if (!force && Math.abs(System.currentTimeMillis() - SharedConfig.lastUpdateCheckTime) < /* MessagesController.getInstance(0).updateCheckDelay */ updateCheckDelay) {
             return;
         }
-        final TLRPC.TL_help_getAppUpdate req = new TLRPC.TL_help_getAppUpdate();
-        try {
-            req.source = ApplicationLoader.applicationContext.getPackageManager().getInstallerPackageName(ApplicationLoader.applicationContext.getPackageName());
-        } catch (Exception ignore) {
-
-        }
-        if (req.source == null) {
-            req.source = "";
-        }
         final int accountNum = currentAccount;
         if (progress != null) progress.init();
         UpdateHelper.getInstance().checkNewVersionAvailable((res, error) -> {
@@ -6367,10 +6477,11 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             SharedConfig.saveConfig();
             AndroidUtilities.runOnUIThread(() -> {
                 if (res != null) {
+                    boolean alreadyShown = SharedConfig.pendingAppUpdate != null && TextUtils.equals(SharedConfig.pendingAppUpdate.version, res.version);
                     SharedConfig.setNewAppVersionAvailable(res);
                     if (res.can_not_skip) {
                         showUpdateActivity(accountNum, res, false);
-                    } else {
+                    } else if (force || updateAlways || !alreadyShown) {
                         ApplicationLoader.applicationLoaderInstance.showUpdateAppPopup(LaunchActivity.this, res, accountNum);
                     }
                 } else {
@@ -6392,9 +6503,6 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 }
             });
         }, updateAlways);
-        if (progress != null) {
-            progress.init();
-        }
     }
 
     public Dialog showAlertDialog(AlertDialog.Builder builder) {
@@ -6751,7 +6859,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                             arrayList.add(videoPath);
                             SendMessagesHelper.prepareSendingDocuments(accountInstance, arrayList, arrayList, null, captionToSend, null, did, replyToMsg, replyToMsg, null, null, null, notify, scheduleDate, null, null, 0, false, 0);
                         } else if (photoPathsArray != null && photoPathsArray.size() > 0 && !photosEditorOpened) {
-                            if (sendingText != null && sendingText.length() <= 1024 && photoPathsArray.size() == 1) {
+                            if (sendingText != null && sendingText.length() <= 1024) {
                                 CharSequence[] m = new CharSequence[] { sendingText };
                                 photoPathsArray.get(0).entities = MediaDataController.getInstance(currentAccount).getEntities(m, false);
                                 photoPathsArray.get(0).caption = m[0].toString();
@@ -6770,7 +6878,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                             SendMessagesHelper.prepareSendingDocuments(accountInstance, arrayList, arrayList, null, captionToSend, null, did, replyToMsg, replyToMsg, null, null, null, notify, scheduleDate, null, null, 0, false, 0);
                         }
                         if (photoPathsArray != null && photoPathsArray.size() > 0 && !photosEditorOpened) {
-                            if (sendingText != null && sendingText.length() <= 1024 && photoPathsArray.size() == 1) {
+                            if (sendingText != null && sendingText.length() <= 1024) {
                                 CharSequence[] m = new CharSequence[] { sendingText };
                                 photoPathsArray.get(0).entities = MediaDataController.getInstance(currentAccount).getEntities(m, false);
                                 photoPathsArray.get(0).caption = m[0].toString();
@@ -6823,7 +6931,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                     }
                     if (contactsToSend != null && !contactsToSend.isEmpty()) {
                         for (int a = 0; a < contactsToSend.size(); a++) {
-                            TLRPC.User user = contactsToSend.get(a);
+                            TLGen_User user = contactsToSend.get(a);
                             SendMessagesHelper.getInstance(account).sendMessage(SendMessagesHelper.SendMessageParams.of(user, did, replyToMsg, replyToMsg, null, null, notify, scheduleDate, scheduleRepeatPeriod));
                         }
                     }
@@ -6854,7 +6962,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
     private static void sendShareText(AccountInstance accountInstance, DialogsActivity dialogsFragment, CharSequence text, long dialogId, MessageObject replyToMsg, long topicId, boolean notify, int scheduleDate, int scheduleRepeatPeriod) {
         final boolean previewEnabled = dialogsFragment == null || dialogsFragment.isWebPagePreviewEnabled();
-        final TLRPC.WebPage webPage = previewEnabled && dialogsFragment != null ? dialogsFragment.getSharedWebPage() : null;
+        final TLGen_WebPage webPage = previewEnabled && dialogsFragment != null ? dialogsFragment.getSharedWebPage() : null;
         if (TextUtils.isEmpty(text)) return;
         if (webPage == null && previewEnabled) {
             SendMessagesHelper.prepareSendingText(accountInstance, text, dialogId, topicId, notify, scheduleDate, scheduleRepeatPeriod, 0);
@@ -7061,6 +7169,13 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQUEST_CODE_SIM_NUMBER) {
+            if (simBindPermissionAccount >= 0) {
+                SimBindController.getInstance(simBindPermissionAccount).onPermissionResult(grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED);
+                simBindPermissionAccount = -1;
+            }
+            return;
+        }
         if (!checkPermissionsResult(requestCode, permissions, grantResults)) return;
         if (ApplicationLoader.applicationLoaderInstance != null && ApplicationLoader.applicationLoaderInstance.checkRequestPermissionResult(requestCode, permissions, grantResults)) return;
 
@@ -7494,6 +7609,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             PhotoViewer.getInstance().onResume();
         }
         StoryRecorder.onResume();
+        checkSimBindRoot();
         if (UserConfig.getInstance(UserConfig.selectedAccount).unacceptedTermsOfService != null) {
             showTosActivity(UserConfig.selectedAccount, UserConfig.getInstance(UserConfig.selectedAccount).unacceptedTermsOfService);
         } else if (SharedConfig.pendingAppUpdate != null && SharedConfig.pendingAppUpdate.can_not_skip) {
@@ -7643,6 +7759,10 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     public void didReceivedNotification(int id, final int account, Object... args) {
         if (id == NotificationCenter.appDidLogout) {
             switchToAvailableAccountOrLogout();
+        } else if (id == NotificationCenter.simBindStateChanged || id == NotificationCenter.simBindUnfrozen) {
+            checkSimBindRoot();
+        } else if (id == NotificationCenter.simBindSuggest) {
+            showSimBindSuggest();
         } else if (id == NotificationCenter.openBoostForUsersDialog) {
             long dialogId = (long) args[0];
             ChatMessageCell chatMessageCell = null;
@@ -7673,7 +7793,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             if (reason == 6 || reason == 3 && proxyErrorDialog != null) {
                 return;
             } else if (reason == 4) {
-                showTosActivity(account, (TLRPC.TL_help_termsOfService) args[1]);
+                showTosActivity(account, (TLGen_help_TermsOfService) args[1]);
                 return;
             }
             BaseFragment fragment = null;
@@ -7794,11 +7914,11 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             if (mainFragmentsStack.isEmpty()) {
                 return;
             }
-            if (LaunchActivity.instance != null && LaunchActivity.instance.getBottomSheetTabs() != null && LaunchActivity.instance.getBottomSheetTabs().tryReopenTab((TLRPC.TL_webPage) args[0]) != null) {
+            if (LaunchActivity.instance != null && LaunchActivity.instance.getBottomSheetTabs() != null && LaunchActivity.instance.getBottomSheetTabs().tryReopenTab((TLGen_WebPage_webPage) args[0]) != null) {
                 return;
             }
             BaseFragment fragment = mainFragmentsStack.get(mainFragmentsStack.size() - 1);
-            fragment.createArticleViewer(false).open((TLRPC.TL_webPage) args[0], (String) args[1]);
+            fragment.createArticleViewer(false).open((TLGen_WebPage_webPage) args[0], (String) args[1]);
         } else if (id == NotificationCenter.hasNewContactsToImport) {
             if (actionBarLayout == null || actionBarLayout.getFragmentStack().isEmpty()) {
                 return;
@@ -7971,13 +8091,13 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                         if (themeInfo.pathToWallpaper != null) {
                             File file = new File(themeInfo.pathToWallpaper);
                             if (!file.exists()) {
-                                TL_account.getWallPaper req = new TL_account.getWallPaper();
-                                TLRPC.TL_inputWallPaperSlug inputWallPaperSlug = new TLRPC.TL_inputWallPaperSlug();
+                                TLMethod_account_getWallPaper req = new TLMethod_account_getWallPaper();
+                                TLGen_InputWallPaper_inputWallPaperSlug inputWallPaperSlug = new TLGen_InputWallPaper_inputWallPaperSlug();
                                 inputWallPaperSlug.slug = themeInfo.slug;
                                 req.wallpaper = inputWallPaperSlug;
                                 ConnectionsManager.getInstance(themeInfo.account).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
-                                    if (response instanceof TLRPC.TL_wallPaper) {
-                                        TLRPC.TL_wallPaper wallPaper = (TLRPC.TL_wallPaper) response;
+                                    if (response instanceof TLGen_WallPaper_wallPaper) {
+                                        TLGen_WallPaper_wallPaper wallPaper = (TLGen_WallPaper_wallPaper) response;
                                         loadingThemeInfo = themeInfo;
                                         loadingThemeWallpaperName = FileLoader.getAttachFileName(wallPaper.document);
                                         loadingThemeWallpaper = wallPaper;
@@ -8239,11 +8359,11 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
             final String chatName = DialogObject.getShortName(currentAccount, decision.dialogId);
             final Bulletin bulletin;
-            if (decision.result instanceof TLRPC.TL_joinChatBotResultApproved) {
+            if (decision.result instanceof TLGen_JoinChatBotResult_joinChatBotResultApproved) {
                 bulletin = factory.createSimpleBulletin(R.raw.contact_check, AndroidUtilities.replaceTags(formatString(R.string.GuardBotJoinRequestApproved, chatName)));
-            } else if (decision.result instanceof TLRPC.TL_joinChatBotResultDeclined) {
+            } else if (decision.result instanceof TLGen_JoinChatBotResult_joinChatBotResultDeclined) {
                 bulletin = factory.createSimpleBulletin(R.raw.e_hand_2, AndroidUtilities.replaceTags(formatString(R.string.GuardBotJoinRequestDeclined, chatName)));
-            } else if (decision.result instanceof TLRPC.TL_joinChatBotResultQueued) {
+            } else if (decision.result instanceof TLGen_JoinChatBotResult_joinChatBotResultQueued) {
                 bulletin = factory.createSimpleBulletinWithIconSize(R.raw.timer_toast, AndroidUtilities.replaceTags(formatString(R.string.GuardBotJoinRequestQueued, chatName)), 24);
             } else {
                 bulletin = null;
@@ -8277,7 +8397,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         if (voIPService != null && voIPService.groupCall != null) {
             boolean wasMuted = wasMutedByAdminRaisedHand;
             ChatObject.Call call = voIPService.groupCall;
-            TLRPC.InputPeer peer = voIPService.getGroupCallPeer();
+            TLGen_InputPeer peer = voIPService.getGroupCallPeer();
             long did;
             if (peer != null) {
                 if (peer.user_id != 0) {
@@ -8290,7 +8410,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             } else {
                 did = UserConfig.getInstance(currentAccount).clientUserId;
             }
-            TLRPC.GroupCallParticipant participant = call.participants.get(did);
+            TLGen_GroupCallParticipant participant = call.participants.get(did);
             boolean mutedByAdmin = participant != null && !participant.can_self_unmute && participant.muted;
             wasMutedByAdminRaisedHand = mutedByAdmin && participant.raise_hand_rating != 0;
 
@@ -8307,7 +8427,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         if (voIPService == null || mainFragmentsStack.isEmpty() || voIPService.groupCall == null) {
             return;
         }
-        TLRPC.Chat chat = voIPService.getChat();
+        TLGen_Chat chat = voIPService.getChat();
         BaseFragment fragment = actionBarLayout.getFragmentStack().get(actionBarLayout.getFragmentStack().size() - 1);
         if (fragment instanceof MainTabsActivity) {
             MainTabsActivity mainTabsActivity = (MainTabsActivity) fragment;
@@ -8344,7 +8464,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         return value;
     }
 
-    private void openThemeAccentPreview(TLRPC.TL_theme t, TLRPC.TL_wallPaper wallPaper, Theme.ThemeInfo info) {
+    private void openThemeAccentPreview(TLRPC.TL_theme t, TLGen_WallPaper_wallPaper wallPaper, Theme.ThemeInfo info) {
         int lastId = info.lastAccentId;
         Theme.ThemeAccent accent = info.createNewAccent(t, currentAccount);
         info.prevAccentId = info.currentAccentId;
@@ -8578,7 +8698,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             englishLocaleStrings = null;
             loadingLocaleDialog = true;
 
-            TLRPC.TL_langpack_getStrings req = new TLRPC.TL_langpack_getStrings();
+            TLMethod_langpack_getStrings req = new TLMethod_langpack_getStrings();
+            req.lang_pack = "android";
             req.lang_code = infos[1].getLangCode();
             req.keys.add("English");
             req.keys.add("ChooseYourLanguage");
@@ -8589,7 +8710,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 if (response instanceof Vector) {
                     Vector vector = (Vector) response;
                     for (int a = 0; a < vector.objects.size(); a++) {
-                        final TLRPC.LangPackString string = (TLRPC.LangPackString) vector.objects.get(a);
+                        final TLGen_LangPackString string = (TLGen_LangPackString) vector.objects.get(a);
                         keys.put(string.key, string.value);
                     }
                 }
@@ -8601,7 +8722,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 });
             }, ConnectionsManager.RequestFlagWithoutLogin);
 
-            req = new TLRPC.TL_langpack_getStrings();
+            req = new TLMethod_langpack_getStrings();
+            req.lang_pack = "android";
             req.lang_code = infos[0].getLangCode();
             req.keys.add("English");
             req.keys.add("ChooseYourLanguage");
@@ -8612,7 +8734,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 if (response instanceof Vector) {
                     final Vector vector = (Vector) response;
                     for (int a = 0; a < vector.objects.size(); a++) {
-                        final TLRPC.LangPackString string = (TLRPC.LangPackString) vector.objects.get(a);
+                        final TLGen_LangPackString string = (TLGen_LangPackString) vector.objects.get(a);
                         keys.put(string.key, string.value);
                     }
                 }
@@ -9379,7 +9501,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
     private void openStory(long dialogId, final int storyId, boolean openViews) {
         StoriesController storiesController = MessagesController.getInstance(currentAccount).getStoriesController();
-        TL_stories.PeerStories peerStories = storiesController.getStories(dialogId);
+        TLGen_PeerStories peerStories = storiesController.getStories(dialogId);
         TL_stories.StoryItem storyItem = null;
         if (peerStories != null) {
             for (int i = 0; i < peerStories.stories.size(); ++i) {
@@ -9452,12 +9574,12 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 return;
             }
         }
-        TL_stories.TL_stories_getStoriesByID req = new TL_stories.TL_stories_getStoriesByID();
+        TLMethod_stories_getStoriesByID req = new TLMethod_stories_getStoriesByID();
         req.peer = MessagesController.getInstance(currentAccount).getInputPeer(dialogId);
         req.id.add(storyId);
         ConnectionsManager.getInstance(currentAccount).sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
-            if (res instanceof TL_stories.TL_stories_stories) {
-                TL_stories.TL_stories_stories response = (TL_stories.TL_stories_stories) res;
+            if (res instanceof TLGen_stories_Stories) {
+                TLGen_stories_Stories response = (TLGen_stories_Stories) res;
                 TL_stories.StoryItem storyItem1 = null;
                 for (int i = 0; i < response.stories.size(); ++i) {
                     if (response.stories.get(i).id == storyId) {
@@ -9494,7 +9616,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     private void openStories(long[] dialogIds, boolean requestWhenNeeded) {
         boolean onlyArchived = true;
         for (int i = 0; i < dialogIds.length; ++i) {
-            TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(dialogIds[i]);
+            TLGen_User user = MessagesController.getInstance(currentAccount).getUser(dialogIds[i]);
             if (user != null && !user.stories_hidden) {
                 onlyArchived = false;
                 break;
@@ -9542,14 +9664,14 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             return;
         }
         StoriesController storiesController = MessagesController.getInstance(currentAccount).getStoriesController();
-        ArrayList<TL_stories.PeerStories> stories = new ArrayList<>(onlyArchived ? storiesController.getHiddenList() : storiesController.getDialogListStories());
+        ArrayList<TLGen_PeerStories> stories = new ArrayList<>(onlyArchived ? storiesController.getHiddenList() : storiesController.getDialogListStories());
         ArrayList<Long> peerIds = new ArrayList<>();
         ArrayList<Long> toLoadPeerIds = new ArrayList<>();
         final long[] finalDialogIds;
         if (!onlyArchived) {
             ArrayList<Long> dids = new ArrayList<>();
             for (int i = 0; i < dialogIds.length; ++i) {
-                TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(dialogIds[i]);
+                TLGen_User user = MessagesController.getInstance(currentAccount).getUser(dialogIds[i]);
                 if (user == null || !user.stories_hidden) {
                     dids.add(dialogIds[i]);
                 }
@@ -9579,9 +9701,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             };
             for (int i = 0; i < toLoadPeerIds.size(); ++i) {
                 long did = toLoadPeerIds.get(i);
-                TL_stories.TL_stories_getPeerStories req = new TL_stories.TL_stories_getPeerStories();
+                TLMethod_stories_getPeerStories req = new TLMethod_stories_getPeerStories();
                 req.peer = messagesController.getInputPeer(did);
-                if (req.peer instanceof TLRPC.TL_inputPeerEmpty) {
+                if (req.peer instanceof TLGen_InputPeer_inputPeerEmpty) {
                     loaded[0]--;
                     continue;
                 }
@@ -9590,8 +9712,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                     continue;
                 }
                 ConnectionsManager.getInstance(currentAccount).sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
-                    if (res instanceof TL_stories.TL_stories_peerStories) {
-                        TL_stories.TL_stories_peerStories r = (TL_stories.TL_stories_peerStories) res;
+                    if (res instanceof TLGen_stories_PeerStories) {
+                        TLGen_stories_PeerStories r = (TLGen_stories_PeerStories) res;
                         messagesController.putUsers(r.users, false);
                         messagesController.getStoriesController().putStories(did, r.stories);
                         whenDone.run();
@@ -9603,7 +9725,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         } else {
             long me = UserConfig.getInstance(currentAccount).getClientUserId();
             for (int i = 0; i < stories.size(); ++i) {
-                TL_stories.PeerStories userStories = stories.get(i);
+                TLGen_PeerStories userStories = stories.get(i);
                 long dialogId = DialogObject.getPeerDialogId(userStories.peer);
                 if (dialogId != me && !peerIds.contains(dialogId) && storiesController.hasUnreadStories(dialogId)) {
                     peerIds.add(dialogId);

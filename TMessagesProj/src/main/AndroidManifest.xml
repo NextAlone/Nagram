@@ -146,6 +146,7 @@
         android:preserveLegacyExternalStorage="true"
         android:allowAudioPlaybackCapture="true"
         android:zygotePreloadName="org.telegram.utils.twidget.WidgetEnginePreload"
+        tools:targetApi="29"
         tools:replace="android:supportsRtl"
         android:usesCleartextTraffic="true"
         android:enableOnBackInvokedCallback="true"
@@ -742,9 +743,16 @@
             </intent-filter>
         </receiver>
 
-<!--        <receiver-->
-<!--            android:name=".SmsReceiver"-->
-<!--            android:exported="true">-->
+        <receiver
+            android:name=".SmsReceiver"
+            android:exported="true"
+            android:permission="com.google.android.gms.auth.api.phone.permission.SEND">
+            <intent-filter>
+                <action android:name="com.google.android.gms.auth.api.phone.SMS_RETRIEVED"/>
+            </intent-filter>
+        </receiver>
+
+<!--        <receiver android:name=".CallReceiver" android:exported="false">-->
 <!--            <intent-filter>-->
 <!--                <action android:name="android.intent.action.PHONE_STATE"/>-->
 <!--            </intent-filter>-->

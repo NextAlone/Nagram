@@ -9,17 +9,19 @@ import org.telegram.messenger.MessageObject
 import org.telegram.messenger.MessagesController
 import org.telegram.messenger.UserConfig
 import org.telegram.tgnet.TLRPC
+import org.telegram.tlgen.TLGen_Chat
+import org.telegram.tlgen.TLGen_ChatFull
 import java.util.WeakHashMap
 
-private val requestedSelfParticipants = WeakHashMap<TLRPC.ChatFull, Boolean>()
+private val requestedSelfParticipants = WeakHashMap<TLGen_ChatFull, Boolean>()
 
 /**
  * 群组开启 participants_hidden 后，服务器返回的成员列表可能不包含自己，
  * 这里主动拉取一次自己的参与者信息并插入到列表最前面。
  */
 fun ensureSelfParticipant(
-    currentChat: TLRPC.Chat?,
-    chatInfo: TLRPC.ChatFull?,
+    currentChat: TLGen_Chat?,
+    chatInfo: TLGen_ChatFull?,
     sortedUsers: ArrayList<Int>?,
     account: Int,
     adapter: RecyclerView.Adapter<*>?
@@ -45,7 +47,7 @@ fun ensureSelfParticipant(
 }
 
 private fun addSelfParticipant(
-    chatInfo: TLRPC.ChatFull,
+    chatInfo: TLGen_ChatFull,
     sortedUsers: ArrayList<Int>?,
     selfId: Long,
     participant: TLRPC.ChannelParticipant,

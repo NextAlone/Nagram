@@ -1,5 +1,6 @@
 package org.telegram.tgnet;
 
+import org.telegram.messenger.simbinding.SimBindController;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Context;
@@ -8,7 +9,6 @@ import android.content.pm.InstallSourceInfo;
 import android.content.pm.PackageInfo;
 import android.os.AsyncTask;
 import android.os.Build;
-import android.os.SystemClock;
 import android.text.TextUtils;
 import android.util.Base64;
 import android.util.SparseArray;
@@ -27,8 +27,6 @@ import com.google.android.play.core.integrity.IntegrityManagerFactory;
 import com.google.android.play.core.integrity.IntegrityTokenRequest;
 import com.google.android.play.core.integrity.IntegrityTokenResponse;
 
-import org.json.JSONArray;
-import org.json.JSONObject;
 import org.telegram.messenger.AccountInstance;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
@@ -36,6 +34,7 @@ import org.telegram.messenger.BaseController;
 import org.telegram.messenger.BuildConfig;
 import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.CaptchaController;
+import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.EmuDetector;
 import org.telegram.messenger.FeedReports;
 import org.telegram.messenger.FileLoadOperation;
@@ -54,8 +53,7 @@ import org.telegram.messenger.Utilities;
 import org.telegram.utils.proxy.WebProxyConnectionTester;
 import org.telegram.utils.proxy.WebProxyTransport;
 import org.telegram.utils.proxy.ProxySettings;
-import org.telegram.tgnet.tl.TL_account;
-import org.telegram.tgnet.tl.TL_stories;
+import org.telegram.tlgen.*;
 import org.telegram.ui.Components.VideoPlayer;
 import org.telegram.ui.LoginActivity;
 
@@ -65,26 +63,14 @@ import java.net.Inet6Address;
 import java.net.InetAddress;
 import java.net.InterfaceAddress;
 import java.net.NetworkInterface;
-import java.net.SocketTimeoutException;
-import java.net.URL;
-import java.net.URLConnection;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Enumeration;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.TimeZone;
-import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
-import java.util.concurrent.LinkedBlockingQueue;
-import java.util.concurrent.ThreadFactory;
-import java.util.concurrent.ThreadPoolExecutor;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
-
-import javax.net.ssl.SSLException;
 
 import cn.hutool.core.util.StrUtil;
 import tw.nekomimi.nekogram.NekoConfig;
@@ -93,7 +79,6 @@ import tw.nekomimi.nekogram.utils.AyuGhostUtils;
 import tw.nekomimi.nekogram.utils.DnsFactory;
 import tw.nekomimi.nekogram.ErrorDatabase;
 
-import tw.nekomimi.nekogram.utils.ProxyUtil;
 import xyz.nextalone.nagram.NaConfig;
 
 public class ConnectionsManager extends BaseController {
@@ -150,29 +135,9 @@ public class ConnectionsManager extends BaseController {
 
     private static AsyncTask currentTask;
 
-    private static HashMap<String, ResolveHostByNameTask> resolvingHostnameTasks = new HashMap<>();
-
-    public static final Executor DNS_THREAD_POOL_EXECUTOR;
     public static final int CPU_COUNT = Runtime.getRuntime().availableProcessors();
-    private static final int CORE_POOL_SIZE = Math.max(2, Math.min(CPU_COUNT - 1, 4));
-    private static final int MAXIMUM_POOL_SIZE = CPU_COUNT * 2 + 1;
-    private static final int KEEP_ALIVE_SECONDS = 30;
-    private static final BlockingQueue<Runnable> sPoolWorkQueue = new LinkedBlockingQueue<>(128);
-    private static final ThreadFactory sThreadFactory = new ThreadFactory() {
-        private final AtomicInteger mCount = new AtomicInteger(1);
-
-        public Thread newThread(Runnable r) {
-            return new Thread(r, "DnsAsyncTask #" + mCount.getAndIncrement());
-        }
-    };
 
     private boolean forceTryIpV6;
-
-    static {
-        ThreadPoolExecutor threadPoolExecutor = new ThreadPoolExecutor(CORE_POOL_SIZE, MAXIMUM_POOL_SIZE, KEEP_ALIVE_SECONDS, TimeUnit.SECONDS, sPoolWorkQueue, sThreadFactory);
-        threadPoolExecutor.allowCoreThreadTimeOut(true);
-        DNS_THREAD_POOL_EXECUTOR = threadPoolExecutor;
-    }
 
     public void setForceTryIpV6(boolean forceTryIpV6) {
         if (this.forceTryIpV6 != forceTryIpV6) {
@@ -181,35 +146,11 @@ public class ConnectionsManager extends BaseController {
         }
     }
 
-    public void discardConnection(int dcId, int connectionType) {
-        Utilities.stageQueue.postRunnable(() -> {
-            native_discardConnection(currentAccount, dcId, connectionType);
-        });
-    }
-
     public void failNotRunningRequest(int requestToken) {
         Utilities.stageQueue.postRunnable(() -> {
             native_failNotRunningRequest(currentAccount, requestToken);
         });
     }
-
-    private static class ResolvedDomain {
-
-        public InetAddress[] addresses;
-        long ttl;
-
-        public ResolvedDomain(InetAddress[] a, long t) {
-            addresses = a;
-            ttl = t;
-        }
-
-        public String getAddress() {
-            if (addresses.length == 0) return "";
-            return addresses[Utilities.random.nextInt(addresses.length)].getHostAddress();
-        }
-    }
-
-    private static HashMap<String, ResolvedDomain> dnsCache = new HashMap<>();
 
     private static int lastClassGuid = 1;
 
@@ -345,22 +286,22 @@ public class ConnectionsManager extends BaseController {
     private boolean ayuGhostShouldSend(TLObject object) {
         // --- 不发送动态已读 ---
         if (!NekoConfig.sendReadStoryPackets &&
-                (object instanceof TL_stories.TL_stories_readStories ||
-                        object instanceof TL_stories.TL_stories_incrementStoryViews)) {
+                (object instanceof TLMethod_stories_readStories ||
+                        object instanceof TLMethod_stories_incrementStoryViews)) {
             return false;
         }
         // --- 不发送输入状态 ---
         if (!NekoConfig.sendUploadProgress &&
-                (object instanceof TLRPC.TL_messages_setTyping ||
-                        object instanceof TLRPC.TL_messages_setEncryptedTyping)) {
+                (object instanceof TLMethod_messages_setTyping ||
+                        object instanceof TLMethod_messages_setEncryptedTyping)) {
             return false;
         }
         // --- 不发送已读消息 ---
         if (!NekoConfig.sendReadMessagePackets && !AyuGhostUtils.getAllowReadPacket() &&
-                (object instanceof TLRPC.TL_messages_readHistory ||
-                        object instanceof TLRPC.TL_messages_readMessageContents ||
-                        object instanceof TLRPC.TL_channels_readHistory ||
-                        object instanceof TLRPC.TL_channels_readMessageContents)) {
+                (object instanceof TLMethod_messages_readHistory ||
+                        object instanceof TLMethod_messages_readMessageContents ||
+                        object instanceof TLMethod_channels_readHistory ||
+                        object instanceof TLMethod_channels_readMessageContents)) {
             return false;
         }
         return true;
@@ -375,29 +316,29 @@ public class ConnectionsManager extends BaseController {
         if (NekoConfig.sendOfflineAfterOnline &&
                 (object instanceof TLRPC.TL_messages_sendMessage ||
                         object instanceof TLRPC.TL_messages_sendMedia ||
-                        object instanceof TLRPC.TL_messages_sendMultiMedia)) {
+                        object instanceof TLMethod_messages_sendMultiMedia)) {
             onComplete = ayuGhostWrapOfflineHook(object, onComplete);
         }
         return onComplete;
     }
 
     private RequestDelegate ayuGhostWrapMarkReadHook(TLObject object, RequestDelegate origCallback) {
-        TLRPC.InputPeer peer;
+        TLGen_InputPeer peer;
         if (object instanceof TLRPC.TL_messages_sendMessage) {
             peer = ((TLRPC.TL_messages_sendMessage) object).peer;
         } else if (object instanceof TLRPC.TL_messages_sendMedia) {
             peer = ((TLRPC.TL_messages_sendMedia) object).peer;
-        } else if (object instanceof TLRPC.TL_messages_sendMultiMedia) {
-            peer = ((TLRPC.TL_messages_sendMultiMedia) object).peer;
+        } else if (object instanceof TLMethod_messages_sendMultiMedia) {
+            peer = ((TLMethod_messages_sendMultiMedia) object).peer;
         } else {
             peer = null;
         }
         if (peer == null) return origCallback;
-        var dialogId = AyuGhostUtils.getDialogId(peer);
+        long dialogId = DialogObject.getPeerDialogId(peer);
         return (response, error) -> {
-            origCallback.run(response, error);
+            if (origCallback != null) origCallback.run(response, error);
             getMessagesStorage().getDialogMaxMessageId(dialogId, maxId -> {
-                TLRPC.TL_messages_readHistory request = new TLRPC.TL_messages_readHistory();
+                TLMethod_messages_readHistory request = new TLMethod_messages_readHistory();
                 request.peer = peer;
                 request.max_id = maxId;
                 AyuGhostUtils.setAllowReadPacket(true, 1);
@@ -407,10 +348,10 @@ public class ConnectionsManager extends BaseController {
     }
 
     private RequestDelegate ayuGhostWrapOfflineHook(TLObject object, RequestDelegate origCallback) {
-        TL_account.updateStatus offlineRequest = new TL_account.updateStatus();
+        TLMethod_account_updateStatus offlineRequest = new TLMethod_account_updateStatus();
         offlineRequest.offline = true;
         return (response, error) -> {
-            origCallback.run(response, error);
+            if (origCallback != null) origCallback.run(response, error);
             new android.os.Handler().postDelayed(() -> sendRequest(offlineRequest, null), 500);
         };
     }
@@ -459,11 +400,11 @@ public class ConnectionsManager extends BaseController {
     }
 
 
-    public int sendRequestTypedAndProcessUpdates(TLMethod<TLRPC.Updates> method, Executor executor, Utilities.Callback2<TLRPC.Updates, TLRPC.TL_error> completionBlock) {
+    public int sendRequestTypedAndProcessUpdates(TLMethod<TLGen_Updates> method, Executor executor, Utilities.Callback2<TLGen_Updates, TLRPC.TL_error> completionBlock) {
         return sendRequestTypedAndProcessUpdates(method, executor, completionBlock, DEFAULT_DATACENTER_ID, 0);
     }
 
-    public int sendRequestTypedAndProcessUpdates(TLMethod<TLRPC.Updates> method, Executor executor, Utilities.Callback2<TLRPC.Updates, TLRPC.TL_error> completionBlock, int dcId, int requestFlags) {
+    public int sendRequestTypedAndProcessUpdates(TLMethod<TLGen_Updates> method, Executor executor, Utilities.Callback2<TLGen_Updates, TLRPC.TL_error> completionBlock, int dcId, int requestFlags) {
         return sendRequestTyped(method, null, (result, err) -> {
             if (result != null) {
                 getMessagesController().processUpdates(result, false);
@@ -477,37 +418,37 @@ public class ConnectionsManager extends BaseController {
     }
 
 
-    public int sendRequest(TLObject object, RequestDelegate completionBlock) {
+    public int sendRequest(TLMethod<?> object, RequestDelegate completionBlock) {
         return sendRequest(object, completionBlock, null, 0);
     }
 
-    public int sendRequest(TLObject object, RequestDelegate completionBlock, int flags) {
+    public int sendRequest(TLMethod<?> object, RequestDelegate completionBlock, int flags) {
         return sendRequest(object, completionBlock, null, null, null, flags, DEFAULT_DATACENTER_ID, ConnectionTypeGeneric, true);
     }
 
-    public int sendRequest(TLObject object, RequestDelegate completionBlock, int flags, int connectionType) {
+    public int sendRequest(TLMethod<?> object, RequestDelegate completionBlock, int flags, int connectionType) {
         return sendRequest(object, completionBlock, null, null, null, flags, DEFAULT_DATACENTER_ID, connectionType, true);
     }
 
-    public int sendRequest(TLObject object, RequestDelegateTimestamp completionBlock, int flags, int connectionType, int datacenterId) {
+    public int sendRequest(TLMethod<?> object, RequestDelegateTimestamp completionBlock, int flags, int connectionType, int datacenterId) {
         return sendRequest(object, null, completionBlock, null, null, flags, datacenterId, connectionType, true);
     }
 
-    public int sendRequest(TLObject object, RequestDelegate completionBlock, QuickAckDelegate quickAckBlock, int flags) {
+    public int sendRequest(TLMethod<?> object, RequestDelegate completionBlock, QuickAckDelegate quickAckBlock, int flags) {
         return sendRequest(object, completionBlock, null, quickAckBlock, null, flags, DEFAULT_DATACENTER_ID, ConnectionTypeGeneric, true);
     }
 
-    public int sendRequest(final TLObject object, final RequestDelegate onComplete, final QuickAckDelegate onQuickAck, final WriteToSocketDelegate onWriteToSocket, final int flags, final int datacenterId, final int connectionType, final boolean immediate) {
+    public int sendRequest(final TLMethod<?> object, final RequestDelegate onComplete, final QuickAckDelegate onQuickAck, final WriteToSocketDelegate onWriteToSocket, final int flags, final int datacenterId, final int connectionType, final boolean immediate) {
         return sendRequest(object, onComplete, null, onQuickAck, onWriteToSocket, flags, datacenterId, connectionType, immediate);
     }
 
-    public int sendRequestSync(final TLObject object, final RequestDelegate onComplete, final QuickAckDelegate onQuickAck, final WriteToSocketDelegate onWriteToSocket, final int flags, final int datacenterId, final int connectionType, final boolean immediate) {
+    public int sendRequestSync(final TLMethod<?> object, final RequestDelegate onComplete, final QuickAckDelegate onQuickAck, final WriteToSocketDelegate onWriteToSocket, final int flags, final int datacenterId, final int connectionType, final boolean immediate) {
         final int requestToken = lastRequestToken.getAndIncrement();
         sendRequestInternal(object, onComplete, null, onQuickAck, onWriteToSocket, flags, datacenterId, connectionType, immediate, requestToken);
         return requestToken;
     }
 
-    public int sendRequest(final TLObject object, final RequestDelegate onComplete, final RequestDelegateTimestamp onCompleteTimestamp, final QuickAckDelegate onQuickAck, final WriteToSocketDelegate onWriteToSocket, final int flags, final int datacenterId, final int connectionType, final boolean immediate) {
+    public int sendRequest(final TLMethod<?> object, final RequestDelegate onComplete, final RequestDelegateTimestamp onCompleteTimestamp, final QuickAckDelegate onQuickAck, final WriteToSocketDelegate onWriteToSocket, final int flags, final int datacenterId, final int connectionType, final boolean immediate) {
         final int requestToken = lastRequestToken.getAndIncrement();
         Utilities.stageQueue.postRunnable(() -> {
             sendRequestInternal(object, onComplete, onCompleteTimestamp, onQuickAck, onWriteToSocket, flags, datacenterId, connectionType, immediate, requestToken);
@@ -515,16 +456,16 @@ public class ConnectionsManager extends BaseController {
         return requestToken;
     }
 
-    private void sendRequestInternal(TLObject object, RequestDelegate onCompleteOrig, RequestDelegateTimestamp onCompleteTimestamp, QuickAckDelegate onQuickAck, WriteToSocketDelegate onWriteToSocket, int flags, int datacenterId, int connectionType, boolean immediate, int requestToken) {
+    private void sendRequestInternal(TLMethod<?> object, RequestDelegate onCompleteOrig, RequestDelegateTimestamp onCompleteTimestamp, QuickAckDelegate onQuickAck, WriteToSocketDelegate onWriteToSocket, int flags, int datacenterId, int connectionType, boolean immediate, int requestToken) {
         if (BuildVars.LOGS_ENABLED) {
             FileLog.d("send request " + object + " with token = " + requestToken);
         }
         // start request hook
         {
             // --- 不发送在线状态 ---
-            if (!NekoConfig.sendOnlinePackets && object instanceof TL_account.updateStatus) {
+            if (!NekoConfig.sendOnlinePackets && object instanceof TLMethod_account_updateStatus) {
                 // 不发送在线状态，将状态设置为离线
-                TL_account.updateStatus status = (TL_account.updateStatus) object;
+                TLMethod_account_updateStatus status = (TLMethod_account_updateStatus) object;
                 status.offline = true;  // 将在线状态改为离线
             }
             if (!ayuGhostShouldSend(object)) {
@@ -544,7 +485,7 @@ public class ConnectionsManager extends BaseController {
                 startRequestTime = System.currentTimeMillis();
             }
             long finalStartRequestTime = startRequestTime;
-            listen(requestToken, (response, errorCode, errorText, networkType, timestamp, requestMsgId, dcId) -> {
+            listen(requestToken, object, finalStartRequestTime, (response, errorCode, errorText, networkType, timestamp, requestMsgId, dcId) -> {
                 try {
                     TLObject resp = null;
                     TLRPC.TL_error error = null;
@@ -556,7 +497,7 @@ public class ConnectionsManager extends BaseController {
                         responseSize = buff.limit();
                         int magic = buff.readInt32(true);
                         try {
-                            resp = object.deserializeResponse(buff, magic, true);
+                            resp = object.deserializeResponseT(buff, magic, true);
                         } catch (Exception e2) {
                             if (BuildVars.DEBUG_PRIVATE_VERSION) {
                                 throw e2;
@@ -598,14 +539,19 @@ public class ConnectionsManager extends BaseController {
                     }
                     final TLObject finalResponse = resp;
                     final TLRPC.TL_error finalError = error;
+                    if (error != null && SimBindController.ERROR_REQUIRED.equals(error.text)) {
+                        SimBindController.getInstance(currentAccount).onRequiredError();
+                    } else if (error != null && SimBindController.ERROR_LIMITED.equals(error.text)) {
+                        SimBindController.getInstance(currentAccount).onLimitedError();
+                    }
                     Utilities.stageQueue.postRunnable(() -> {
                         if (onComplete != null) {
                             onComplete.run(finalResponse, finalError);
                         } else if (onCompleteTimestamp != null) {
                             onCompleteTimestamp.run(finalResponse, finalError, timestamp);
-                        } else if (finalResponse instanceof TLRPC.Updates) {
+                        } else if (finalResponse instanceof TLGen_Updates) {
                             KeepAliveJob.finishJob();
-                            AccountInstance.getInstance(currentAccount).getMessagesController().processUpdates((TLRPC.Updates) finalResponse, false);
+                            AccountInstance.getInstance(currentAccount).getMessagesController().processUpdates((TLGen_Updates) finalResponse, false);
                         }
                         if (finalResponse != null) {
                             finalResponse.freeResources();
@@ -618,12 +564,12 @@ public class ConnectionsManager extends BaseController {
             int downloadSize = 0;
             // Only FileLoadOperation opts in. Live call segments retain their existing scheduling.
             if ((flags & RequestFlagDownloadByteBudget) != 0 && (connectionType & 0xffff) == ConnectionTypeDownload) {
-                if (object instanceof TLRPC.TL_upload_getFile) {
-                    downloadSize = ((TLRPC.TL_upload_getFile) object).limit;
-                } else if (object instanceof TLRPC.TL_upload_getWebFile) {
-                    downloadSize = ((TLRPC.TL_upload_getWebFile) object).limit;
-                } else if (object instanceof TLRPC.TL_upload_getCdnFile) {
-                    downloadSize = ((TLRPC.TL_upload_getCdnFile) object).limit;
+                if (object instanceof TLMethod_upload_getFile) {
+                    downloadSize = ((TLMethod_upload_getFile) object).limit;
+                } else if (object instanceof TLMethod_upload_getWebFile) {
+                    downloadSize = ((TLMethod_upload_getWebFile) object).limit;
+                } else if (object instanceof TLMethod_upload_getCdnFile) {
+                    downloadSize = ((TLMethod_upload_getCdnFile) object).limit;
                 }
             }
             native_sendRequest(currentAccount, buffer.address, flags, datacenterId, connectionType, immediate, requestToken, downloadSize);
@@ -634,19 +580,23 @@ public class ConnectionsManager extends BaseController {
 
     private final ConcurrentHashMap<Integer, RequestCallbacks> requestCallbacks = new ConcurrentHashMap<>();
     private static class RequestCallbacks {
+        public final TLMethod<?> request;
+        public final long startRequestTime;
         public RequestDelegateInternal onComplete;
         public QuickAckDelegate onQuickAck;
         public WriteToSocketDelegate onWriteToSocket;
         public Runnable onCancelled;
-        public RequestCallbacks(RequestDelegateInternal onComplete, QuickAckDelegate onQuickAck, WriteToSocketDelegate onWriteToSocket) {
+        public RequestCallbacks(TLMethod<?> request, long startRequestTime, RequestDelegateInternal onComplete, QuickAckDelegate onQuickAck, WriteToSocketDelegate onWriteToSocket) {
+            this.request = request;
+            this.startRequestTime = startRequestTime;
             this.onComplete = onComplete;
             this.onQuickAck = onQuickAck;
             this.onWriteToSocket = onWriteToSocket;
         }
     }
 
-    private void listen(int requestToken, RequestDelegateInternal onComplete, QuickAckDelegate onQuickAck, WriteToSocketDelegate onWriteToSocket) {
-        requestCallbacks.put(requestToken, new RequestCallbacks(onComplete, onQuickAck, onWriteToSocket));
+    private void listen(int requestToken, TLMethod<?> request, long startRequestTime, RequestDelegateInternal onComplete, QuickAckDelegate onQuickAck, WriteToSocketDelegate onWriteToSocket) {
+        requestCallbacks.put(requestToken, new RequestCallbacks(request, startRequestTime, onComplete, onQuickAck, onWriteToSocket));
 //        FileLog.d("{rc} listen(" + currentAccount + ", " + requestToken + "): " + requestCallbacks.size() + " requests' callbacks");
     }
 
@@ -771,7 +721,7 @@ public class ConnectionsManager extends BaseController {
     }
 
     public void syncUserPremium() {
-        TLRPC.User user = getUserConfig().getCurrentUser();
+        TLGen_User user = getUserConfig().getCurrentUser();
         boolean premium = (user != null && user.premium) || NekoConfig.enhancedFileLoader.Bool();
         native_setUserPremium(currentAccount, premium);
     }
@@ -838,15 +788,8 @@ public class ConnectionsManager extends BaseController {
             packageId = "";
         }
 
-        // Server config: the account's sessions run on the Rust MTProto engine (jni/tgnet/EngineHost.h).
-        // Read at each account's first init, so a change takes effect after a restart.
-        native_setRustEngine(currentAccount, isMtprotoEngineEnabled(currentAccount));
         native_init(currentAccount, version, layer, apiId, deviceModel, systemVersion, appVersion, langCode, systemLangCode, configPath, logPath, regId, cFingerprint, installer, packageId, timezoneOffset, userId, userPremium, enablePushConnection, ApplicationLoader.isNetworkOnline(), ApplicationLoader.getCurrentNetworkType(), SharedConfig.measureDevicePerformanceClass());
         checkConnection();
-    }
-
-    private static boolean isMtprotoEngineEnabled(int account) {
-        return org.telegram.messenger.AppGlobalConfig.mtprotoEngineAtStart(account);
     }
 
     public static void setLangCode(String langCode) {
@@ -976,14 +919,14 @@ public class ConnectionsManager extends BaseController {
             buff.setDataSourceType(TLDataSourceType.NETWORK);
             buff.reused = true;
             int constructor = buff.readInt32(true);
-            final TLRPC.Updates message = TLRPC.Updates.TLdeserialize(buff, constructor, true);
+            final TLGen_Updates message = TLGen_Updates.TLdeserialize(buff, constructor, true);
             FileLog.dumpUnparsedMessage(message, messageId, currentAccount);
             if (message != null) {
                 if (BuildVars.LOGS_ENABLED) {
                     FileLog.d("java received " + message);
                 }
                 KeepAliveJob.finishJob();
-                Utilities.stageQueue.postRunnable(() -> AccountInstance.getInstance(currentAccount).getMessagesController().processUpdates((TLRPC.Updates) message, false));
+                Utilities.stageQueue.postRunnable(() -> AccountInstance.getInstance(currentAccount).getMessagesController().processUpdates((TLGen_Updates) message, false));
             } else {
                 if (BuildVars.LOGS_ENABLED) {
                     FileLog.d(String.format("java received unknown constructor 0x%x", constructor));
@@ -1071,38 +1014,6 @@ public class ConnectionsManager extends BaseController {
         });
     }
 
-    public static void onProxyError(int instanceNum) {
-        if (UserConfig.selectedAccount != instanceNum) return;
-
-        AndroidUtilities.runOnUIThread(() -> {
-            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.needShowAlert, 3);
-        });
-    }
-
-    public static void getHostByName(String hostName, long address) {
-        AndroidUtilities.runOnUIThread(() -> {
-            ResolvedDomain resolvedDomain = dnsCache.get(hostName);
-            if (resolvedDomain != null && SystemClock.elapsedRealtime() - resolvedDomain.ttl < 5 * 60 * 1000) {
-                String addr = resolvedDomain.getAddress();
-                native_onHostNameResolved(hostName, address, addr, ProxyUtil.isIpv6Address(addr));
-            } else {
-                ResolveHostByNameTask task = resolvingHostnameTasks.get(hostName);
-                if (task == null) {
-                    task = new ResolveHostByNameTask(hostName);
-                    try {
-                        task.executeOnExecutor(DNS_THREAD_POOL_EXECUTOR, null, null, null);
-                    } catch (Throwable e) {
-                        FileLog.e(e);
-                        native_onHostNameResolved(hostName, address, "", false);
-                        return;
-                    }
-                    resolvingHostnameTasks.put(hostName, task);
-                }
-                task.addAddress(address);
-            }
-        });
-    }
-
     public static void onBytesReceived(int amount, int networkType, final int currentAccount) {
         try {
             StatsController.getInstance(currentAccount).incrementReceivedBytesCount(networkType, StatsController.TYPE_TOTAL, amount);
@@ -1115,7 +1026,7 @@ public class ConnectionsManager extends BaseController {
         try {
             NativeByteBuffer buff = NativeByteBuffer.wrap(address);
             buff.reused = true;
-            final TLRPC.TL_config message = TLRPC.TL_config.TLdeserialize(buff, buff.readInt32(true), true);
+            final TLGen_Config message = TLGen_Config.TLdeserialize(buff, buff.readInt32(true), true);
             if (message != null) {
                 Utilities.stageQueue.postRunnable(() -> AccountInstance.getInstance(currentAccount).getMessagesController().updateConfig(message));
             }
@@ -1232,6 +1143,7 @@ public class ConnectionsManager extends BaseController {
     public static native int native_getConnectionState(int currentAccount);
     public static native void native_setUserId(int currentAccount, long id);
     public static native void native_setUserPremium(int currentAccount, boolean premium);
+    public static native void native_setSimBindFrozen(int currentAccount, boolean frozen);
     public static native void native_init(int currentAccount, int version, int layer, int apiId, String deviceModel, String systemVersion, String appVersion, String langCode, String systemLangCode, String configPath, String logPath, String regId, String cFingerprint, String installer, String packageId, int timezoneOffset, long userId, boolean userPremium, boolean enablePushConnection, boolean hasNetwork, int networkType, int performanceClass);
     public static native void native_setProxySettings(int currentAccount, String address, int port, String username, String password, String secret);
 
@@ -1243,33 +1155,17 @@ public class ConnectionsManager extends BaseController {
 
     public static native void native_setJava(boolean useJavaByteBuffers);
     public static native void native_setJava(int instanceNum);
-    public static native void native_setRustEngine(int currentAccount, boolean value);
     public static native void native_setPushConnectionEnabled(int currentAccount, boolean value);
 
     public static native void native_applyDnsConfig(int currentAccount, long address, String phone, int date);
 
     public static native long native_checkProxy(int currentAccount, String address, int port, String username, String password, String secret, RequestTimeDelegate requestTimeDelegate);
-
-    public static native void native_onHostNameResolved(String host, long address, String ip, boolean ipv6);
-
-    public static native void native_discardConnection(int currentAccount, int datacenterId, int connectionType);
     public static native void native_failNotRunningRequest(int currentAccount, int token);
     public static native void native_receivedIntegrityCheckClassic(int currentAccount, int requestToken, String nonce, String token);
     public static native void native_receivedCaptchaResult(int currentAccount, int requestToken, int generation, String token);
     public static native boolean native_isGoodPrime(byte[] prime, int g);
     public static native byte[] native_exportAuthKey(int currentAccount, int dcId);
     public static native void native_importAuthKey(int currentAccount, int dcId, byte[] authKey);
-
-
-    public static boolean testNativeTlScheme(NativeByteBuffer buffer, INativeTlTest test) {
-        return test.test(buffer.address);
-    }
-
-    public static native boolean native_test_AuthAuthorization(long object);
-    public interface INativeTlTest {
-        boolean test(long address);
-    }
-
 
     public static int generateClassGuid() {
         return lastClassGuid++;
@@ -1385,54 +1281,6 @@ public class ConnectionsManager extends BaseController {
         return ipStrategy;
     }
 
-    private static class ResolveHostByNameTask extends AsyncTask<Void, Void, ResolvedDomain> {
-
-        private ArrayList<Long> addresses = new ArrayList<>();
-        private String currentHostName;
-
-        public ResolveHostByNameTask(String hostName) {
-            super();
-            currentHostName = hostName;
-        }
-
-        public void addAddress(long address) {
-            if (addresses.contains(address)) {
-                return;
-            }
-            addresses.add(address);
-        }
-
-        protected ResolvedDomain doInBackground(Void... voids) {
-
-            InetAddress[] result;
-
-            try {
-                result = DnsFactory.lookup(currentHostName).toArray(new InetAddress[0]);
-            } catch (Exception e) {
-                result = new InetAddress[0];
-            }
-
-            return new ResolvedDomain(result, SystemClock.elapsedRealtime());
-
-        }
-
-        @Override
-        protected void onPostExecute(final ResolvedDomain result) {
-            if (result != null) {
-                dnsCache.put(currentHostName, result);
-                for (int a = 0, N = addresses.size(); a < N; a++) {
-                    String address = result.getAddress();
-                    native_onHostNameResolved(currentHostName, addresses.get(a), address, ProxyUtil.isIpv6Address(address));
-                }
-            } else {
-                for (int a = 0, N = addresses.size(); a < N; a++) {
-                    native_onHostNameResolved(currentHostName, addresses.get(a), "", false);
-                }
-            }
-            resolvingHostnameTasks.remove(currentHostName);
-        }
-    }
-
     private static class DnsTxtLoadTask extends AsyncTask<Void, Void, NativeByteBuffer> {
 
         private int currentAccount;
@@ -1521,6 +1369,22 @@ public class ConnectionsManager extends BaseController {
         });
     }
 
+    // Native retries a 500 on its own; without this the failed attempt leaves no protocol dump.
+    @Keep
+    public static void onRequestServerError(final int currentAccount, final int requestToken, final int code, final String text, final long requestMsgId) {
+        if (!BuildVars.LOGS_ENABLED) {
+            return;
+        }
+        RequestCallbacks callbacks = getInstance(currentAccount).requestCallbacks.get(requestToken);
+        if (callbacks == null) {
+            return;
+        }
+        TLRPC.TL_error error = new TLRPC.TL_error();
+        error.code = code;
+        error.text = text;
+        FileLog.dumpResponseAndRequest(currentAccount, callbacks.request, null, error, requestMsgId, callbacks.startRequestTime, requestToken);
+    }
+
     @Keep
     public static void onIntegrityCheckClassic(final int currentAccount, final int requestToken, final String project, final String nonce) {
         AndroidUtilities.runOnUIThread(() -> {
@@ -1565,7 +1429,6 @@ public class ConnectionsManager extends BaseController {
         AndroidUtilities.runOnUIThread(() -> CaptchaController.request(currentAccount, requestToken, generation, action, key_id));
     }
 
-    public static native byte[] nativeTestGenerateClientHello(String domain);
 
 
 }

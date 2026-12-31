@@ -7,6 +7,7 @@ import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.CameraScanActivity;
+import org.telegram.tlgen.*;
 
 import tw.nekomimi.nekogram.session.SessionQr;
 
@@ -26,7 +27,7 @@ public class LoginQrScanner {
         }
     }
 
-    public static void showScanner(BaseFragment fragment, Utilities.Callback2<TLRPC.auth_Authorization, String> done) {
+    public static void showScanner(BaseFragment fragment, Utilities.Callback2<TLGen_auth_Authorization, String> done) {
         CameraScanActivity.showAsSheet(fragment, true, CameraScanActivity.TYPE_QR, new CameraScanActivity.CameraScanActivityDelegate() {
             @Override
             public void didFindQr(String link) {

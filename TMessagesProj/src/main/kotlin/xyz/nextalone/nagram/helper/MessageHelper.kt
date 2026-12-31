@@ -37,7 +37,7 @@ import org.telegram.messenger.UserConfig
 import org.telegram.messenger.Utilities
 import org.telegram.messenger.browser.Browser
 import org.telegram.tgnet.TLRPC
-import org.telegram.tgnet.TLRPC.Chat
+import org.telegram.tlgen.TLGen_Chat
 import org.telegram.tgnet.TLRPC.TL_messageEntityBankCard
 import org.telegram.tgnet.TLRPC.TL_messageEntityBotCommand
 import org.telegram.tgnet.TLRPC.TL_messageEntityCashtag
@@ -251,7 +251,7 @@ object MessageHelper {
     fun canSendAsDice(text: String, parentFragment: ChatActivity, dialog_id: Long): Boolean {
         var canSendGames = true
         if (DialogObject.isChatDialog(dialog_id)) {
-            val chat: Chat = parentFragment.messagesController.getChat(-dialog_id)
+            val chat: TLGen_Chat = parentFragment.messagesController.getChat(-dialog_id)
             canSendGames = ChatObject.canSendStickers(chat)
         }
         return canSendGames && parentFragment.messagesController.diceEmojies.contains(

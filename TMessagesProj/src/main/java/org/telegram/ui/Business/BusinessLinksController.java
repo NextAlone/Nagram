@@ -17,7 +17,7 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.NativeByteBuffer;
 import org.telegram.tgnet.TLRPC;
-import org.telegram.tgnet.tl.TL_account;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.Components.BulletinFactory;
 
@@ -43,7 +43,7 @@ public class BusinessLinksController {
 
     public final int currentAccount;
 
-    public final ArrayList<TL_account.TL_businessChatLink> links = new ArrayList<>();
+    public final ArrayList<TLGen_BusinessChatLink> links = new ArrayList<>();
 
     private boolean loading = false;
     private boolean loaded = false;
@@ -81,9 +81,9 @@ public class BusinessLinksController {
         if (fromCache) {
             MessagesStorage storage = MessagesStorage.getInstance(currentAccount);
             storage.getStorageQueue().postRunnable(() -> {
-                final ArrayList<TL_account.TL_businessChatLink> result = new ArrayList<>();
-                final ArrayList<TLRPC.User> users = new ArrayList<>();
-                final ArrayList<TLRPC.Chat> chats = new ArrayList<>();
+                final ArrayList<TLGen_BusinessChatLink> result = new ArrayList<>();
+                final ArrayList<TLGen_User> users = new ArrayList<>();
+                final ArrayList<TLGen_Chat> chats = new ArrayList<>();
 
                 SQLiteCursor cursor = null;
                 try {
@@ -91,7 +91,7 @@ public class BusinessLinksController {
                     cursor = db.queryFinalized("SELECT data FROM business_links ORDER BY order_value ASC");
                     while (cursor.next()) {
                         NativeByteBuffer data = cursor.byteBufferValue(0);
-                        TL_account.TL_businessChatLink link = TL_account.TL_businessChatLink.TLdeserialize(data, data.readInt32(false), false);
+                        TLGen_BusinessChatLink link = TLGen_BusinessChatLink.TLdeserialize(data, data.readInt32(false), false);
                         result.add(link);
                     }
                     cursor.dispose();
@@ -99,7 +99,7 @@ public class BusinessLinksController {
                     final ArrayList<Long> usersToLoad = new ArrayList<>();
                     final ArrayList<Long> chatsToLoad = new ArrayList<>();
                     for (int i = 0; i < result.size(); ++i) {
-                        TL_account.TL_businessChatLink link = result.get(i);
+                        TLGen_BusinessChatLink link = result.get(i);
                         if (!link.entities.isEmpty()) {
                             for (int a = 0; a < link.entities.size(); a++) {
                                 TLRPC.MessageEntity entity = link.entities.get(a);
@@ -137,10 +137,10 @@ public class BusinessLinksController {
                 });
             });
         } else {
-            TL_account.getBusinessChatLinks req = new TL_account.getBusinessChatLinks();
+            TLMethod_account_getBusinessChatLinks req = new TLMethod_account_getBusinessChatLinks();
             ConnectionsManager.getInstance(currentAccount).sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
-                if (res instanceof TL_account.businessChatLinks) {
-                    TL_account.businessChatLinks businessChatLinks = (TL_account.businessChatLinks) res;
+                if (res instanceof TLGen_account_BusinessChatLinks) {
+                    TLGen_account_BusinessChatLinks businessChatLinks = (TLGen_account_BusinessChatLinks) res;
 
                     links.clear();
                     links.addAll(businessChatLinks.links);
@@ -163,13 +163,13 @@ public class BusinessLinksController {
     }
 
     public void createEmptyLink() {
-        TL_account.createBusinessChatLink req = new TL_account.createBusinessChatLink();
-        req.link = new TL_account.TL_inputBusinessChatLink();
+        TLMethod_account_createBusinessChatLink req = new TLMethod_account_createBusinessChatLink();
+        req.link = new TLGen_InputBusinessChatLink();
         req.link.message = "";
 
         ConnectionsManager.getInstance(currentAccount).sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
-            if (res instanceof TL_account.TL_businessChatLink) {
-                TL_account.TL_businessChatLink businessChatLink = (TL_account.TL_businessChatLink) res;
+            if (res instanceof TLGen_BusinessChatLink) {
+                TLGen_BusinessChatLink businessChatLink = (TLGen_BusinessChatLink) res;
                 links.add(businessChatLink);
 
                 NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.businessLinksUpdated);
@@ -181,7 +181,7 @@ public class BusinessLinksController {
     }
 
     public void deleteLinkUndoable(BaseFragment fragment, String slug) {
-        TL_account.TL_businessChatLink link = findLink(slug);
+        TLGen_BusinessChatLink link = findLink(slug);
         if (link != null) {
             int index = links.indexOf(link);
             links.remove(link);
@@ -193,11 +193,11 @@ public class BusinessLinksController {
                         NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.businessLinksUpdated);
                     },
                     () -> {
-                        TL_account.deleteBusinessChatLink req = new TL_account.deleteBusinessChatLink();
+                        TLMethod_account_deleteBusinessChatLink req = new TLMethod_account_deleteBusinessChatLink();
                         req.slug = slug;
 
                         ConnectionsManager.getInstance(currentAccount).sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
-                            if (res instanceof TLRPC.TL_boolTrue) {
+                            if (TLGen_Bool.boolTrue.is(res)) {
                                 if (links.contains(link)) {
                                     links.remove(link);
                                     NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.businessLinksUpdated);
@@ -212,12 +212,12 @@ public class BusinessLinksController {
     }
 
     public void editLinkMessage(String slug, String message, ArrayList<TLRPC.MessageEntity> entities, Runnable onDone) {
-        TL_account.TL_businessChatLink link = findLink(slug);
+        TLGen_BusinessChatLink link = findLink(slug);
         if (link == null) {
             return;
         }
 
-        TL_account.TL_inputBusinessChatLink inputLink = new TL_account.TL_inputBusinessChatLink();
+        TLGen_InputBusinessChatLink inputLink = new TLGen_InputBusinessChatLink();
         inputLink.message = message;
         inputLink.entities = entities;
         inputLink.title = link.title;
@@ -226,12 +226,12 @@ public class BusinessLinksController {
     }
 
     public void editLinkTitle(String slug, String title) {
-        TL_account.TL_businessChatLink link = findLink(slug);
+        TLGen_BusinessChatLink link = findLink(slug);
         if (link == null) {
             return;
         }
 
-        TL_account.TL_inputBusinessChatLink inputLink = new TL_account.TL_inputBusinessChatLink();
+        TLGen_InputBusinessChatLink inputLink = new TLGen_InputBusinessChatLink();
         inputLink.message = link.message;
         inputLink.entities = link.entities;
         inputLink.title = title;
@@ -240,7 +240,7 @@ public class BusinessLinksController {
     }
 
     private void saveToCache() {
-        ArrayList<TL_account.TL_businessChatLink> linksCopy = new ArrayList<>(links);
+        ArrayList<TLGen_BusinessChatLink> linksCopy = new ArrayList<>(links);
 
         MessagesStorage storage = MessagesStorage.getInstance(currentAccount);
         storage.getStorageQueue().postRunnable(() -> {
@@ -250,7 +250,7 @@ public class BusinessLinksController {
                 db.executeFast("DELETE FROM business_links").stepThis().dispose();
                 state = db.executeFast("REPLACE INTO business_links VALUES(?, ?)");
                 for (int i = 0; i < linksCopy.size(); i++) {
-                    TL_account.TL_businessChatLink link = linksCopy.get(i);
+                    TLGen_BusinessChatLink link = linksCopy.get(i);
                     NativeByteBuffer data = new NativeByteBuffer(link.getObjectSize());
                     link.serializeToStream(data);
                     state.requery();
@@ -268,8 +268,8 @@ public class BusinessLinksController {
         });
     }
 
-    private void editLink(TL_account.TL_businessChatLink link, TL_account.TL_inputBusinessChatLink inputLink, Runnable onDone) {
-        TL_account.editBusinessChatLink req = new TL_account.editBusinessChatLink();
+    private void editLink(TLGen_BusinessChatLink link, TLGen_InputBusinessChatLink inputLink, Runnable onDone) {
+        TLMethod_account_editBusinessChatLink req = new TLMethod_account_editBusinessChatLink();
         req.slug = link.link;
 
         if (!inputLink.entities.isEmpty()) {
@@ -281,8 +281,8 @@ public class BusinessLinksController {
         req.link = inputLink;
 
         ConnectionsManager.getInstance(currentAccount).sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
-            if (res instanceof TL_account.TL_businessChatLink) {
-                TL_account.TL_businessChatLink updatedLink = (TL_account.TL_businessChatLink) res;
+            if (res instanceof TLGen_BusinessChatLink) {
+                TLGen_BusinessChatLink updatedLink = (TLGen_BusinessChatLink) res;
                 int index = links.indexOf(link);
                 if (index != -1) {
                     links.set(index, updatedLink);
@@ -298,9 +298,9 @@ public class BusinessLinksController {
         }));
     }
 
-    public TL_account.TL_businessChatLink findLink(String slug) {
+    public TLGen_BusinessChatLink findLink(String slug) {
         for (int i = 0; i < links.size(); i++) {
-            TL_account.TL_businessChatLink chatLink = links.get(i);
+            TLGen_BusinessChatLink chatLink = links.get(i);
             if (TextUtils.equals(chatLink.link, slug) ||
                     TextUtils.equals(chatLink.link, "https://" + slug) ||
                     TextUtils.equals(chatLink.link, "https://t.me/m/" + slug) ||

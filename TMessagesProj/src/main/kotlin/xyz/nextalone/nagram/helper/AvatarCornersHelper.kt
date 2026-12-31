@@ -4,7 +4,7 @@ import android.graphics.drawable.Drawable
 import org.telegram.messenger.ChatObject
 import org.telegram.messenger.ImageLocation
 import org.telegram.messenger.MessagesController
-import org.telegram.tgnet.TLRPC
+import org.telegram.tlgen.TLGen_Chat
 import org.telegram.ui.Components.AvatarDrawable
 import org.telegram.ui.Components.VectorAvatarThumbDrawable
 import xyz.nextalone.nagram.NaConfig
@@ -57,13 +57,13 @@ object AvatarCornersHelper {
         if (peer == null && thumb !is AvatarDrawable && thumb !is VectorAvatarThumbDrawable) {
             return false
         }
-        val chat = parentObject as? TLRPC.Chat
+        val chat = parentObject as? TLGen_Chat
             ?: peer?.channel_id?.takeIf { it != 0L }?.let {
                 MessagesController.getInstance(currentAccount).getChat(it)
             }
         return !keepsOwnShape(chat)
     }
 
-    private fun keepsOwnShape(chat: TLRPC.Chat?): Boolean =
+    private fun keepsOwnShape(chat: TLGen_Chat?): Boolean =
         ChatObject.isForum(chat) || ChatObject.isMonoForum(chat) || ChatObject.isCommunity(chat)
 }

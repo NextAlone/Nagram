@@ -1,7 +1,7 @@
 package org.telegram.ui;
 
 import org.junit.Test;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -18,9 +18,9 @@ import xyz.nextalone.nagram.helper.DialogsRecentForwardHelper;
 public class DialogsRecentForwardHelperTest {
     @Test
     public void buildRecentDialogsKeepsRecentOrderAndFiltersInvalidIds() {
-        TLRPC.TL_dialog existingUser = new TLRPC.TL_dialog();
+        TLGen_Dialog_dialog existingUser = new TLGen_Dialog_dialog();
         existingUser.id = 11L;
-        TLRPC.TL_dialog existingChat = new TLRPC.TL_dialog();
+        TLGen_Dialog_dialog existingChat = new TLGen_Dialog_dialog();
         existingChat.id = -22L;
 
         assertEquals(
@@ -73,9 +73,9 @@ public class DialogsRecentForwardHelperTest {
         assertFalse(DialogsActivity.isForwardPickerDialogsType(DialogsActivity.DIALOGS_TYPE_DEFAULT));
     }
 
-    private static List<Long> idsInOrder(List<TLRPC.Dialog> dialogs) {
+    private static List<Long> idsInOrder(List<TLGen_Dialog> dialogs) {
         List<Long> ids = new ArrayList<>();
-        for (TLRPC.Dialog dialog : dialogs) {
+        for (TLGen_Dialog dialog : dialogs) {
             ids.add(dialog.id);
         }
         return ids;

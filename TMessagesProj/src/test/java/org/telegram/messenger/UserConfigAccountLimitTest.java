@@ -13,7 +13,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 
 import java.lang.reflect.Field;
 import java.util.concurrent.CopyOnWriteArraySet;
@@ -62,7 +62,7 @@ public class UserConfigAccountLimitTest {
 
     private void activateAccounts(int count, boolean premium) {
         for (int account = 0; account < count; account++) {
-            TLRPC.TL_user user = new TLRPC.TL_user();
+            TLGen_User_user user = new TLGen_User_user();
             user.id = account + 1;
             user.premium = premium && account == 0;
             UserConfig.getInstance(account).setCurrentUser(user);

@@ -159,6 +159,7 @@ import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.RequestTimeDelegate;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.BottomSheet;
@@ -511,7 +512,7 @@ public class AndroidUtilities {
                     }
                     sub = str.subSequence(charOf, str.length());
                 }
-                return SpannableStringBuilder.valueOf("...").append(sub);
+                return SpannableStringBuilder.valueOf("\u2026").append(sub);
             }
         } catch (Exception e) {
             FileLog.e(e);
@@ -955,7 +956,7 @@ public class AndroidUtilities {
                     String contactUri = intent.getStringExtra("com.google.android.voicesearch.extra.RECIPIENT_CONTACT_URI");
                     String id = intent.getStringExtra("com.google.android.voicesearch.extra.RECIPIENT_CONTACT_CHAT_ID");
                     long uid = Long.parseLong(id);
-                    TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(uid);
+                    TLGen_User user = MessagesController.getInstance(currentAccount).getUser(uid);
                     if (user == null) {
                         user = MessagesStorage.getInstance(currentAccount).getUserSync(uid);
                         if (user != null) {
@@ -2328,8 +2329,8 @@ public class AndroidUtilities {
         return new byte[0];
     }
 
-    public static ArrayList<TLRPC.User> loadVCardFromStream(Uri uri, int currentAccount, boolean asset, ArrayList<VcardItem> items, String name) {
-        ArrayList<TLRPC.User> result = null;
+    public static ArrayList<TLGen_User> loadVCardFromStream(Uri uri, int currentAccount, boolean asset, ArrayList<VcardItem> items, String name) {
+        ArrayList<TLGen_User> result = null;
         try {
             InputStream stream;
             if (asset) {
@@ -2491,12 +2492,12 @@ public class AndroidUtilities {
                             break;
                         }
                     }
-                    TLRPC.User user = new TLRPC.TL_userContact_old2();
+                    TLGen_User user = new TLGen_User_user();
                     user.phone = phoneToUse;
                     user.first_name = vcardData.name;
                     user.last_name = "";
                     user.id = 0;
-                    TLRPC.RestrictionReason reason = new TLRPC.RestrictionReason();
+                    TLGen_RestrictionReason reason = new TLGen_RestrictionReason();
                     reason.text = vcardData.vcard.toString();
                     reason.platform = "";
                     reason.reason = "";
@@ -5060,8 +5061,8 @@ public class AndroidUtilities {
 
     public static String getWallPaperUrl(Object object) {
         String link;
-        if (object instanceof TLRPC.TL_wallPaper) {
-            TLRPC.TL_wallPaper wallPaper = (TLRPC.TL_wallPaper) object;
+        if (object instanceof TLGen_WallPaper_wallPaper) {
+            TLGen_WallPaper_wallPaper wallPaper = (TLGen_WallPaper_wallPaper) object;
             link = "https://" + MessagesController.getInstance(UserConfig.selectedAccount).linkPrefix + "/bg/" + wallPaper.slug;
             StringBuilder modes = new StringBuilder();
             if (wallPaper.settings != null) {

@@ -50,6 +50,7 @@ import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorPro
 import org.telegram.ui.ProfileActivity;
 import org.telegram.ui.TopicsFragment;
 import org.telegram.utils.glass.source.GlassSourceCrossfade;
+import org.telegram.tlgen.*;
 
 import java.util.LinkedList;
 import java.util.List;
@@ -335,8 +336,8 @@ public class BackButtonMenuRecent {
         layout.addView(headerView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 4, 4, 4, 4));
 
         for (Long dialogId : dialogs) {
-            final TLRPC.Chat chat;
-            final TLRPC.User user;
+            final TLGen_Chat chat;
+            final TLGen_User user;
             if (dialogId < 0) {
                 chat = MessagesController.getInstance(currentAccount).getChat(-dialogId);
                 user = null;

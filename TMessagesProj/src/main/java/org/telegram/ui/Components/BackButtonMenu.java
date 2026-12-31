@@ -25,6 +25,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserObject;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.ActionBarLayout;
 import org.telegram.ui.ActionBar.ActionBarPopupWindow;
 import org.telegram.ui.ActionBar.BaseFragment;
@@ -48,8 +49,8 @@ public class BackButtonMenu {
     public static class PulledDialog<T> {
         Class<T> activity;
         int stackIndex;
-        TLRPC.Chat chat;
-        TLRPC.User user;
+        TLGen_Chat chat;
+        TLGen_User user;
         TLRPC.TL_forumTopic topic;
         long dialogId;
         int folderId;
@@ -90,8 +91,8 @@ public class BackButtonMenu {
             final boolean first = i == 0;
             final boolean last = i == (N - 1);
             final PulledDialog pDialog = dialogs.get(i);
-            final TLRPC.Chat chat = pDialog.chat;
-            final TLRPC.User user = pDialog.user;
+            final TLGen_Chat chat = pDialog.chat;
+            final TLGen_User user = pDialog.user;
             final TLRPC.TL_forumTopic topic = pDialog.topic;
             FrameLayout cell = new FrameLayout(context);
             cell.setMinimumWidth(AndroidUtilities.dp(200));
@@ -343,8 +344,8 @@ public class BackButtonMenu {
             for (int i = 0; i < count; ++i) {
                 BaseFragment fragment = fragmentsStack.get(i);
                 Class activity;
-                TLRPC.Chat chat;
-                TLRPC.User user = null;
+                TLGen_Chat chat;
+                TLGen_User user = null;
                 long dialogId;
                 int folderId, filterId;
                 if (fragment instanceof ChatActivity) {
@@ -418,7 +419,7 @@ public class BackButtonMenu {
         return dialogs;
     }
 
-    public static void addToPulledDialogs(BaseFragment thisFragment, int stackIndex, TLRPC.Chat chat, TLRPC.User user, TLRPC.TL_forumTopic topic, long dialogId, int folderId, int filterId) {
+    public static void addToPulledDialogs(BaseFragment thisFragment, int stackIndex, TLGen_Chat chat, TLGen_User user, TLRPC.TL_forumTopic topic, long dialogId, int folderId, int filterId) {
         if (chat == null && user == null) {
             return;
         }
@@ -497,8 +498,8 @@ public class BackButtonMenu {
         AtomicReference<ActionBarPopupWindow> scrimPopupWindowRef = new AtomicReference<>();
 
         for (PulledDialog pDialog: dialogs) {
-            final TLRPC.Chat chat = pDialog.chat;
-            final TLRPC.User user = pDialog.user;
+            final TLGen_Chat chat = pDialog.chat;
+            final TLGen_User user = pDialog.user;
             FrameLayout cell = new FrameLayout(context);
             cell.setMinimumWidth(AndroidUtilities.dp(200));
 
@@ -627,7 +628,7 @@ public class BackButtonMenu {
     private static final int maxLastAccessedDialogs = 20;
     private static final SparseArray<LinkedList<PulledDialog>> recentDialogs = new SparseArray<>();
 
-    public static void addToAccessedDialogs(int currentAccount, TLRPC.Chat chat, TLRPC.User user, long dialogId, int folderId, int filterId) {
+    public static void addToAccessedDialogs(int currentAccount, TLGen_Chat chat, TLGen_User user, long dialogId, int folderId, int filterId) {
         LinkedList<PulledDialog> recents = getRecentDialogs(currentAccount);
         for(int i = 0; i < recents.size(); i++) {
             if (recents.get(i).dialogId == dialogId) {

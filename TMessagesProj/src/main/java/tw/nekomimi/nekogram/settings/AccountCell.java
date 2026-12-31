@@ -21,6 +21,7 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.AvatarDrawable;
 import org.telegram.ui.Components.BackupImageView;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.tlgen.*;
 
 public class AccountCell extends FrameLayout {
 
@@ -82,7 +83,7 @@ public class AccountCell extends FrameLayout {
 
     public void setAccount(int account, boolean check, boolean divider) {
         accountNumber = account;
-        TLRPC.User user = UserConfig.getInstance(accountNumber).getCurrentUser();
+        TLGen_User user = UserConfig.getInstance(accountNumber).getCurrentUser();
         avatarDrawable.setInfo(user);
         textView.setText(ContactsController.formatName(user.first_name, user.last_name));
         imageView.getImageReceiver().setCurrentAccount(account);

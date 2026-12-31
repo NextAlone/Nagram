@@ -1,7 +1,7 @@
 package xyz.nextalone.nagram.helper
 
 import com.google.gson.Gson
-import org.telegram.tgnet.TLRPC
+import org.telegram.tlgen.TLGen_User
 import xyz.nextalone.nagram.NaConfig
 
 
@@ -18,7 +18,7 @@ object LocalPeerColorHelper {
     var data: LocalQuoteColorData? = null
 
     @JvmStatic
-    fun getColorId(user: TLRPC.User): Int? {
+    fun getColorId(user: TLGen_User): Int? {
         if (!NaConfig.useLocalQuoteColor.Bool()) return null
         init()
         if (user.self && data != null) {
@@ -28,7 +28,7 @@ object LocalPeerColorHelper {
     }
 
     @JvmStatic
-    fun getEmojiId(user: TLRPC.User?): Long? {
+    fun getEmojiId(user: TLGen_User?): Long? {
         if (!NaConfig.useLocalQuoteColor.Bool()) return null
         init()
         if (user != null && user.self && data != null) {
@@ -38,7 +38,7 @@ object LocalPeerColorHelper {
     }
 
     @JvmStatic
-    fun getProfileColorId(user: TLRPC.User): Int? {
+    fun getProfileColorId(user: TLGen_User): Int? {
         if (!NaConfig.useLocalQuoteColor.Bool()) return null
         init()
         if (user.self && data != null) {
@@ -48,7 +48,7 @@ object LocalPeerColorHelper {
     }
 
     @JvmStatic
-    fun getProfileEmojiId(user: TLRPC.User?): Long? {
+    fun getProfileEmojiId(user: TLGen_User?): Long? {
         if (!NaConfig.useLocalQuoteColor.Bool()) return null
         init()
         if (user != null && user.self && data != null) {

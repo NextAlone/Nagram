@@ -49,6 +49,7 @@ import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundPro
 import org.telegram.ui.Components.blur3.utils.Blur3Utils;
 import org.telegram.ui.ChatActivity;
 import org.telegram.utils.glass.BaseFragmentSimpleGlass;
+import org.telegram.tlgen.*;
 
 import java.util.ArrayList;
 import java.util.LinkedList;
@@ -354,7 +355,7 @@ public class ChatHistoryActivity extends BaseFragment {
                         try {
                             java.util.ArrayList<Long> userIds = new java.util.ArrayList<>();
                             userIds.add(dialogId);
-                            java.util.ArrayList<TLRPC.User> users = MessagesStorage.getInstance(currentAccount).getUsers(userIds);
+                            java.util.ArrayList<TLGen_User> users = MessagesStorage.getInstance(currentAccount).getUsers(userIds);
                             if (!users.isEmpty()) {
                                 item.user = users.get(0);
                                 // Put it in memory cache for future use
@@ -380,7 +381,7 @@ public class ChatHistoryActivity extends BaseFragment {
                         try {
                             java.util.ArrayList<Long> chatIds = new java.util.ArrayList<>();
                             chatIds.add(chatId);
-                            java.util.ArrayList<TLRPC.Chat> chats = MessagesStorage.getInstance(currentAccount).getChats(chatIds);
+                            java.util.ArrayList<TLGen_Chat> chats = MessagesStorage.getInstance(currentAccount).getChats(chatIds);
                             if (!chats.isEmpty()) {
                                 item.chat = chats.get(0);
                                 // Put it in memory cache for future use
@@ -785,12 +786,12 @@ public class ChatHistoryActivity extends BaseFragment {
     private boolean chatExistsInCurrentAccount(HistoryItem item) {
         if (item.dialogId > 0) {
             // User dialog - check if user exists in current account
-            TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(item.dialogId);
+            TLGen_User user = MessagesController.getInstance(currentAccount).getUser(item.dialogId);
             return user != null;
         } else {
             // Chat dialog - check if chat exists in current account
             long chatId = -item.dialogId;
-            TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(chatId);
+            TLGen_Chat chat = MessagesController.getInstance(currentAccount).getChat(chatId);
             return chat != null;
         }
     }
@@ -880,8 +881,8 @@ public class ChatHistoryActivity extends BaseFragment {
     // Data classes
     private static class HistoryItem {
         long dialogId;
-        TLRPC.Chat chat;
-        TLRPC.User user;
+        TLGen_Chat chat;
+        TLGen_User user;
     }
 
     // Custom cells
@@ -992,7 +993,7 @@ public class ChatHistoryActivity extends BaseFragment {
             }
         }
 
-        private String getUsernameText(TLRPC.User user) {
+        private String getUsernameText(TLGen_User user) {
             // Use UserObject.getPublicUsername to get the primary username (including collectible usernames)
             String username = UserObject.getPublicUsername(user);
             if (!TextUtils.isEmpty(username) && !username.trim().isEmpty()) {
@@ -1007,7 +1008,7 @@ public class ChatHistoryActivity extends BaseFragment {
             return "ID: " + user.id;
         }
 
-        private String getChatUsernameText(TLRPC.Chat chat) {
+        private String getChatUsernameText(TLGen_Chat chat) {
             // Use ChatObject.getPublicUsername to get the primary username (including collectible usernames)
             String username = ChatObject.getPublicUsername(chat);
             if (!TextUtils.isEmpty(username)) {
@@ -1030,7 +1031,7 @@ public class ChatHistoryActivity extends BaseFragment {
     // Removed passive refresh per request
 
     // Prefer real-time public username; fallback to locally available username fields without network
-    private String getBestLocalUsername(TLRPC.User user) {
+    private String getBestLocalUsername(TLGen_User user) {
         if (user == null) return "";
         String username = UserObject.getPublicUsername(user);
         if (!TextUtils.isEmpty(username)) return username;
@@ -1038,7 +1039,7 @@ public class ChatHistoryActivity extends BaseFragment {
         if (user.usernames != null) {
             // pick the first active collectible username if present locally
             for (int i = 0; i < user.usernames.size(); i++) {
-                TLRPC.TL_username u = user.usernames.get(i);
+                TLGen_Username u = user.usernames.get(i);
                 if (u != null && u.active && !TextUtils.isEmpty(u.username)) {
                     return u.username;
                 }
@@ -1047,14 +1048,14 @@ public class ChatHistoryActivity extends BaseFragment {
         return "";
     }
 
-    private String getBestLocalUsername(TLRPC.Chat chat) {
+    private String getBestLocalUsername(TLGen_Chat chat) {
         if (chat == null) return "";
         String username = ChatObject.getPublicUsername(chat);
         if (!TextUtils.isEmpty(username)) return username;
         if (!TextUtils.isEmpty(chat.username)) return chat.username;
         if (chat.usernames != null) {
             for (int i = 0; i < chat.usernames.size(); i++) {
-                TLRPC.TL_username u = chat.usernames.get(i);
+                TLGen_Username u = chat.usernames.get(i);
                 if (u != null && u.active && !TextUtils.isEmpty(u.username)) {
                     return u.username;
                 }

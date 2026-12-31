@@ -3,6 +3,7 @@ package tw.nekomimi.nekogram.ui;
 import org.telegram.messenger.MessagesController;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -154,7 +155,7 @@ public class PinnedStickerHelper {
     }
 
     public void sendOrderSyncForSS(List<TLRPC.StickerSet> stickerSetIDs) {
-        TLRPC.TL_messages_reorderStickerSets req = new TLRPC.TL_messages_reorderStickerSets();
+        TLMethod_messages_reorderStickerSets req = new TLMethod_messages_reorderStickerSets();
         req.masks = false; // only image sticker
         for (int a = 0; a < stickerSetIDs.size(); a++) {
             req.order.add(stickerSetIDs.get(a).id);
@@ -164,7 +165,7 @@ public class PinnedStickerHelper {
     }
 
     public void sendOrderSync(List<TLRPC.TL_messages_stickerSet> stickerSetIDs) {
-        TLRPC.TL_messages_reorderStickerSets req = new TLRPC.TL_messages_reorderStickerSets();
+        TLMethod_messages_reorderStickerSets req = new TLMethod_messages_reorderStickerSets();
         req.masks = false; // only image sticker
         for (int a = 0; a < stickerSetIDs.size(); a++) {
             req.order.add(stickerSetIDs.get(a).set.id);

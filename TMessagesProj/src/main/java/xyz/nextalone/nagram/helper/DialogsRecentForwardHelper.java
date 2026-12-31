@@ -2,6 +2,7 @@ package xyz.nextalone.nagram.helper;
 
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.DialogsActivity;
+import org.telegram.tlgen.*;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -34,15 +35,15 @@ final public class DialogsRecentForwardHelper {
         return tabOrder;
     }
 
-    public static ArrayList<TLRPC.Dialog> buildRecentDialogs(List<Long> recentDialogIds, List<TLRPC.Dialog> knownDialogs, Set<Long> allowedDialogIds) {
-        ArrayList<TLRPC.Dialog> dialogs = new ArrayList<>();
+    public static ArrayList<TLGen_Dialog> buildRecentDialogs(List<Long> recentDialogIds, List<TLGen_Dialog> knownDialogs, Set<Long> allowedDialogIds) {
+        ArrayList<TLGen_Dialog> dialogs = new ArrayList<>();
         if (recentDialogIds == null || recentDialogIds.isEmpty() || allowedDialogIds == null || allowedDialogIds.isEmpty()) {
             return dialogs;
         }
 
-        HashMap<Long, TLRPC.Dialog> knownDialogsById = new HashMap<>();
+        HashMap<Long, TLGen_Dialog> knownDialogsById = new HashMap<>();
         if (knownDialogs != null) {
-            for (TLRPC.Dialog dialog : knownDialogs) {
+            for (TLGen_Dialog dialog : knownDialogs) {
                 if (dialog != null && dialog.id != 0) {
                     knownDialogsById.put(dialog.id, dialog);
                 }
@@ -54,18 +55,18 @@ final public class DialogsRecentForwardHelper {
             if (dialogId == null || dialogId == 0 || !allowedDialogIds.contains(dialogId) || !added.add(dialogId)) {
                 continue;
             }
-            TLRPC.Dialog dialog = knownDialogsById.get(dialogId);
+            TLGen_Dialog dialog = knownDialogsById.get(dialogId);
             dialogs.add(dialog != null ? dialog : createDialog(dialogId));
         }
         return dialogs;
     }
 
-    public static HashSet<Long> dialogIdSet(List<TLRPC.Dialog> dialogs) {
+    public static HashSet<Long> dialogIdSet(List<TLGen_Dialog> dialogs) {
         HashSet<Long> ids = new HashSet<>();
         if (dialogs == null) {
             return ids;
         }
-        for (TLRPC.Dialog dialog : dialogs) {
+        for (TLGen_Dialog dialog : dialogs) {
             if (dialog != null && dialog.id != 0) {
                 ids.add(dialog.id);
             }
@@ -73,10 +74,10 @@ final public class DialogsRecentForwardHelper {
         return ids;
     }
 
-    private static TLRPC.Dialog createDialog(long dialogId) {
-        TLRPC.TL_dialog dialog = new TLRPC.TL_dialog();
+    private static TLGen_Dialog createDialog(long dialogId) {
+        TLGen_Dialog_dialog dialog = new TLGen_Dialog_dialog();
         dialog.id = dialogId;
-        dialog.notify_settings = new TLRPC.TL_peerNotifySettings();
+        dialog.notify_settings = new TLGen_PeerNotifySettings_peerNotifySettings();
         return dialog;
     }
 }

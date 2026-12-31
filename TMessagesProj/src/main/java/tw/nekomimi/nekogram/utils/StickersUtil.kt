@@ -8,6 +8,13 @@ import org.telegram.messenger.MediaDataController
 import org.telegram.messenger.NotificationCenter
 import org.telegram.tgnet.ConnectionsManager
 import org.telegram.tgnet.TLRPC.*
+import org.telegram.tlgen.TLGen_InputStickerSet_inputStickerSetShortName
+import org.telegram.tlgen.TLGen_StickerSetCovered
+import org.telegram.tlgen.TLGen_messages_ArchivedStickers
+import org.telegram.tlgen.TLGen_messages_StickerSetInstallResult_stickerSetInstallResultArchive
+import org.telegram.tlgen.TLGen_messages_StickerSetInstallResult_stickerSetInstallResultSuccess
+import org.telegram.tlgen.TLMethod_messages_getArchivedStickers
+import org.telegram.tlgen.TLMethod_messages_installStickerSet
 import org.telegram.ui.ActionBar.AlertDialog
 import org.telegram.ui.ActionBar.BaseFragment
 import java.util.*
@@ -31,18 +38,18 @@ object StickersUtil {
         val installed = f.mediaDataController.getStickerSets(MediaDataController.TYPE_IMAGE)
 
         val finishLoad = AtomicBoolean()
-        val archivedSets = LinkedList<StickerSetCovered>()
+        val archivedSets = LinkedList<TLGen_StickerSetCovered>()
 
         fun loadStickers() {
 
-            val req = TL_messages_getArchivedStickers()
+            val req = TLMethod_messages_getArchivedStickers()
             req.offset_id = if (archivedSets.isEmpty()) 0 else archivedSets[archivedSets.size - 1].set.id
             req.limit = 100
             req.masks = false
 
             f.connectionsManager.sendRequest(req) { response, _ ->
 
-                if (response is TL_messages_archivedStickers) {
+                if (response is TLGen_messages_ArchivedStickers) {
 
                     archivedSets.addAll(response.sets)
 
@@ -88,9 +95,9 @@ object StickersUtil {
 
                 waitLock.set(false)
 
-                f.connectionsManager.sendRequest(TL_messages_installStickerSet().apply {
+                f.connectionsManager.sendRequest(TLMethod_messages_installStickerSet().apply {
 
-                    stickerset = TL_inputStickerSetShortName().apply {
+                    stickerset = TLGen_InputStickerSet_inputStickerSetShortName().apply {
 
                         short_name = stickerSetObj.value
 
@@ -98,13 +105,13 @@ object StickersUtil {
 
                 }) { response, error ->
 
-                    if (response is TL_messages_stickerSetInstallResultSuccess) {
+                    if (response is TLGen_messages_StickerSetInstallResult_stickerSetInstallResultSuccess) {
 
                         f.mediaDataController.loadStickers(MediaDataController.TYPE_IMAGE, false, true)
 
                         progress.updateStatus("Installed: ${stickerSetObj.key}")
 
-                    } else if (response is TL_messages_stickerSetInstallResultArchive) {
+                    } else if (response is TLGen_messages_StickerSetInstallResult_stickerSetInstallResultArchive) {
 
                         f.mediaDataController.loadStickers(MediaDataController.TYPE_IMAGE, false, true)
 
@@ -156,18 +163,18 @@ object StickersUtil {
                 for (s in installed) if (s.set.short_name == stickerSetObj.value) continue@install
                 for (s in archivedSets) if (s.set.short_name == stickerSetObj.value) continue@install
 
-                f.connectionsManager.sendRequest(TL_messages_installStickerSet().apply {
+                f.connectionsManager.sendRequest(TLMethod_messages_installStickerSet().apply {
 
-                    stickerset = TL_inputStickerSetShortName().apply {
+                    stickerset = TLGen_InputStickerSet_inputStickerSetShortName().apply {
 
                         short_name = stickerSetObj.value
-                        archived = true
 
                     }
+                    archived = true
 
                 }) { response, error ->
 
-                    if (response is TL_messages_stickerSetInstallResultArchive) {
+                    if (response is TLGen_messages_StickerSetInstallResult_stickerSetInstallResultArchive) {
 
                         f.mediaDataController.loadStickers(MediaDataController.TYPE_IMAGE, false, true)
 
@@ -221,18 +228,18 @@ object StickersUtil {
         if (exportArchived) {
 
             val finishLoad = AtomicBoolean()
-            val archivedSets = LinkedList<StickerSetCovered>()
+            val archivedSets = LinkedList<TLGen_StickerSetCovered>()
 
             fun loadStickers() {
 
-                val req = TL_messages_getArchivedStickers()
+                val req = TLMethod_messages_getArchivedStickers()
                 req.offset_id = if (archivedSets.isEmpty()) 0 else archivedSets[archivedSets.size - 1].set.id
                 req.limit = 100
                 req.masks = false
 
                 ConnectionsManager.getInstance(account).sendRequest(req) { response, _ ->
 
-                    if (response is TL_messages_archivedStickers) {
+                    if (response is TLGen_messages_ArchivedStickers) {
 
                         archivedSets.addAll(response.sets)
 

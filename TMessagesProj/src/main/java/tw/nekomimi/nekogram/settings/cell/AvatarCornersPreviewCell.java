@@ -25,6 +25,7 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.AvatarDrawable;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.SeekBarView;
+import org.telegram.tlgen.*;
 
 import tw.nekomimi.nekogram.config.cell.ConfigCellCustom;
 import xyz.nextalone.nagram.NaConfig;
@@ -180,7 +181,7 @@ public class AvatarCornersPreviewCell extends FrameLayout implements Notificatio
     }
 
     public void updateUser() {
-        TLRPC.User currentUser = UserConfig.getInstance(currentAccount).getCurrentUser();
+        TLGen_User currentUser = UserConfig.getInstance(currentAccount).getCurrentUser();
         if (currentUser != null && avatarImageReceiver != null) {
             avatarDrawable.setInfo(currentAccount, currentUser);
             avatarImageReceiver.setForUserOrChat(currentUser, avatarDrawable);

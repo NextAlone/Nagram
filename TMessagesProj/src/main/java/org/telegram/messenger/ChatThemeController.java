@@ -16,8 +16,7 @@ import org.telegram.tgnet.ResultCallback;
 import org.telegram.tgnet.SerializedData;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
-import org.telegram.tgnet.tl.TL_account;
-import org.telegram.tgnet.tl.TL_update;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.EmojiThemes;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.theme.ThemeKey;
@@ -77,7 +76,7 @@ public class ChatThemeController extends BaseController {
         allChatThemes = getAllChatThemesFromPrefs();
         getMessagesStorage().loadGiftChatTheme(themes -> {
             if (themes != null) {
-                for (TLRPC.TL_chatThemeUniqueGift theme: themes) {
+                for (TLGen_ChatTheme_chatThemeUniqueGift theme: themes) {
                     EmojiThemes emojiThemes = new EmojiThemes(currentAccount, theme);
                     allChatGiftThemes.put(theme.gift.slug, emojiThemes);
                 }
@@ -92,9 +91,9 @@ public class ChatThemeController extends BaseController {
         }
     }
 
-    public void putThemeIfNeeded(TLRPC.ChatTheme theme) {
-        if (theme instanceof TLRPC.TL_chatThemeUniqueGift) {
-            TLRPC.TL_chatThemeUniqueGift giftTheme = (TLRPC.TL_chatThemeUniqueGift) theme;
+    public void putThemeIfNeeded(TLGen_ChatTheme theme) {
+        if (theme instanceof TLGen_ChatTheme_chatThemeUniqueGift) {
+            TLGen_ChatTheme_chatThemeUniqueGift giftTheme = (TLGen_ChatTheme_chatThemeUniqueGift) theme;
             if (!allChatGiftThemes.containsKey(giftTheme.gift.slug)) {
                 EmojiThemes emojiThemes = new EmojiThemes(currentAccount, giftTheme);
                 emojiThemes.initColors();
@@ -119,13 +118,13 @@ public class ChatThemeController extends BaseController {
 
         boolean needReload = System.currentTimeMillis() - lastReloadTimeMs > reloadTimeoutMs;
         if (allChatThemes == null || allChatThemes.isEmpty() || needReload) {
-            TL_account.getChatThemes request = new TL_account.getChatThemes();
+            TLMethod_account_getChatThemes request = new TLMethod_account_getChatThemes();
             request.hash = themesHash;
             getConnectionsManager().sendRequestTyped(request, chatThemeQueue::postRunnable, (response, error) -> {
                 boolean isError = false;
                 final List<EmojiThemes> chatThemes;
-                if (response instanceof TL_account.TL_themes) {
-                    TL_account.TL_themes resp = (TL_account.TL_themes) response;
+                if (response instanceof TLGen_account_Themes_themes) {
+                    TLGen_account_Themes_themes resp = (TLGen_account_Themes_themes) response;
                     themesHash = resp.hash;
                     lastReloadTimeMs = System.currentTimeMillis();
 
@@ -147,7 +146,7 @@ public class ChatThemeController extends BaseController {
                         chatThemes.add(chatTheme);
                     }
                     editor.apply();
-                } else if (response instanceof TL_account.TL_themesNotModified) {
+                } else if (response instanceof TLGen_account_Themes_themesNotModified) {
                    // if (allChatThemes == null || allChatThemes.isEmpty()) {
                         chatThemes = getAllChatThemesFromPrefs();
 //                    } else {
@@ -259,7 +258,7 @@ public class ChatThemeController extends BaseController {
 
     private final LongSparseArray<ThemeKey> dialogEmoticonsMap = new LongSparseArray<>();
 
-    public static boolean equals(TLRPC.WallPaper wallPaper, TLRPC.WallPaper oldWallpaper) {
+    public static boolean equals(TLGen_WallPaper wallPaper, TLGen_WallPaper oldWallpaper) {
         if (wallPaper == null && oldWallpaper == null) {
             return true;
         }
@@ -272,7 +271,7 @@ public class ChatThemeController extends BaseController {
         return false;
     }
 
-    public void setDialogTheme(final long dialogId, final @Nullable TLRPC.ChatTheme theme, final boolean sendRequest) {
+    public void setDialogTheme(final long dialogId, final @Nullable TLGen_ChatTheme theme, final boolean sendRequest) {
         final ThemeKey themeKey = ThemeKey.of(theme);
         setDialogTheme(dialogId, themeKey, theme, sendRequest);
     }
@@ -281,7 +280,7 @@ public class ChatThemeController extends BaseController {
         setDialogTheme(dialogId, themeKey, null, true);
     }
 
-    private void setDialogTheme(final long dialogId, final @Nullable ThemeKey themeKey, final @Nullable TLRPC.ChatTheme theme, final boolean sendRequest) {
+    private void setDialogTheme(final long dialogId, final @Nullable ThemeKey themeKey, final @Nullable TLGen_ChatTheme theme, final boolean sendRequest) {
         ThemeKey oldKey = dialogEmoticonsMap.get(dialogId);
         if (ThemeKey.equals(oldKey, themeKey)) {
             return;
@@ -296,7 +295,7 @@ public class ChatThemeController extends BaseController {
         setGiftThemeUser(themeKey != null ? themeKey.giftSlug: null, dialogId);
 
         if (dialogId >= 0) {
-            TLRPC.UserFull userFull = getMessagesController().getUserFull(dialogId);
+            TLGen_UserFull userFull = getMessagesController().getUserFull(dialogId);
             if (userFull != null) {
                 if (themeKey == null || themeKey.isEmpty() || theme != null) {
                     userFull.theme = theme;
@@ -304,7 +303,7 @@ public class ChatThemeController extends BaseController {
                 }
             }
         } else {
-            TLRPC.ChatFull chatFull = getMessagesController().getChatFull(-dialogId);
+            TLGen_ChatFull chatFull = getMessagesController().getChatFull(-dialogId);
             if (chatFull != null) {
                 chatFull.theme_emoticon = themeKey != null ? themeKey.emoticon : null;
                 getMessagesStorage().updateChatInfo(chatFull, true);
@@ -316,7 +315,7 @@ public class ChatThemeController extends BaseController {
                 .apply();
 
         if (sendRequest) {
-            TLRPC.TL_messages_setChatTheme request = new TLRPC.TL_messages_setChatTheme();
+            TLMethod_messages_setChatTheme request = new TLMethod_messages_setChatTheme();
             request.theme = ThemeKey.toInputTheme(themeKey);
             request.peer = getMessagesController().getInputPeer(dialogId);
             getConnectionsManager().sendRequestTyped(request, null, (updates, error) -> {
@@ -350,7 +349,7 @@ public class ChatThemeController extends BaseController {
         return null;
     }
 
-    public void saveChatWallpaper(long dialogId, TLRPC.WallPaper wallPaper) {
+    public void saveChatWallpaper(long dialogId, TLGen_WallPaper wallPaper) {
         if (wallPaper != null) {
             if (wallPaper.document == null) {
                 return;
@@ -369,8 +368,8 @@ public class ChatThemeController extends BaseController {
         }
     }
 
-    public TLRPC.WallPaper getDialogWallpaper(long dialogId) {
-        TLRPC.WallPaper info = WallpaperHelper.getInstance().getDialogWallpaper(dialogId);
+    public TLGen_WallPaper getDialogWallpaper(long dialogId) {
+        TLGen_WallPaper info = WallpaperHelper.getInstance().getDialogWallpaper(dialogId);
         if (dialogId >= 0) {
             if (NaConfig.INSTANCE.getDisableCustomWallpaperUser().Bool()) {
                 return null;
@@ -378,7 +377,7 @@ public class ChatThemeController extends BaseController {
             if (info != null) {
                 return info;
             }
-            TLRPC.UserFull userFull = getMessagesController().getUserFull(dialogId);
+            TLGen_UserFull userFull = getMessagesController().getUserFull(dialogId);
             if (userFull != null) {
                 return userFull.wallpaper;
             }
@@ -389,7 +388,7 @@ public class ChatThemeController extends BaseController {
             if (info != null) {
                 return info;
             }
-            TLRPC.ChatFull chatFull = getMessagesController().getChatFull(-dialogId);
+            TLGen_ChatFull chatFull = getMessagesController().getChatFull(-dialogId);
             if (chatFull != null) {
                 return chatFull.wallpaper;
             }
@@ -398,7 +397,7 @@ public class ChatThemeController extends BaseController {
         if (wallpaperString != null) {
             SerializedData serializedData = new SerializedData(Utilities.hexToBytes(wallpaperString));
             try {
-                return TLRPC.WallPaper.TLdeserialize(serializedData, serializedData.readInt32(true), true);
+                return TLGen_WallPaper.TLdeserialize(serializedData, serializedData.readInt32(true), true);
             } catch (Throwable e) {
                 FileLog.e(e);
             }
@@ -470,15 +469,15 @@ public class ChatThemeController extends BaseController {
         getSharedPreferences().edit().clear().apply();
     }
 
-    public void processUpdate(TL_update.TL_updatePeerWallpaper update) {
-        if (update.peer instanceof TLRPC.TL_peerUser) {
-            TLRPC.UserFull userFull = getMessagesController().getUserFull(update.peer.user_id);
+    public void processUpdate(TLGen_Update_updatePeerWallpaper update) {
+        if (update.peer instanceof TLGen_Peer_peerUser) {
+            TLGen_UserFull userFull = getMessagesController().getUserFull(update.peer.user_id);
             if (userFull != null) {
                 if (wallpaperEquals(userFull.wallpaper, update.wallpaper)) {
                     return;
                 }
                 final long dialogId = userFull.id;
-                if ((update.flags & 1) != 0) {
+                if (update.wallpaper != null) {
                     userFull.wallpaper_overridden = update.wallpaper_overridden;
                     userFull.wallpaper = update.wallpaper;
                     userFull.flags |= 16777216;
@@ -494,13 +493,13 @@ public class ChatThemeController extends BaseController {
                 });
             }
         } else {
-            TLRPC.ChatFull chatFull = getMessagesController().getChatFull(-DialogObject.getPeerDialogId(update.peer));
+            TLGen_ChatFull chatFull = getMessagesController().getChatFull(-DialogObject.getPeerDialogId(update.peer));
             if (chatFull != null) {
                 if (wallpaperEquals(chatFull.wallpaper, update.wallpaper)) {
                     return;
                 }
                 final long dialogId = -chatFull.id;
-                if ((update.flags & 1) != 0) {
+                if (update.wallpaper != null) {
                     chatFull.wallpaper = update.wallpaper;
                     chatFull.flags2 |= 128;
                 } else {
@@ -516,14 +515,14 @@ public class ChatThemeController extends BaseController {
         }
     }
 
-    public static boolean wallpaperEquals(TLRPC.WallPaper a, TLRPC.WallPaper b) {
+    public static boolean wallpaperEquals(TLGen_WallPaper a, TLGen_WallPaper b) {
         if (a == null && b == null) {
             return true;
         }
-        if (a instanceof TLRPC.TL_wallPaper && b instanceof TLRPC.TL_wallPaper) {
+        if (a instanceof TLGen_WallPaper_wallPaper && b instanceof TLGen_WallPaper_wallPaper) {
             return a.id == b.id;
         }
-        if (a instanceof TLRPC.TL_wallPaperNoFile && b instanceof TLRPC.TL_wallPaperNoFile) {
+        if (a instanceof TLGen_WallPaper_wallPaperNoFile && b instanceof TLGen_WallPaper_wallPaperNoFile) {
             if (a.settings != null && b.settings != null) {
                 return TextUtils.equals(getWallpaperEmoticon(a), getWallpaperEmoticon(b));
             }
@@ -532,7 +531,7 @@ public class ChatThemeController extends BaseController {
         return false;
     }
 
-    public static String getWallpaperEmoticon(TLRPC.WallPaper a) {
+    public static String getWallpaperEmoticon(TLGen_WallPaper a) {
         if (a != null) {
             if (a.settings != null && !TextUtils.isEmpty(a.settings.emoticon)) {
                 return a.settings.emoticon;
@@ -542,7 +541,7 @@ public class ChatThemeController extends BaseController {
         return null;
     }
 
-    public static boolean isNotEmoticonWallpaper(TLRPC.WallPaper a) {
+    public static boolean isNotEmoticonWallpaper(TLGen_WallPaper a) {
         String emoticon = getWallpaperEmoticon(a);
         return emoticon != null && emoticon.length() == 0;
     }
@@ -552,13 +551,13 @@ public class ChatThemeController extends BaseController {
     }
 
     public void clearWallpaper(long dialogId, boolean notify, boolean onlyRevert) {
-        TLRPC.TL_messages_setChatWallPaper req = new TLRPC.TL_messages_setChatWallPaper();
+        TLMethod_messages_setChatWallPaper req = new TLMethod_messages_setChatWallPaper();
         if (dialogId >= 0) {
-            TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(dialogId);
+            TLGen_User user = MessagesController.getInstance(currentAccount).getUser(dialogId);
             req.peer = MessagesController.getInputPeer(user);
             req.revert = onlyRevert;
             if (!onlyRevert) {
-                TLRPC.UserFull userFull = getMessagesController().getUserFull(dialogId);
+                TLGen_UserFull userFull = getMessagesController().getUserFull(dialogId);
                 if (userFull != null) {
                     userFull.wallpaper = null;
                     userFull.flags &= ~16777216;
@@ -570,9 +569,9 @@ public class ChatThemeController extends BaseController {
                 }
             }
         } else {
-            TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(-dialogId);
+            TLGen_Chat chat = MessagesController.getInstance(currentAccount).getChat(-dialogId);
             req.peer = MessagesController.getInputPeer(chat);
-            TLRPC.ChatFull chatFull = getMessagesController().getChatFull(-dialogId);
+            TLGen_ChatFull chatFull = getMessagesController().getChatFull(-dialogId);
             if (chatFull != null) {
                 chatFull.wallpaper = null;
                 chatFull.flags2 &= ~128;
@@ -590,34 +589,34 @@ public class ChatThemeController extends BaseController {
     }
 
     public int setWallpaperToPeer(long dialogId, String wallpaperLocalPath, Theme.OverrideWallpaperInfo wallpaperInfo, MessageObject serverWallpaper, Runnable callback) {
-        TLRPC.TL_messages_setChatWallPaper req = new TLRPC.TL_messages_setChatWallPaper();
+        TLMethod_messages_setChatWallPaper req = new TLMethod_messages_setChatWallPaper();
         if (dialogId >= 0) {
-            TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(dialogId);
+            TLGen_User user = MessagesController.getInstance(currentAccount).getUser(dialogId);
             req.peer = MessagesController.getInputPeer(user);
         } else {
-            TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(-dialogId);
+            TLGen_Chat chat = MessagesController.getInstance(currentAccount).getChat(-dialogId);
             req.peer = MessagesController.getInputPeer(chat);
         }
         req.for_both = wallpaperInfo.forBoth;
         boolean applyOnRequest = true;
-        if (serverWallpaper != null && serverWallpaper.messageOwner.action instanceof TLRPC.TL_messageActionSetChatWallPaper) {
+        if (serverWallpaper != null && serverWallpaper.messageOwner.action instanceof TLGen_MessageAction_messageActionSetChatWallPaper) {
             applyOnRequest = false;
             req.flags |= 2;
             req.id = serverWallpaper.getId();
 
-            TLRPC.UserFull userFull = null;
-            TLRPC.ChatFull chatFull = null;
+            TLGen_UserFull userFull = null;
+            TLGen_ChatFull chatFull = null;
             if (dialogId >= 0) {
                 userFull = MessagesController.getInstance(currentAccount).getUserFull(dialogId);
             } else {
                 chatFull = MessagesController.getInstance(currentAccount).getChatFull(-dialogId);
             }
 
-            TLRPC.TL_messageActionSetChatWallPaper action = (TLRPC.TL_messageActionSetChatWallPaper) serverWallpaper.messageOwner.action;
-            TLRPC.WallPaper wallPaper = new TLRPC.TL_wallPaper();
+            TLGen_MessageAction_messageActionSetChatWallPaper action = (TLGen_MessageAction_messageActionSetChatWallPaper) serverWallpaper.messageOwner.action;
+            TLGen_WallPaper wallPaper = new TLGen_WallPaper_wallPaper();
             wallPaper.id = action.wallpaper.id;
             wallPaper.document = action.wallpaper.document;
-            wallPaper.settings = new TLRPC.TL_wallPaperSettings();
+            wallPaper.settings = new TLGen_WallPaperSettings_wallPaperSettings();
             wallPaper.settings.intensity = (int) (wallpaperInfo.intensity * 100);
             wallPaper.settings.motion = wallpaperInfo.isMotion;
             wallPaper.settings.blur = wallpaperInfo.isBlurred;
@@ -627,7 +626,7 @@ public class ChatThemeController extends BaseController {
             wallPaper.settings.fourth_background_color = wallpaperInfo.gradientColor3;
             wallPaper.settings.rotation = wallpaperInfo.rotation;
             wallPaper.uploadingImage = wallpaperLocalPath;
-            TLRPC.WallPaper pastWallpaper = null;
+            TLGen_WallPaper pastWallpaper = null;
             if (userFull != null) {
                 pastWallpaper = userFull.wallpaper;
             } else if (chatFull != null) {
@@ -643,7 +642,7 @@ public class ChatThemeController extends BaseController {
             wallPaper.settings.flags |= 32;
             wallPaper.settings.flags |= 64;
 
-            TLRPC.TL_wallPaper wallpaper = new TLRPC.TL_wallPaper();
+            TLGen_WallPaper_wallPaper wallpaper = new TLGen_WallPaper_wallPaper();
             wallpaper.pattern = action.wallpaper.pattern;
             wallpaper.id = action.wallpaper.id;
             wallpaper.document = action.wallpaper.document;
@@ -681,27 +680,27 @@ public class ChatThemeController extends BaseController {
 
         boolean finalApplyOnRequest = applyOnRequest;
         return ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
-            if (response instanceof TLRPC.Updates) {
-                TLRPC.Updates res = (TLRPC.Updates) response;
-                TLRPC.UserFull userFull = null;
-                TLRPC.ChatFull chatFull = null;
+            if (response instanceof TLGen_Updates) {
+                TLGen_Updates res = (TLGen_Updates) response;
+                TLGen_UserFull userFull = null;
+                TLGen_ChatFull chatFull = null;
                 if (dialogId >= 0) {
                     userFull = MessagesController.getInstance(currentAccount).getUserFull(dialogId);
                 } else {
                     chatFull = MessagesController.getInstance(currentAccount).getChatFull(-dialogId);
                 }
-                TLRPC.WallPaper pastWallpaper = null;
+                TLGen_WallPaper pastWallpaper = null;
                 if (userFull != null) {
                     pastWallpaper = userFull.wallpaper;
                 } else if (chatFull != null) {
                     pastWallpaper = chatFull.wallpaper;
                 }
                 for (int i = 0; i < res.updates.size(); i++) {
-                    if (res.updates.get(i) instanceof TL_update.TL_updateNewMessage) {
-                        TLRPC.Message message = ((TL_update.TL_updateNewMessage) res.updates.get(i)).message;
-                        if (message.action instanceof TLRPC.TL_messageActionSetChatWallPaper) {
+                    if (res.updates.get(i) instanceof TLGen_Update_updateNewMessage) {
+                        TLRPC.Message message = ((TLGen_Update_updateNewMessage) res.updates.get(i)).message;
+                        if (message.action instanceof TLGen_MessageAction_messageActionSetChatWallPaper) {
                             if (finalApplyOnRequest) {
-                                TLRPC.TL_messageActionSetChatWallPaper actionSetChatWallPaper = (TLRPC.TL_messageActionSetChatWallPaper) message.action;
+                                TLGen_MessageAction_messageActionSetChatWallPaper actionSetChatWallPaper = (TLGen_MessageAction_messageActionSetChatWallPaper) message.action;
                                 actionSetChatWallPaper.wallpaper.uploadingImage = wallpaperLocalPath;
                                 if (pastWallpaper != null && pastWallpaper.uploadingImage != null && pastWallpaper.uploadingImage.equals(actionSetChatWallPaper.wallpaper.uploadingImage)) {
                                     actionSetChatWallPaper.wallpaper.stripedThumb = pastWallpaper.stripedThumb;
@@ -820,7 +819,7 @@ public class ChatThemeController extends BaseController {
         final boolean needReload = System.currentTimeMillis() - giftsThemeList.lastReloadTimeMs > reloadTimeoutMs;
 
         if (giftsThemeList.themes == null || !giftsThemeList.completed || needReload) {
-            final TL_account.Tl_getUniqueGiftChatThemes req = new TL_account.Tl_getUniqueGiftChatThemes();
+            final TLMethod_account_getUniqueGiftChatThemes req = new TLMethod_account_getUniqueGiftChatThemes();
             req.offset = giftsThemeList.offset;
             req.hash = giftsThemeList.hash;
             req.limit = 50;
@@ -833,24 +832,24 @@ public class ChatThemeController extends BaseController {
                     return;
                 }
 
-                final List<TLRPC.TL_chatThemeUniqueGift> themes = new ArrayList<>();
-                if (response instanceof TL_account.Tl_chatThemes) {
-                    final TL_account.Tl_chatThemes t = (TL_account.Tl_chatThemes) response;
+                final List<TLGen_ChatTheme_chatThemeUniqueGift> themes = new ArrayList<>();
+                if (response instanceof TLGen_account_ChatThemes_chatThemes) {
+                    final TLGen_account_ChatThemes_chatThemes t = (TLGen_account_ChatThemes_chatThemes) response;
 
                     getMessagesStorage().putGiftChatThemes(t.themes);
                     getMessagesStorage().putUsersAndChats(t.users, t.chats, true, true);
                     getMessagesController().putUsers(t.users, false);
                     getMessagesController().putChats(t.chats, false);
 
-                    for (TLRPC.ChatTheme theme: t.themes) {
-                        if (theme instanceof TLRPC.TL_chatThemeUniqueGift) {
-                            themes.add((TLRPC.TL_chatThemeUniqueGift) theme);
+                    for (TLGen_ChatTheme theme: t.themes) {
+                        if (theme instanceof TLGen_ChatTheme_chatThemeUniqueGift) {
+                            themes.add((TLGen_ChatTheme_chatThemeUniqueGift) theme);
                         }
                     }
 
                     final List<EmojiThemes> chatThemes = new ArrayList<>(themes.size());
                     for (int i = 0; i < themes.size(); ++i) {
-                        TLRPC.TL_chatThemeUniqueGift tlChatTheme = themes.get(i);
+                        TLGen_ChatTheme_chatThemeUniqueGift tlChatTheme = themes.get(i);
                         EmojiThemes chatTheme = new EmojiThemes(currentAccount, tlChatTheme);
                         chatTheme.preloadWallpaper();
                         chatThemes.add(chatTheme);
@@ -874,14 +873,14 @@ public class ChatThemeController extends BaseController {
                         for (EmojiThemes emojiTheme: chatThemes) {
                             allChatGiftThemes.put(emojiTheme.getEmoticonOrSlug(), emojiTheme);
                         }
-                        for (TLRPC.TL_chatThemeUniqueGift theme: themes) {
+                        for (TLGen_ChatTheme_chatThemeUniqueGift theme: themes) {
                             long busyByDialogId = DialogObject.getPeerDialogId(theme.gift.theme_peer);
                             setGiftThemeUser(theme.gift.slug, busyByDialogId);
                         }
 
                         callback.onComplete(null);
                     });
-                } else if (response instanceof TL_account.TL_chatThemesNotModified) {
+                } else if (response instanceof TLGen_account_ChatThemes_chatThemesNotModified) {
                     AndroidUtilities.runOnUIThread(() -> {
                         giftsThemeList.lastReloadTimeMs = System.currentTimeMillis();
                         giftsThemeList.completed = true;

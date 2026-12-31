@@ -23,6 +23,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.Components.TranscribeButton;
+import org.telegram.tlgen.*;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -360,7 +361,7 @@ public class AyuFilter {
             messageTextToTranslate = getMessageCaption(selectedObject, selectedObjectGroup);
             if (messageTextToTranslate == null && selectedObject.isPoll()) {
                 try {
-                    TLRPC.Poll poll = ((TLRPC.TL_messageMediaPoll) selectedObject.messageOwner.media).poll;
+                    TLGen_Poll poll = ((TLRPC.TL_messageMediaPoll) selectedObject.messageOwner.media).poll;
                     StringBuilder pollText = new StringBuilder(poll.question.text).append("\n");
                     for (TLRPC.PollAnswer answer : poll.answers)
                         pollText.append("\n\uD83D\uDD18 ").append(answer.text.text);

@@ -10,6 +10,10 @@ import org.telegram.messenger.Utilities
 import org.telegram.tgnet.ConnectionsManager
 import org.telegram.tgnet.TLObject
 import org.telegram.tgnet.TLRPC
+import org.telegram.tlgen.TLGen_Chat
+import org.telegram.tlgen.TLGen_User
+import org.telegram.tlgen.TLGen_channels_ChannelParticipant
+import org.telegram.tlgen.TLMethod_channels_getParticipant
 import org.telegram.ui.ActionBar.AlertDialog
 import org.telegram.ui.ActionBar.BaseFragment
 import org.telegram.ui.Components.BulletinFactory
@@ -27,7 +31,7 @@ object MemberAdminActions {
 
     /** Supergroup (not a broadcast channel, not a monoforum) where we can ban, and a target that is another user. */
     @JvmStatic
-    fun canManageMember(currentAccount: Int, chat: TLRPC.Chat?, user: TLRPC.User?): Boolean {
+    fun canManageMember(currentAccount: Int, chat: TLGen_Chat?, user: TLGen_User?): Boolean {
         if (chat == null || user == null) return false
         if (!ChatObject.isMegagroup(chat) || ChatObject.isMonoForum(chat)) return false
         if (!ChatObject.canBlockUsers(chat)) return false
@@ -35,12 +39,12 @@ object MemberAdminActions {
     }
 
     @JvmStatic
-    fun canChangePermissions(currentAccount: Int, chat: TLRPC.Chat?, user: TLRPC.User?): Boolean {
+    fun canChangePermissions(currentAccount: Int, chat: TLGen_Chat?, user: TLGen_User?): Boolean {
         return canManageMember(currentAccount, chat, user) && !chat!!.gigagroup
     }
 
     @JvmStatic
-    fun canBanOrDelete(currentAccount: Int, chat: TLRPC.Chat?, user: TLRPC.User?): Boolean {
+    fun canBanOrDelete(currentAccount: Int, chat: TLGen_Chat?, user: TLGen_User?): Boolean {
         return canManageMember(currentAccount, chat, user) &&
                 ChatObject.canUserDoAdminAction(chat, ChatObject.ACTION_DELETE_MESSAGES)
     }
@@ -51,7 +55,7 @@ object MemberAdminActions {
      * upstream removal.
      */
     @JvmStatic
-    fun canRemoveWithPanel(currentAccount: Int, chat: TLRPC.Chat?, user: TLRPC.User?, participant: TLRPC.ChannelParticipant?): Boolean {
+    fun canRemoveWithPanel(currentAccount: Int, chat: TLGen_Chat?, user: TLGen_User?, participant: TLRPC.ChannelParticipant?): Boolean {
         if (!canBanOrDelete(currentAccount, chat, user)) return false
         if (participant is TLRPC.TL_channelParticipantCreator) return false
         if (participant is TLRPC.TL_channelParticipantAdmin && !chat!!.creator) return false
@@ -76,7 +80,7 @@ object MemberAdminActions {
      * the existing rights editor helpers. A user that is not a member gets a plain member record.
      */
     @JvmStatic
-    fun wrapParticipant(currentAccount: Int, user: TLRPC.User, participant: TLRPC.ChannelParticipant?): TLRPC.TL_chatChannelParticipant {
+    fun wrapParticipant(currentAccount: Int, user: TLGen_User, participant: TLRPC.ChannelParticipant?): TLRPC.TL_chatChannelParticipant {
         val channelParticipant = participant ?: TLRPC.TL_channelParticipant().apply {
             peer = MessagesController.getInstance(currentAccount).getPeer(user.id)
         }
@@ -94,11 +98,11 @@ object MemberAdminActions {
      * to the user and [callback] is not called.
      */
     @JvmStatic
-    fun loadParticipant(fragment: BaseFragment, chat: TLRPC.Chat, user: TLRPC.User, callback: Utilities.Callback<TLRPC.ChannelParticipant?>) {
+    fun loadParticipant(fragment: BaseFragment, chat: TLGen_Chat, user: TLGen_User, callback: Utilities.Callback<TLRPC.ChannelParticipant?>) {
         val context = fragment.parentActivity ?: return
         val currentAccount = fragment.getCurrentAccount()
         val progressDialog = AlertDialog(context, AlertDialog.ALERT_TYPE_SPINNER)
-        val req = TLRPC.TL_channels_getParticipant().apply {
+        val req = TLMethod_channels_getParticipant().apply {
             channel = MessagesController.getInputChannel(chat)
             participant = MessagesController.getInputPeer(user)
         }
@@ -110,7 +114,7 @@ object MemberAdminActions {
                     progressDialog.dismiss()
                 } catch (ignore: Exception) {
                 }
-                if (response is TLRPC.TL_channels_channelParticipant) {
+                if (response is TLGen_channels_ChannelParticipant) {
                     val messagesController = MessagesController.getInstance(currentAccount)
                     messagesController.putUsers(response.users, false)
                     messagesController.putChats(response.chats, false)
@@ -138,8 +142,8 @@ object MemberAdminActions {
     @JvmOverloads
     fun openBanOrDelete(
         fragment: BaseFragment,
-        chat: TLRPC.Chat,
-        user: TLRPC.User,
+        chat: TLGen_Chat,
+        user: TLGen_User,
         participant: TLRPC.ChannelParticipant? = null,
         preselectBan: Boolean = false,
         onBanned: Runnable? = null
@@ -155,8 +159,8 @@ object MemberAdminActions {
 
     private fun showBanOrDelete(
         fragment: BaseFragment,
-        chat: TLRPC.Chat,
-        user: TLRPC.User,
+        chat: TLGen_Chat,
+        user: TLGen_User,
         participant: TLRPC.ChannelParticipant?,
         preselectBan: Boolean,
         onBanned: Runnable?

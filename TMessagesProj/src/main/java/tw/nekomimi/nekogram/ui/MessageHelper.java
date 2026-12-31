@@ -41,6 +41,18 @@ import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.NativeByteBuffer;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.TLGen_Chat;
+import org.telegram.tlgen.TLGen_InputPeer;
+import org.telegram.tlgen.TLGen_MessagesFilter_inputMessagesFilterEmpty;
+import org.telegram.tlgen.TLGen_User;
+import org.telegram.tlgen.TLGen_User_user;
+import org.telegram.tlgen.TLGen_WebPage;
+import org.telegram.tlgen.TLGen_messages_AffectedHistory;
+import org.telegram.tlgen.TLGen_messages_Messages;
+import org.telegram.tlgen.TLGen_messages_Messages_messagesNotModified;
+import org.telegram.tlgen.TLMethod_channels_deleteParticipantHistory;
+import org.telegram.tlgen.TLMethod_messages_getHistory;
+import org.telegram.tlgen.TLMethod_messages_search;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
@@ -180,7 +192,7 @@ public class MessageHelper extends BaseController {
                 } else if (messageObject.messageOwner.media instanceof TLRPC.TL_messageMediaVenue || messageObject.messageOwner.media instanceof TLRPC.TL_messageMediaGeo) {
                     getSendMessagesHelper().sendMessage(SendMessagesHelper.SendMessageParams.of(messageObject.messageOwner.media, did, null, null, null, null, notify, scheduleDate, 0));
                 } else if (messageObject.messageOwner.media.phone_number != null) {
-                    TLRPC.User user = new TLRPC.TL_userContact_old2();
+                    TLGen_User user = new TLGen_User_user();
                     user.phone = messageObject.messageOwner.media.phone_number;
                     user.first_name = messageObject.messageOwner.media.first_name;
                     user.last_name = messageObject.messageOwner.media.last_name;
@@ -192,7 +204,7 @@ public class MessageHelper extends BaseController {
                     getSendMessagesHelper().sendMessage(arrayList, did, false, false, notify, scheduleDate, 0);
                 }
             } else if (messageObject.messageOwner.message != null) {
-                TLRPC.WebPage webPage = null;
+                TLGen_WebPage webPage = null;
                 if (messageObject.messageOwner.media instanceof TLRPC.TL_messageMediaWebPage) {
                     webPage = messageObject.messageOwner.media.webpage;
                 }
@@ -205,7 +217,7 @@ public class MessageHelper extends BaseController {
         }
     }
 
-    public void deleteUserChannelHistoryWithSearch(Context ctx, final long dialog_id, final TLRPC.User user) {
+    public void deleteUserChannelHistoryWithSearch(Context ctx, final long dialog_id, final TLGen_User user) {
         AlertDialog progress = null;
         if (ctx != null) {
             progress = AlertUtil.showProgress(ctx);
@@ -214,8 +226,8 @@ public class MessageHelper extends BaseController {
         deleteUserChannelHistoryWithSearch(progress, dialog_id, user, 0, 0);
     }
 
-    public void deleteUserChannelHistoryWithSearch(AlertDialog progress, final long dialog_id, final TLRPC.User user, final int offset_id, int index) {
-        final TLRPC.TL_messages_search req = new TLRPC.TL_messages_search();
+    public void deleteUserChannelHistoryWithSearch(AlertDialog progress, final long dialog_id, final TLGen_User user, final int offset_id, int index) {
+        final TLMethod_messages_search req = new TLMethod_messages_search();
         req.peer = getMessagesController().getInputPeer((int) dialog_id);
         if (req.peer == null) {
             if (progress != null) uDismiss(progress);
@@ -228,11 +240,11 @@ public class MessageHelper extends BaseController {
             req.from_id = MessagesController.getInputPeer(user);
             req.flags |= 1;
         }
-        req.filter = new TLRPC.TL_inputMessagesFilterEmpty();
+        req.filter = new TLGen_MessagesFilter_inputMessagesFilterEmpty();
         getConnectionsManager().sendRequest(req, (response, error) -> {
             if (error == null) {
                 int lastMessageId = offset_id;
-                TLRPC.messages_Messages res = (TLRPC.messages_Messages) response;
+                TLGen_messages_Messages res = (TLGen_messages_Messages) response;
                 ArrayList<Integer> ids = new ArrayList<>();
                 ArrayList<Long> random_ids = new ArrayList<>();
                 long channelId = 0;
@@ -268,9 +280,9 @@ public class MessageHelper extends BaseController {
         }, ConnectionsManager.RequestFlagFailOnServerErrors);
     }
 
-    public void deleteChannelHistory(final long dialog_id, TLRPC.Chat chat, final int offset_id) {
+    public void deleteChannelHistory(final long dialog_id, TLGen_Chat chat, final int offset_id) {
 
-        final TLRPC.TL_messages_getHistory req = new TLRPC.TL_messages_getHistory();
+        final TLMethod_messages_getHistory req = new TLMethod_messages_getHistory();
         req.peer = getMessagesController().getInputPeer((int) dialog_id);
         if (req.peer == null) {
             return;
@@ -283,7 +295,7 @@ public class MessageHelper extends BaseController {
                 int lastMessageId = offset_id;
                 if (currentReqId == lastReqId) {
                     if (response != null) {
-                        TLRPC.messages_Messages res = (TLRPC.messages_Messages) response;
+                        TLGen_messages_Messages res = (TLGen_messages_Messages) response;
                         int size = res.messages.size();
                         if (size == 0) {
                             return;
@@ -342,16 +354,16 @@ public class MessageHelper extends BaseController {
         }), ConnectionsManager.RequestFlagFailOnServerErrors);
     }
 
-    public void deleteUserChannelHistory(final TLRPC.Chat chat, long userId, int offset) {
+    public void deleteUserChannelHistory(final TLGen_Chat chat, long userId, int offset) {
         if (offset == 0) {
             getMessagesStorage().deleteUserChatHistory(chat.id, userId);
         }
-        TLRPC.TL_channels_deleteParticipantHistory req = new TLRPC.TL_channels_deleteParticipantHistory();
+        TLMethod_channels_deleteParticipantHistory req = new TLMethod_channels_deleteParticipantHistory();
         req.channel = getMessagesController().getInputChannel(chat.id);
         req.participant = getMessagesController().getInputPeer(userId);
         getConnectionsManager().sendRequest(req, (response, error) -> {
             if (error == null) {
-                TLRPC.TL_messages_affectedHistory res = (TLRPC.TL_messages_affectedHistory) response;
+                TLGen_messages_AffectedHistory res = (TLGen_messages_AffectedHistory) response;
                 if (res.offset > 0) {
                     deleteUserChannelHistory(chat, userId, res.offset);
                 }
@@ -380,7 +392,7 @@ public class MessageHelper extends BaseController {
                     message.dialog_id = dialogId;
                     // Fix username show
                     if (getMessagesController().getUser(ret.getSenderId()) == null) {
-                        TLRPC.User user = getMessagesStorage().getUser(ret.getSenderId());
+                        TLGen_User user = getMessagesStorage().getUser(ret.getSenderId());
                         if (user != null)
                             getMessagesController().putUser(user, true);
                     }
@@ -487,11 +499,11 @@ public class MessageHelper extends BaseController {
         return messageObject;
     }
 
-    public void createDeleteHistoryAlert(BaseFragment fragment, TLRPC.Chat chat, TLRPC.TL_forumTopic forumTopic, long mergeDialogId, Theme.ResourcesProvider resourcesProvider) {
+    public void createDeleteHistoryAlert(BaseFragment fragment, TLGen_Chat chat, TLRPC.TL_forumTopic forumTopic, long mergeDialogId, Theme.ResourcesProvider resourcesProvider) {
         createDeleteHistoryAlert(fragment, chat, forumTopic, mergeDialogId, -1, resourcesProvider);
     }
 
-    private void createDeleteHistoryAlert(BaseFragment fragment, TLRPC.Chat chat, TLRPC.TL_forumTopic forumTopic, long mergeDialogId, int before, Theme.ResourcesProvider resourcesProvider) {
+    private void createDeleteHistoryAlert(BaseFragment fragment, TLGen_Chat chat, TLRPC.TL_forumTopic forumTopic, long mergeDialogId, int before, Theme.ResourcesProvider resourcesProvider) {
         if (fragment == null || fragment.getParentActivity() == null || chat == null) {
             return;
         }
@@ -701,24 +713,24 @@ public class MessageHelper extends BaseController {
         void run(int count, Runnable deleteAction);
     }
 
-    private void doSearchMessages(BaseFragment fragment, CountDownLatch latch, ArrayList<Integer> messageIds, TLRPC.InputPeer peer, int replyMessageId, TLRPC.InputPeer fromId, int before, int offsetId, long hash) {
-        var req = new TLRPC.TL_messages_search();
+    private void doSearchMessages(BaseFragment fragment, CountDownLatch latch, ArrayList<Integer> messageIds, TLGen_InputPeer peer, int replyMessageId, TLGen_InputPeer fromId, int before, int offsetId, long hash) {
+        var req = new TLMethod_messages_search();
         req.peer = peer;
         req.limit = 100;
         req.q = "";
         req.offset_id = offsetId;
         req.from_id = fromId;
         req.flags |= 1;
-        req.filter = new TLRPC.TL_inputMessagesFilterEmpty();
+        req.filter = new TLGen_MessagesFilter_inputMessagesFilterEmpty();
         if (replyMessageId != 0) {
             req.top_msg_id = replyMessageId;
             req.flags |= 2;
         }
         req.hash = hash;
         getConnectionsManager().sendRequest(req, (response, error) -> {
-            if (response instanceof TLRPC.messages_Messages) {
-                var res = (TLRPC.messages_Messages) response;
-                if (response instanceof TLRPC.TL_messages_messagesNotModified || res.messages.isEmpty()) {
+            if (response instanceof TLGen_messages_Messages) {
+                var res = (TLGen_messages_Messages) response;
+                if (response instanceof TLGen_messages_Messages_messagesNotModified || res.messages.isEmpty()) {
                     latch.countDown();
                     return;
                 }

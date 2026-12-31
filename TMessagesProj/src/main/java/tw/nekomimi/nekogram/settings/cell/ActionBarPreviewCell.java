@@ -33,6 +33,7 @@ import org.telegram.ui.ActionBar.ActionBarMenuItem;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.AnimatedEmojiDrawable;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.tlgen.*;
 
 import tw.nekomimi.nekogram.NekoConfig;
 import tw.nekomimi.nekogram.config.cell.ConfigCellCustom;
@@ -154,7 +155,7 @@ public class ActionBarPreviewCell extends FrameLayout implements NotificationCen
         updateStatus(animated);
         String title = NaConfig.INSTANCE.getCustomTitle().String();
         if (NaConfig.INSTANCE.getCustomTitleUserName().Bool()) {
-            TLRPC.User self = UserConfig.getInstance(currentAccount).getCurrentUser();
+            TLGen_User self = UserConfig.getInstance(currentAccount).getCurrentUser();
             if (self != null && self.first_name != null) {
                 title = self.first_name;
             }
@@ -175,7 +176,7 @@ public class ActionBarPreviewCell extends FrameLayout implements NotificationCen
     }
 
     public void updateStatus(boolean animated) {
-        TLRPC.User currentUser = UserConfig.getInstance(currentAccount).getCurrentUser();
+        TLGen_User currentUser = UserConfig.getInstance(currentAccount).getCurrentUser();
         currentStatusDrawable = null;
         if (currentUser != null) {
             Long emojiStatusDocumentId = UserObject.getEmojiStatusDocumentId(currentUser);
@@ -279,8 +280,8 @@ public class ActionBarPreviewCell extends FrameLayout implements NotificationCen
             updateColors();
         } else if (account == currentAccount) {
             if (id == NotificationCenter.userEmojiStatusUpdated) {
-                if (args != null && args.length > 0 && args[0] instanceof TLRPC.User) {
-                    TLRPC.User user = (TLRPC.User) args[0];
+                if (args != null && args.length > 0 && args[0] instanceof TLGen_User) {
+                    TLGen_User user = (TLGen_User) args[0];
                     if (user.id != UserConfig.getInstance(currentAccount).getClientUserId()) {
                         return;
                     }

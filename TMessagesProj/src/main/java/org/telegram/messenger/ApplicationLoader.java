@@ -44,6 +44,7 @@ import org.telegram.messenger.utils.Choreographer60FpsContent;
 import org.telegram.messenger.voip.VideoCapturerDevice;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.Components.AlertsCreator;
 import org.telegram.ui.Components.ForegroundDetector;
@@ -315,7 +316,7 @@ public class ApplicationLoader extends Application {
         } else {
             ConnectionsManager.getInstance(account);
         }
-        TLRPC.User user = UserConfig.getInstance(account).getCurrentUser();
+        TLGen_User user = UserConfig.getInstance(account).getCurrentUser();
         if (user != null) {
             MessagesController.getInstance(account).putUser(user, true);
         }
@@ -791,7 +792,7 @@ public class ApplicationLoader extends Application {
         }
     }
 
-    public boolean showUpdateAppPopup(Context context, TLRPC.TL_help_appUpdate update, int account) {
+    public boolean showUpdateAppPopup(Context context, TLGen_help_AppUpdate_appUpdate update, int account) {
         try {
             (new UpdateAppAlertDialog(context, update, account)).show();
         } catch (Exception e) {
@@ -808,11 +809,7 @@ public class ApplicationLoader extends Application {
         return new UpdateLayout(activity, sideMenuContainer);
     }
 
-    public TLRPC.Update parseTLUpdate(int constructor) {
-        return null;
-    }
-
-    public void processUpdate(int currentAccount, TLRPC.Update update) {
+    public void processUpdate(int currentAccount, TLGen_Update update) {
 
     }
 

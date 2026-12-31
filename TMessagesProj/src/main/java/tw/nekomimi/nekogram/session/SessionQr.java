@@ -15,6 +15,7 @@ import org.telegram.tgnet.Vector;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.Components.BulletinFactory;
+import org.telegram.tlgen.*;
 
 import java.security.GeneralSecurityException;
 
@@ -106,7 +107,7 @@ public class SessionQr {
         }
     }
 
-    public static void importSession(Context context, int currentAccount, Session session, Utilities.Callback2<TLRPC.auth_Authorization, String> done) {
+    public static void importSession(Context context, int currentAccount, Session session, Utilities.Callback2<TLGen_auth_Authorization, String> done) {
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
             var userConfig = UserConfig.getInstance(a);
             if (!userConfig.isClientActivated()) {
@@ -131,25 +132,25 @@ public class SessionQr {
         });
     }
 
-    private static void importAuthKey(int currentAccount, boolean testBackend, int dcId, byte[] authKey, Utilities.Callback2<TLRPC.auth_Authorization, String> done) {
+    private static void importAuthKey(int currentAccount, boolean testBackend, int dcId, byte[] authKey, Utilities.Callback2<TLGen_auth_Authorization, String> done) {
         var currentTestBackend = ConnectionsManager.getInstance(currentAccount).isTestBackend();
         if (currentTestBackend != testBackend) {
             ConnectionsManager.getInstance(currentAccount).switchBackend(false);
         }
         ConnectionsManager.getInstance(currentAccount).cleanup(false);
         ConnectionsManager.getInstance(currentAccount).importAuthKey(dcId, authKey);
-        var req = new TLRPC.TL_users_getUsers();
-        req.id.add(new TLRPC.TL_inputUserSelf());
+        var req = new TLMethod_users_getUsers();
+        req.id.add(new TLGen_InputUser_inputUserSelf());
         ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
             if (error != null) {
                 done.run(null, error.text);
                 return;
             }
             //noinspection unchecked
-            var res = (Vector<TLRPC.User>) response;
+            var res = (Vector<TLGen_User>) response;
             var user = res.objects.get(0);
 
-            var fakeAuthorization = new TLRPC.TL_auth_authorization();
+            var fakeAuthorization = new TLGen_auth_Authorization_authorization();
             fakeAuthorization.user = user;
 
             done.run(fakeAuthorization, null);

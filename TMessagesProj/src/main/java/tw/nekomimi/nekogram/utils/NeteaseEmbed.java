@@ -1,6 +1,7 @@
 package tw.nekomimi.nekogram.utils;
 
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 
 public class NeteaseEmbed {
 
@@ -30,23 +31,27 @@ public class NeteaseEmbed {
         return "https://music.163.com/outchain/player?type=2&auto=1&id=" + id;
     }
 
-    public static void fixWebPage(TLRPC.WebPage webpage) {
-        if (webpage == null || !isNeteaseWebPage(webpage.display_url)) {
+    public static void fixWebPage(TLGen_WebPage webpage) {
+        if (!(webpage instanceof TLGen_WebPage_webPage)) {
             return;
         }
-        String albumId = getNeteaseAlbumId(webpage.display_url);
-        String songId = getNeteaseSongId(webpage.display_url);
+        TLGen_WebPage_webPage page = (TLGen_WebPage_webPage) webpage;
+        if (!isNeteaseWebPage(page.display_url)) {
+            return;
+        }
+        String albumId = getNeteaseAlbumId(page.display_url);
+        String songId = getNeteaseSongId(page.display_url);
         if (albumId != null) {
-            webpage.embed_url = getNeteaseAlbumEmbed(albumId);
-            webpage.embed_type = "iframe";
-            webpage.embed_width = 300;
-            webpage.embed_height = 380;
+            page.embed_url = getNeteaseAlbumEmbed(albumId);
+            page.embed_type = "iframe";
+            page.embed_width = 300;
+            page.embed_height = 380;
         }
         if (songId != null) {
-            webpage.embed_url = getNeteaseSongEmbed(songId);
-            webpage.embed_type = "iframe";
-            webpage.embed_width = 300;
-            webpage.embed_height = 380;
+            page.embed_url = getNeteaseSongEmbed(songId);
+            page.embed_type = "iframe";
+            page.embed_width = 300;
+            page.embed_height = 380;
         }
     }
 }

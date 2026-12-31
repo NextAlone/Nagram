@@ -13,6 +13,12 @@ import org.telegram.messenger.SharedConfig
 import org.telegram.messenger.Utilities
 import org.telegram.tgnet.ConnectionsManager
 import org.telegram.tgnet.TLRPC
+import org.telegram.tlgen.TLGen_Contact
+import org.telegram.tlgen.TLGen_Updates
+import org.telegram.tlgen.TLGen_User
+import org.telegram.tlgen.TLGen_contacts_ResolvedPeer
+import org.telegram.tlgen.TLMethod_contacts_addContact
+import org.telegram.tlgen.TLMethod_contacts_resolveUsername
 import org.telegram.utils.proxy.ProxySettings
 import java.io.BufferedReader
 import java.io.InputStreamReader
@@ -106,7 +112,7 @@ object ContactOriginalNameHelper {
     }
 
     @JvmStatic
-    fun isSameAsCurrent(user: TLRPC.User?, result: Result): Boolean {
+    fun isSameAsCurrent(user: TLGen_User?, result: Result): Boolean {
         if (user == null) return false
         val currentFull = buildFullName(user.first_name, user.last_name)
         return currentFull == result.fullName
@@ -228,16 +234,16 @@ object ContactOriginalNameHelper {
         AndroidUtilities.runOnUIThread {
             val messagesController = MessagesController.getInstance(account)
             val existing = messagesController.getUserOrChat(cleanBot)
-            if (existing is TLRPC.User && existing.bot) {
+            if (existing is TLGen_User && existing.bot) {
                 sendBotInfoQuery(account, userId, existing, cleanBot, deleteTempMessages, callback)
                 return@runOnUIThread
             }
 
-            val req = TLRPC.TL_contacts_resolveUsername()
+            val req = TLMethod_contacts_resolveUsername()
             req.username = cleanBot
             ConnectionsManager.getInstance(account).sendRequest(req) { response, error ->
                 AndroidUtilities.runOnUIThread {
-                    if (error != null || response !is TLRPC.TL_contacts_resolvedPeer) {
+                    if (error != null || response !is TLGen_contacts_ResolvedPeer) {
                         botQueryInFlight.set(false)
                         callback.onFailure(ErrorCode.BOT_RESOLVE_FAILED, error?.text)
                         return@runOnUIThread
@@ -258,7 +264,7 @@ object ContactOriginalNameHelper {
     @JvmStatic
     fun restoreContactName(
         account: Int,
-        user: TLRPC.User,
+        user: TLGen_User,
         result: Result,
         callback: RestoreCallback
     ) {
@@ -269,7 +275,7 @@ object ContactOriginalNameHelper {
             return
         }
 
-        val req = TLRPC.TL_contacts_addContact()
+        val req = TLMethod_contacts_addContact()
         req.id = inputUser
         req.first_name = result.firstName
         req.last_name = result.lastName
@@ -278,13 +284,13 @@ object ContactOriginalNameHelper {
         req.phone = if (phone.isNotEmpty() && !phone.startsWith("+")) "+$phone" else phone
 
         ConnectionsManager.getInstance(account).sendRequest(req) { response, error ->
-            if (error != null || response !is TLRPC.Updates) {
+            if (error != null || response !is TLGen_Updates) {
                 AndroidUtilities.runOnUIThread { callback.onFailure(error?.text) }
                 return@sendRequest
             }
             messagesController.processUpdates(response, false)
-            val contactList = ArrayList<TLRPC.TL_contact>(1)
-            val newContact = TLRPC.TL_contact()
+            val contactList = ArrayList<TLGen_Contact>(1)
+            val newContact = TLGen_Contact()
             newContact.user_id = user.id
             contactList.add(newContact)
             MessagesStorage.getInstance(account).putContacts(contactList, false)
@@ -303,7 +309,7 @@ object ContactOriginalNameHelper {
     private fun sendBotInfoQuery(
         account: Int,
         targetUserId: Long,
-        botUser: TLRPC.User,
+        botUser: TLGen_User,
         cleanBotUsername: String,
         deleteTempMessages: Boolean,
         callback: Callback

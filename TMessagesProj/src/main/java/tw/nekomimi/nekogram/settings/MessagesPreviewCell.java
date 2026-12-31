@@ -32,6 +32,7 @@ import org.telegram.ui.Cells.ChatMessageCell;
 import org.telegram.ui.Components.BackgroundGradientDrawable;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.utils.wallpaper.drawable.MotionBackgroundDrawable;
+import org.telegram.tlgen.*;
 
 import tw.nekomimi.nekogram.NekoConfig;
 import tw.nekomimi.nekogram.helpers.TimeStringHelper;
@@ -94,7 +95,7 @@ public class MessagesPreviewCell extends LinearLayout {
         text.edit_date = date + 60;
         text.views = 128;
         text.forwards = 12;
-        text.fwd_from = new TLRPC.TL_messageFwdHeader();
+        text.fwd_from = new TLGen_MessageFwdHeader_messageFwdHeader();
         text.fwd_from.flags = 32;
         text.fwd_from.from_name = "monk 🥺";
         text.fwd_from.date = date - 86400;
@@ -103,10 +104,10 @@ public class MessagesPreviewCell extends LinearLayout {
         TLRPC.TL_message pollMessage = createMessage(43, date + 120);
         pollMessage.flags |= TLRPC.MESSAGE_FLAG_HAS_MEDIA;
         TLRPC.TL_messageMediaPoll media = new TLRPC.TL_messageMediaPoll();
-        media.poll = new TLRPC.TL_poll();
+        media.poll = new TLGen_Poll_poll();
         media.poll.id = 1;
         media.poll.question.text = LocaleController.getString(R.string.MessagePreviewPollQuestion);
-        media.results = new TLRPC.TL_pollResults();
+        media.results = new TLGen_PollResults_pollResults();
         media.results.flags = 2 | 4;
         media.results.total_voters = 16;
         int[] answers = {R.string.MessagePreviewPollAnswerTerrible, R.string.MessagePreviewPollAnswerWorse};
@@ -116,7 +117,7 @@ public class MessagesPreviewCell extends LinearLayout {
             answer.text.text = LocaleController.getString(answers[i]);
             answer.option = new byte[]{(byte) i};
             media.poll.answers.add(answer);
-            TLRPC.TL_pollAnswerVoters voters = new TLRPC.TL_pollAnswerVoters();
+            TLGen_PollAnswerVoters_pollAnswerVoters voters = new TLGen_PollAnswerVoters_pollAnswerVoters();
             voters.option = answer.option;
             voters.voters = i == 0 ? 11 : 5;
             media.results.results.add(voters);
@@ -134,7 +135,7 @@ public class MessagesPreviewCell extends LinearLayout {
         linkMessage.entities.add(urlEntity);
         linkMessage.flags |= TLRPC.MESSAGE_FLAG_HAS_ENTITIES;
 
-        var webPage = new TLRPC.TL_webPage();
+        var webPage = new TLGen_WebPage_webPage();
         webPage.description = "Hello " + appName;
         webPage.display_url = url;
         webPage.site_name = appName;
@@ -210,12 +211,12 @@ public class MessagesPreviewCell extends LinearLayout {
     private void loadPreviewChannel(int account) {
         MessagesController controller = MessagesController.getInstance(account);
         TLObject cachedChannel = controller.getUserOrChat(UpdateUtil.channelUsername);
-        if (cachedChannel instanceof TLRPC.Chat) {
-            setPreviewChannel((TLRPC.Chat) cachedChannel);
+        if (cachedChannel instanceof TLGen_Chat) {
+            setPreviewChannel((TLGen_Chat) cachedChannel);
         }
         controller.getUserNameResolver().resolve(UpdateUtil.channelUsername, peerId -> {
             if (peerId != null && peerId < 0) {
-                TLRPC.Chat channel = controller.getChat(-peerId);
+                TLGen_Chat channel = controller.getChat(-peerId);
                 if (channel != null) {
                     setPreviewChannel(channel);
                 }
@@ -223,7 +224,7 @@ public class MessagesPreviewCell extends LinearLayout {
         });
     }
 
-    private void setPreviewChannel(TLRPC.Chat channel) {
+    private void setPreviewChannel(TLGen_Chat channel) {
         if (channel.photo != null) {
             FileLoader.getInstance(messages[0].currentAccount).loadFile(ImageLocation.getForChat(messages[0].currentAccount, channel, ImageLocation.TYPE_SMALL), channel, null, 1, 1);
         }
@@ -239,8 +240,8 @@ public class MessagesPreviewCell extends LinearLayout {
         message.date = date;
         message.dialog_id = 1;
         message.flags = TLRPC.MESSAGE_FLAG_HAS_FROM_ID;
-        message.from_id = new TLRPC.TL_peerChannel();
-        message.peer_id = new TLRPC.TL_peerUser();
+        message.from_id = new TLGen_Peer_peerChannel();
+        message.peer_id = new TLGen_Peer_peerUser();
         message.media = new TLRPC.TL_messageMediaEmpty();
         message.message = "";
         return message;

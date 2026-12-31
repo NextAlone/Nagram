@@ -1,5 +1,6 @@
 package tw.nekomimi.nekogram.utils;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import tw.nekomimi.nekogram.NekoConfig;
 
 public class AyuGhostUtils {
@@ -37,7 +38,7 @@ public class AyuGhostUtils {
         return NekoConfig.sendReadMessagePackets || allowReadPacket.process();
     }
 
-    public static Long getDialogId(TLRPC.InputPeer peer) {
+    public static Long getDialogId(TLGen_InputPeer peer) {
         long dialogId;
         if (peer.chat_id != 0) {
             dialogId = -peer.chat_id;
@@ -50,7 +51,7 @@ public class AyuGhostUtils {
         return dialogId;
     }
 
-    public static Long getDialogId(TLRPC.InputChannel peer) {
+    public static Long getDialogId(TLGen_InputChannel peer) {
         return -peer.channel_id;
     }
 }

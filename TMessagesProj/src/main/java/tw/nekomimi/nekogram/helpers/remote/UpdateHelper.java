@@ -7,7 +7,9 @@ import org.json.JSONObject;
 import org.telegram.messenger.BuildConfig;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -34,6 +36,15 @@ public class UpdateHelper extends BaseRemoteHelper {
     @Override
     protected String getTag() {
         return NekoXConfig.autoUpdateReleaseChannel >= 2 ? "updatetest" : "updatev2";
+    }
+
+    private static void addAppUpdateFlag(TLGen_help_AppUpdate_appUpdate update, int flag) {
+        try {
+            Field flagsField = TLGen_help_AppUpdate_appUpdate.class.getDeclaredField("flags");
+            flagsField.setAccessible(true);
+            flagsField.setInt(update, flagsField.getInt(update) | flag);
+        } catch (Exception ignored) {
+        }
     }
 
     @SuppressWarnings("ConstantConditions")
@@ -93,19 +104,19 @@ public class UpdateHelper extends BaseRemoteHelper {
 
     private void getNewVersionMessagesCallback(Delegate delegate, Update json,
                                                HashMap<String, Integer> ids, TLObject response) {
-        var update = new TLRPC.TL_help_appUpdate();
+        var update = new TLGen_help_AppUpdate_appUpdate();
         update.version = json.version;
         update.can_not_skip = json.canNotSkip;
         if (json.url != null) {
             update.url = json.url;
-            update.flags |= 4;
+            addAppUpdateFlag(update, 4);
         }
         if (NekoXConfig.autoUpdateReleaseChannel == 0 && !update.can_not_skip) {
             delegate.onTLResponse(null, null);
             return;
         }
         if (response != null) {
-            var res = (TLRPC.messages_Messages) response;
+            var res = (TLGen_messages_Messages) response;
             getMessagesController().removeDeletedMessagesFromArray(CHANNEL_METADATA_ID, res.messages);
             var messages = new HashMap<Integer, TLRPC.Message>();
             for (var message : res.messages) {
@@ -116,7 +127,7 @@ public class UpdateHelper extends BaseRemoteHelper {
                 var file = messages.get(ids.get("file"));
                 if (file != null && file.media != null) {
                     update.document = file.media.document;
-                    update.flags |= 2;
+                    addAppUpdateFlag(update, 2);
                 }
             }
             if (ids.containsKey("message")) {
@@ -130,7 +141,7 @@ public class UpdateHelper extends BaseRemoteHelper {
                 var sticker = messages.get(ids.get("sticker"));
                 if (sticker != null && sticker.media != null) {
                     update.sticker = sticker.media.document;
-                    update.flags |= 8;
+                    addAppUpdateFlag(update, 8);
                 }
             }
         }
@@ -159,9 +170,13 @@ public class UpdateHelper extends BaseRemoteHelper {
         if (ids.isEmpty()) {
             getNewVersionMessagesCallback(delegate, update, null, null);
         } else {
-            var req = new TLRPC.TL_channels_getMessages();
+            var req = new TLMethod_channels_getMessages();
             req.channel = getMessagesController().getInputChannel(CHANNEL_METADATA_ID);
-            req.id = new ArrayList<>(ids.values());
+            for (int id : ids.values()) {
+                TLGen_InputMessage_inputMessageID input = new TLGen_InputMessage_inputMessageID();
+                input.id = id;
+                req.id.add(input);
+            }
             getConnectionsManager().sendRequest(req, (response1, error1) -> {
                 if (error1 == null) {
                     getNewVersionMessagesCallback(delegate, update, ids, response1);

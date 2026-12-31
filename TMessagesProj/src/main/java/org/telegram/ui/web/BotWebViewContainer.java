@@ -114,8 +114,8 @@ import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.SerializedData;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
-import org.telegram.tgnet.tl.TL_bots;
 import org.telegram.tgnet.tl.TL_keyboard;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.ActionBarLayout;
 import org.telegram.ui.ActionBar.ActionBarMenuSubItem;
@@ -161,6 +161,7 @@ import org.telegram.ui.bots.BotWebViewSheet;
 import org.telegram.ui.bots.ChatAttachAlertBotWebViewLayout;
 import org.telegram.ui.bots.SetupEmojiStatusSheet;
 import org.telegram.ui.bots.WebViewRequestProps;
+import org.telegram.utils.json.SafeJson;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -227,7 +228,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
     private boolean isSettingsButtonVisible;
 
     private boolean hasUserPermissions;
-    private TLRPC.User botUser;
+    private TLGen_User botUser;
     private Runnable onPermissionsRequestResultCallback;
 
     private Activity parentActivity;
@@ -340,7 +341,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
         flickerView.setColorFilter(new PorterDuffColorFilter(flickerViewColor = color, PorterDuff.Mode.SRC_IN));
         if (flickerViewDrawable != null) {
             flickerViewDrawable.setColor(flickerViewColor);
-            flickerViewDrawable.setupGradient(Theme.key_bot_loadingIcon, resourcesProvider, 1.0f, false);
+            flickerViewDrawable.setupGradient(Theme.key_bot_loadingIcon, resourcesProvider, 1.0f);
         }
         flickerViewColorOverriden = true;
         flickerView.invalidate();
@@ -705,7 +706,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
         return hasUserPermissions;
     }
 
-    public void setBotUser(TLRPC.User botUser) {
+    public void setBotUser(TLGen_User botUser) {
         this.botUser = botUser;
     }
 
@@ -949,8 +950,8 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
     }
 
     public void loadFlickerAndSettingsItem(int currentAccount, long botId, ActionBarMenuSubItem settingsItem) {
-        final TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(botId);
-        final TLRPC.UserFull userFull = MessagesController.getInstance(currentAccount).getUserFull(botId);
+        final TLGen_User user = MessagesController.getInstance(currentAccount).getUser(botId);
+        final TLGen_UserFull userFull = MessagesController.getInstance(currentAccount).getUserFull(botId);
         String username = UserObject.getPublicUsername(user);
         if (username != null && Objects.equals(username, DURGER_KING_USERNAME)) {
             flickerView.setVisibility(VISIBLE);
@@ -960,8 +961,8 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
             return;
         }
 
-        TLRPC.TL_attachMenuBot cachedBot = null;
-        for (TLRPC.TL_attachMenuBot bot : MediaDataController.getInstance(currentAccount).getAttachMenuBots().bots) {
+        TLGen_AttachMenuBot cachedBot = null;
+        for (TLGen_AttachMenuBot bot : MediaDataController.getInstance(currentAccount).getAttachMenuBots().bots) {
             if (bot.bot_id == botId) {
                 cachedBot = bot;
                 break;
@@ -970,7 +971,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
 
         if (cachedBot != null) {
             boolean center = false;
-            TLRPC.TL_attachMenuBotIcon botIcon = MediaDataController.getPlaceholderStaticAttachMenuBotIcon(cachedBot);
+            TLGen_AttachMenuBotIcon botIcon = MediaDataController.getPlaceholderStaticAttachMenuBotIcon(cachedBot);
             if (botIcon == null) {
                 botIcon = MediaDataController.getStaticAttachMenuBotIcon(cachedBot);
                 center = true;
@@ -987,7 +988,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
             flickerViewDrawable = SvgHelper.getDrawableByPath(userFull.bot_info.app_settings.placeholder_svg_path, 512, 512);
             if (flickerViewDrawable != null) {
                 flickerViewDrawable.setColor(flickerViewColor);
-                flickerViewDrawable.setupGradient(Theme.key_bot_loadingIcon, resourcesProvider, 1.0f, false);
+                flickerViewDrawable.setupGradient(Theme.key_bot_loadingIcon, resourcesProvider, 1.0f);
             }
             flickerView.setImage(null, null, flickerViewDrawable);
             setupFlickerParams(true);
@@ -1007,7 +1008,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
             flickerViewDrawable = SvgHelper.getDrawableByPath(path, 512, 512);
             if (flickerViewDrawable != null) {
                 flickerViewDrawable.setColor(flickerViewColor);
-                flickerViewDrawable.setupGradient(Theme.key_bot_loadingIcon, resourcesProvider, 1.0f, false);
+                flickerViewDrawable.setupGradient(Theme.key_bot_loadingIcon, resourcesProvider, 1.0f);
             }
             flickerView.setImage(null, null, flickerViewDrawable);
             setupFlickerParams(true);
@@ -1199,7 +1200,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
                 flickerView.setColorFilter(new PorterDuffColorFilter(flickerViewColor = getColor(Theme.key_bot_loadingIcon), PorterDuff.Mode.SRC_IN));
                 if (flickerViewDrawable != null) {
                     flickerViewDrawable.setColor(flickerViewColor);
-                    flickerViewDrawable.setupGradient(Theme.key_bot_loadingIcon, resourcesProvider, 1.0f, false);
+                    flickerViewDrawable.setupGradient(Theme.key_bot_loadingIcon, resourcesProvider, 1.0f);
                 }
                 flickerView.invalidate();
             }
@@ -1352,7 +1353,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
             case "actionBarColor":
             case "navigationBarColor": {
                 try {
-                    final JSONArray jsonArray = new JSONArray(data);
+                    final JSONArray jsonArray = SafeJson.parseArray(data);
                     final boolean isActionBarColor = TextUtils.equals(type, "actionBarColor");
                     final int color = Color.argb(
                         (int) (Math.round(jsonArray.optDouble(3, 1) * 255)),
@@ -1377,7 +1378,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
             case "allowScroll": {
                 boolean x = true, y = true;
                 try {
-                    JSONArray jsonArray = new JSONArray(data);
+                    JSONArray jsonArray = SafeJson.parseArray(data);
                     x = jsonArray.optBoolean(0, true);
                     y = jsonArray.optBoolean(1, true);
                 } catch (Exception e) {}
@@ -1402,23 +1403,23 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
                 final String origin = getOriginHost();
                 if (TextUtils.isEmpty(origin)) return;
                 try {
-                    final JSONObject obj = new JSONObject(data);
+                    final JSONObject obj = SafeJson.parseObject(data);
                     final String url = obj.optString("url");
                     notifyEvent("oauth_supported", obj("version", 1));
 
                     if (!TextUtils.isEmpty(url)) {
-                        final TLRPC.TL_messages_requestUrlAuth req = new TLRPC.TL_messages_requestUrlAuth();
+                        final TLMethod_messages_requestUrlAuth req = new TLMethod_messages_requestUrlAuth();
                         req.url = url;
                         req.flags |= TLObject.FLAG_2;
                         req.in_app_origin = origin;
                         req.flags |= TLObject.FLAG_3;
                         ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                             if (response != null) {
-                                if (response instanceof TLRPC.TL_urlAuthResultRequest) {
-                                    OAuthSheet.handle(false, currentAccount, req, (TLRPC.TL_urlAuthResultRequest) response, null, null, null, false, this);
-                                } else if (response instanceof TLRPC.TL_urlAuthResultAccepted) {
-                                    OAuthSheet.handle(false, currentAccount, req, (TLRPC.TL_urlAuthResultAccepted) response, null, null, null, false, this);
-                                } else if (response instanceof TLRPC.TL_urlAuthResultDefault) {
+                                if (response instanceof TLGen_UrlAuthResult_urlAuthResultRequest) {
+                                    OAuthSheet.handle(false, currentAccount, req, (TLGen_UrlAuthResult_urlAuthResultRequest) response, null, null, null, false, this);
+                                } else if (response instanceof TLGen_UrlAuthResult_urlAuthResultAccepted) {
+                                    OAuthSheet.handle(false, currentAccount, req, (TLGen_UrlAuthResult_urlAuthResultAccepted) response, null, null, null, false, this);
+                                } else if (response instanceof TLGen_UrlAuthResult_urlAuthResultDefault) {
                                     AlertsCreator.showOpenUrlAlert(getContext(), url, false, true, true, false, 0L, null, null);
                                 }
                             } else if (error != null) {
@@ -1514,7 +1515,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
                 d("onBotWebMessage ignored: invalid payload length");
                 return;
             }
-            final JSONObject data = new JSONObject(payload);
+            final JSONObject data = SafeJson.parseObject(payload);
             final String eventType = data.getString("eventType");
             if (eventType.isEmpty() || eventType.length() > 128) {
                 d("onBotWebMessage ignored: invalid event type");
@@ -1579,7 +1580,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
             case "web_app_allow_scroll": {
                 boolean x = true, y = true;
                 try {
-                    JSONArray jsonArray = new JSONArray(eventData);
+                    JSONArray jsonArray = SafeJson.parseArray(eventData);
                     x = jsonArray.optBoolean(0, true);
                     y = jsonArray.optBoolean(1, true);
                 } catch (Exception e) {}
@@ -1593,7 +1594,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
             case "web_app_close": {
                 boolean return_back = false;
                 try {
-                    JSONObject jsonObject = new JSONObject(eventData);
+                    JSONObject jsonObject = SafeJson.parseObject(eventData);
                     return_back = jsonObject.optBoolean("return_back");
                 } catch (Exception e) {
                     FileLog.e(e);
@@ -1627,7 +1628,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
             }
             case "web_app_switch_inline_query": {
                 try {
-                    JSONObject jsonObject = new JSONObject(eventData);
+                    JSONObject jsonObject = SafeJson.parseObject(eventData);
                     List<String> types = new ArrayList<>();
                     JSONArray arr = jsonObject.getJSONArray("chat_types");
                     for (int i = 0; i < arr.length(); i++) {
@@ -1642,7 +1643,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
             }
             case "web_app_read_text_from_clipboard": {
                 try {
-                    JSONObject jsonObject = new JSONObject(eventData);
+                    JSONObject jsonObject = SafeJson.parseObject(eventData);
                     String reqId = jsonObject.getString("req_id");
                     if (!delegate.isClipboardAvailable() || System.currentTimeMillis() - lastClickMs > 10_000) {
                         notifyEvent(requestContext, "clipboard_text_received", new JSONObject().put("req_id", reqId));
@@ -1670,7 +1671,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
                         break;
                     }
 
-                    JSONObject jsonObject = new JSONObject(eventData);
+                    JSONObject jsonObject = SafeJson.parseObject(eventData);
                     lastQrText = jsonObject.optString("text");
                     hasQRPending = true;
 
@@ -1725,7 +1726,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
                         break;
                     }
 
-                    JSONObject jsonObject = new JSONObject(eventData);
+                    JSONObject jsonObject = SafeJson.parseObject(eventData);
                     String title = jsonObject.optString("title", null);
                     String message = jsonObject.getString("message");
                     JSONArray buttons = jsonObject.getJSONArray("buttons");
@@ -1827,7 +1828,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
             }
             case "web_app_setup_closing_behavior": {
                 try {
-                    JSONObject jsonObject = new JSONObject(eventData);
+                    JSONObject jsonObject = SafeJson.parseObject(eventData);
                     delegate.onWebAppSetupClosingBehavior(jsonObject.optBoolean("need_confirmation"));
                 } catch (JSONException e) {
                     FileLog.e(e);
@@ -1836,7 +1837,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
             }
             case "web_app_setup_swipe_behavior": {
                 try {
-                    JSONObject jsonObject = new JSONObject(eventData);
+                    JSONObject jsonObject = SafeJson.parseObject(eventData);
                     delegate.onWebAppSwipingBehavior(jsonObject.optBoolean("allow_vertical_swipe"));
                 } catch (JSONException e) {
                     FileLog.e(e);
@@ -1845,7 +1846,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
             }
             case "web_app_set_background_color": {
                 try {
-                    JSONObject jsonObject = new JSONObject(eventData);
+                    JSONObject jsonObject = SafeJson.parseObject(eventData);
                     delegate.onWebAppSetBackgroundColor(Color.parseColor(jsonObject.optString("color", "#ffffff")) | 0xFF000000);
                 } catch (Exception e) {
                     FileLog.e(e);
@@ -1854,7 +1855,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
             }
             case "web_app_set_header_color": {
                 try {
-                    JSONObject jsonObject = new JSONObject(eventData);
+                    JSONObject jsonObject = SafeJson.parseObject(eventData);
                     String overrideColorString = jsonObject.optString("color", null);
                     if (!TextUtils.isEmpty(overrideColorString)) {
                         int color = Color.parseColor(overrideColorString);
@@ -1885,7 +1886,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
             }
             case "web_app_set_bottom_bar_color": {
                 try {
-                    JSONObject jsonObject = new JSONObject(eventData);
+                    JSONObject jsonObject = SafeJson.parseObject(eventData);
                     String colorString = jsonObject.optString("color", null);
                     int color;
                     final boolean themed = TextUtils.isEmpty(colorString);
@@ -1908,7 +1909,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
             }
             case "web_app_data_send": {
                 try {
-                    JSONObject jsonData = new JSONObject(eventData);
+                    JSONObject jsonData = SafeJson.parseObject(eventData);
                     delegate.onSendWebViewData(jsonData.optString("data"));
                 } catch (JSONException e) {
                     FileLog.e(e);
@@ -1917,7 +1918,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
             }
             case "web_app_trigger_haptic_feedback": {
                 try {
-                    JSONObject jsonData = new JSONObject(eventData);
+                    JSONObject jsonData = SafeJson.parseObject(eventData);
                     String type = jsonData.optString("type");
 
                     BotWebViewVibrationEffect vibrationEffect = null;
@@ -1979,7 +1980,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
             }
             case "web_app_open_link": {
                 try {
-                    JSONObject jsonData = new JSONObject(eventData);
+                    JSONObject jsonData = SafeJson.parseObject(eventData);
                     Uri uri = Uri.parse(jsonData.optString("url"));
                     String browser = jsonData.optString("try_browser");
                     if (MessagesController.getInstance(currentAccount).webAppAllowedProtocols != null &&
@@ -1993,7 +1994,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
             }
             case "web_app_open_tg_link": {
                 try {
-                    JSONObject jsonData = new JSONObject(eventData);
+                    JSONObject jsonData = SafeJson.parseObject(eventData);
                     String pathFull = jsonData.optString("path_full");
                     boolean force_request = jsonData.optBoolean("force_request", false);
                     if (pathFull.startsWith("/")) {
@@ -2007,7 +2008,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
             }
             case "web_app_setup_back_button": {
                 try {
-                    JSONObject jsonData = new JSONObject(eventData);
+                    JSONObject jsonData = SafeJson.parseObject(eventData);
                     boolean newVisible = jsonData.optBoolean("is_visible");
                     if (newVisible != isBackButtonVisible) {
                         isBackButtonVisible = newVisible;
@@ -2021,7 +2022,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
             }
             case "web_app_setup_settings_button": {
                 try {
-                    JSONObject jsonData = new JSONObject(eventData);
+                    JSONObject jsonData = SafeJson.parseObject(eventData);
                     boolean newVisible = jsonData.optBoolean("is_visible");
                     if (newVisible != isSettingsButtonVisible) {
                         isSettingsButtonVisible = newVisible;
@@ -2035,7 +2036,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
             }
             case "web_app_open_invoice": {
                 try {
-                    JSONObject jsonData = new JSONObject(eventData);
+                    JSONObject jsonData = SafeJson.parseObject(eventData);
                     String slug = jsonData.optString("slug");
 
                     if (currentPaymentSlug != null) {
@@ -2045,8 +2046,8 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
 
                     currentPaymentSlug = slug;
 
-                    TLRPC.TL_payments_getPaymentForm req = new TLRPC.TL_payments_getPaymentForm();
-                    TLRPC.TL_inputInvoiceSlug invoiceSlug = new TLRPC.TL_inputInvoiceSlug();
+                    TLMethod_payments_getPaymentForm req = new TLMethod_payments_getPaymentForm();
+                    TLGen_InputInvoice_inputInvoiceSlug invoiceSlug = new TLGen_InputInvoice_inputInvoiceSlug();
                     invoiceSlug.slug = slug;
                     req.invoice = invoiceSlug;
 
@@ -2081,7 +2082,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
             }
             case "web_app_setup_main_button": {
                 try {
-                    JSONObject info = new JSONObject(eventData);
+                    JSONObject info = SafeJson.parseObject(eventData);
                     boolean isActive = info.optBoolean("is_active", false);
                     String text = info.optString("text", lastButtonText).trim();
                     boolean isVisible = info.optBoolean("is_visible", false) && !TextUtils.isEmpty(text);
@@ -2108,7 +2109,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
             }
             case "web_app_setup_secondary_button": {
                 try {
-                    JSONObject info = new JSONObject(eventData);
+                    JSONObject info = SafeJson.parseObject(eventData);
                     boolean isActive = info.optBoolean("is_active", false);
                     String text = info.optString("text", lastSecondaryButtonText).trim();
                     boolean isVisible = info.optBoolean("is_visible", false) && !TextUtils.isEmpty(text);
@@ -2149,10 +2150,10 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
 
                 final int account = currentAccount;
                 final MyWebView finalWebView = webView;
-                TL_bots.canSendMessage req = new TL_bots.canSendMessage();
+                TLMethod_bots_canSendMessage req = new TLMethod_bots_canSendMessage();
                 req.bot = MessagesController.getInstance(currentAccount).getInputUser(botUser);
                 ConnectionsManager.getInstance(currentAccount).sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
-                    if (res instanceof TLRPC.TL_boolTrue) {
+                    if (TLGen_Bool.boolTrue.is(res)) {
                         try {
                             JSONObject data = new JSONObject();
                             data.put("status", "allowed");
@@ -2171,13 +2172,13 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
                         .setTitle(getString(R.string.BotWebViewRequestWriteTitle))
                         .setMessage(getString(R.string.BotWebViewRequestWriteMessage))
                         .setPositiveButton(getString(R.string.BotWebViewRequestAllow), (di, w) -> {
-                            TL_bots.allowSendMessage req2 = new TL_bots.allowSendMessage();
+                            TLMethod_bots_allowSendMessage req2 = new TLMethod_bots_allowSendMessage();
                             req2.bot = MessagesController.getInstance(currentAccount).getInputUser(botUser);
                             ConnectionsManager.getInstance(currentAccount).sendRequest(req2, (res2, err2) -> AndroidUtilities.runOnUIThread(() -> {
                                 if (res2 != null) {
                                     status[0] = "allowed";
-                                    if (res2 instanceof TLRPC.Updates) {
-                                        MessagesController.getInstance(currentAccount).processUpdates((TLRPC.Updates) res2, false);
+                                    if (res2 instanceof TLGen_Updates) {
+                                        MessagesController.getInstance(currentAccount).processUpdates((TLGen_Updates) res2, false);
                                     }
                                 }
                                 if (err2 != null) {
@@ -2208,7 +2209,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
 
                 String reqId, method, paramsString;
                 try {
-                    JSONObject jsonObject = new JSONObject(eventData);
+                    JSONObject jsonObject = SafeJson.parseObject(eventData);
                     reqId = jsonObject.getString("req_id");
                     method = jsonObject.getString("method");
                     Object params = jsonObject.get("params");
@@ -2225,17 +2226,17 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
 
                 final int account = currentAccount;
                 final MyWebView finalWebView = webView;
-                TL_bots.invokeWebViewCustomMethod req = new TL_bots.invokeWebViewCustomMethod();
+                TLMethod_bots_invokeWebViewCustomMethod req = new TLMethod_bots_invokeWebViewCustomMethod();
                 req.bot = MessagesController.getInstance(account).getInputUser(botUser.id);
                 req.custom_method = method;
-                req.params = new TLRPC.TL_dataJSON();
+                req.params = new TLGen_DataJSON();
                 req.params.data = paramsString;
                 ConnectionsManager.getInstance(account).sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
                     try {
                         JSONObject data = new JSONObject();
                         data.put("req_id", reqId);
-                        if (res instanceof TLRPC.TL_dataJSON) {
-                            Object json = new JSONTokener(((TLRPC.TL_dataJSON) res).data).nextValue();
+                        if (res instanceof TLGen_DataJSON) {
+                            Object json = new JSONTokener(((TLGen_DataJSON) res).data).nextValue();
                             data.put("result", json);
                         } else if (err != null) {
                             data.put("error", err.text);
@@ -2330,7 +2331,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
             case "web_app_biometry_request_access": {
                 String reason = null;
                 try {
-                    JSONObject jsonObject = new JSONObject(eventData);
+                    JSONObject jsonObject = SafeJson.parseObject(eventData);
                     reason = jsonObject.getString("reason");
                 } catch (Exception e) {}
                 final String finalReason = reason;
@@ -2398,7 +2399,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
             case "web_app_biometry_request_auth": {
                 String reason = null;
                 try {
-                    JSONObject jsonObject = new JSONObject(eventData);
+                    JSONObject jsonObject = SafeJson.parseObject(eventData);
                     reason = jsonObject.getString("reason");
                 } catch (Exception e) {}
                 createBiometry();
@@ -2434,7 +2435,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
                 String reason = null;
                 String token;
                 try {
-                    JSONObject jsonObject = new JSONObject(eventData);
+                    JSONObject jsonObject = SafeJson.parseObject(eventData);
                     token = jsonObject.getString("token");
                     try {
                         reason = jsonObject.getString("reason");
@@ -2502,7 +2503,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
                 String widget_link = null;
                 String widget_link_name = null;
                 try {
-                    JSONObject jsonObject = new JSONObject(eventData);
+                    JSONObject jsonObject = SafeJson.parseObject(eventData);
                     media_url = jsonObject.optString("media_url");
                     text = jsonObject.optString("text");
                     JSONObject link = jsonObject.optJSONObject("widget_link");
@@ -2628,7 +2629,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
             case "web_app_request_fullscreen": {
                 boolean blur = true;
                 try {
-                    final JSONObject jsonObject = new JSONObject(eventData);
+                    final JSONObject jsonObject = SafeJson.parseObject(eventData);
                     blur = jsonObject.optBoolean("blur", true);
                 } catch (Exception e) {}
                 final String err;
@@ -2652,7 +2653,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
                 final BotSensors sensors = delegate.getBotSensors();
                 long refresh_rate = 1000;
                 try {
-                    refresh_rate = new JSONObject(eventData).getLong("refresh_rate");
+                    refresh_rate = SafeJson.parseObject(eventData).getLong("refresh_rate");
                 } catch (Exception e) {}
                 refresh_rate = Utilities.clamp(refresh_rate, 1000, 20);
                 if (sensors != null && sensors.startAccelerometer(refresh_rate)) {
@@ -2675,7 +2676,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
                 final BotSensors sensors = delegate.getBotSensors();
                 long refresh_rate = 1000;
                 try {
-                    refresh_rate = new JSONObject(eventData).getLong("refresh_rate");
+                    refresh_rate = SafeJson.parseObject(eventData).getLong("refresh_rate");
                 } catch (Exception e) {}
                 refresh_rate = Utilities.clamp(refresh_rate, 1000, 20);
                 if (sensors != null && sensors.startGyroscope(refresh_rate)) {
@@ -2699,7 +2700,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
                 long refresh_rate = 1000;
                 boolean absolute = false;
                 try {
-                    JSONObject json = new JSONObject(eventData);
+                    JSONObject json = SafeJson.parseObject(eventData);
                     refresh_rate = json.getLong("refresh_rate");
                     absolute = json.optBoolean("need_absolute", false);
                 } catch (Exception e) {}
@@ -2752,7 +2753,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
                 long custom_emoji_id = 0;
                 int duration = 0;
                 try {
-                    JSONObject o = new JSONObject(eventData);
+                    JSONObject o = SafeJson.parseObject(eventData);
                     custom_emoji_id = Long.parseLong(o.getString("custom_emoji_id"));
                     duration = o.getInt("duration");
                 } catch (Exception e) {}
@@ -2854,7 +2855,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
                 }
                 String url, file_name;
                 try {
-                    JSONObject o = new JSONObject(eventData);
+                    JSONObject o = SafeJson.parseObject(eventData);
                     url = o.getString("url");
                     file_name = o.getString("file_name");
                 } catch (Exception e) {
@@ -2870,12 +2871,12 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
 
                 final String finalUrl = url;
                 final String finalFileName = file_name;
-                final TL_bots.checkDownloadFileParams req = new TL_bots.checkDownloadFileParams();
+                final TLMethod_bots_checkDownloadFileParams req = new TLMethod_bots_checkDownloadFileParams();
                 req.bot = MessagesController.getInstance(currentAccount).getInputUser(botUser);
                 req.file_name = file_name;
                 req.url = url;
                 ConnectionsManager.getInstance(currentAccount).sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
-                    if (!(res instanceof TLRPC.TL_boolTrue)) {
+                    if (!TLGen_Bool.boolTrue.is(res)) {
                         notifyEvent(requestContext, "file_download_requested", obj("status", "cancelled"));
                         return;
                     }
@@ -2898,7 +2899,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
 
                 String id = null;
                 try {
-                    JSONObject o = new JSONObject(eventData);
+                    JSONObject o = SafeJson.parseObject(eventData);
                     id = o.getString("id");
                 } catch (Exception e) {
                     FileLog.e(e);
@@ -2935,7 +2936,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
             case "web_app_toggle_orientation_lock": {
                 boolean locked = false;
                 try {
-                    JSONObject o = new JSONObject(eventData);
+                    JSONObject o = SafeJson.parseObject(eventData);
                     locked = o.getBoolean("locked");
                 } catch (Exception e) {}
                 if (delegate != null) {
@@ -3000,7 +3001,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
                     final String gender;
                     final double genderProbability;
                     try {
-                        JSONObject o = new JSONObject(eventData);
+                        JSONObject o = SafeJson.parseObject(eventData);
                         passed = o.getBoolean("passed");
                         age = o.getDouble("age");
                         gender = o.optString("gender");
@@ -3018,7 +3019,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
             case "web_app_request_chat": {
                 String _requestId = null;
                 try {
-                    JSONObject o = new JSONObject(eventData);
+                    JSONObject o = SafeJson.parseObject(eventData);
                     _requestId = o.optString("req_id");
                 } catch (Exception e) {
                     FileLog.e(e);
@@ -3026,7 +3027,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
                 if (_requestId == null) return;
                 final String requestId = _requestId;
 
-                final TL_bots.getRequestedWebViewButton req = new TL_bots.getRequestedWebViewButton();
+                final TLMethod_bots_getRequestedWebViewButton req = new TLMethod_bots_getRequestedWebViewButton();
                 req.bot = MessagesController.getInstance(currentAccount).getInputUser(botUser);
                 req.webapp_req_id = requestId;
                 ConnectionsManager.getInstance(currentAccount).sendRequestTyped(req, AndroidUtilities::runOnUIThread, (res, err) -> {
@@ -3040,7 +3041,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
                                     return;
                                 }
 
-                                final TLRPC.TL_messages_sendBotRequestedPeer req2 = new TLRPC.TL_messages_sendBotRequestedPeer();
+                                final TLMethod_messages_sendBotRequestedPeer req2 = new TLMethod_messages_sendBotRequestedPeer();
                                 req2.peer = MessagesController.getInputPeer(botUser);
                                 req2.webapp_req_id = requestId;
                                 req2.button_id = buttonTypeRequestPeer.button_id;
@@ -3098,7 +3099,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
                             final BottomSheet sheet = MultiContactsSelectorBottomSheet.open(peer_type.bot, peer_type.premium, buttonTypeRequestPeer.max_quantity, ids -> {
                                 if (ids != null && !ids.isEmpty()) {
                                     sent[0] = true;
-                                    final TLRPC.TL_messages_sendBotRequestedPeer req2 = new TLRPC.TL_messages_sendBotRequestedPeer();
+                                    final TLMethod_messages_sendBotRequestedPeer req2 = new TLMethod_messages_sendBotRequestedPeer();
                                     req2.peer = MessagesController.getInstance(currentAccount).getInputPeer(botUser);
                                     req2.webapp_req_id = requestId;
                                     req2.button_id = buttonTypeRequestPeer.button_id;
@@ -3157,7 +3158,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
                         fragment.setDelegate((dialogFragment, dids, message, param, notify, scheduleDate, scheduleRepeatPeriod, topicsFragment) -> {
                             if (dids != null && !dids.isEmpty()) {
                                 sent[0] = true;
-                                final TLRPC.TL_messages_sendBotRequestedPeer req2 = new TLRPC.TL_messages_sendBotRequestedPeer();
+                                final TLMethod_messages_sendBotRequestedPeer req2 = new TLMethod_messages_sendBotRequestedPeer();
                                 req2.peer = MessagesController.getInstance(currentAccount).getInputPeer(botUser);
                                 req2.webapp_req_id = requestId;
                                 req2.button_id = buttonTypeRequestPeer.button_id;
@@ -3216,7 +3217,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
         String req_id = "";
         JSONObject o;
         try {
-            o = new JSONObject(eventData);
+            o = SafeJson.parseObject(eventData);
             req_id = o.getString("req_id");
         } catch (Exception e) {
             FileLog.e(e);
@@ -3257,7 +3258,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
         String req_id = "";
         JSONObject o;
         try {
-            o = new JSONObject(eventData);
+            o = SafeJson.parseObject(eventData);
             req_id = o.getString("req_id");
         } catch (Exception e) {
             FileLog.e(e);
@@ -3294,7 +3295,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
         String req_id = "";
         JSONObject o;
         try {
-            o = new JSONObject(eventData);
+            o = SafeJson.parseObject(eventData);
             req_id = o.getString("req_id");
         } catch (Exception e) {
             FileLog.e(e);
@@ -3348,7 +3349,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
         String req_id = "";
         JSONObject o;
         try {
-            o = new JSONObject(eventData);
+            o = SafeJson.parseObject(eventData);
             req_id = o.getString("req_id");
         } catch (Exception e) {
             FileLog.e(e);
@@ -3632,7 +3633,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
                 final LaunchActivity launchActivity = (LaunchActivity) activity;
                 String url = null, title = null, text = null;
                 try {
-                    JSONObject object = new JSONObject(json);
+                    JSONObject object = SafeJson.parseObject(json);
                     url = object.optString("url", null);
                     text = object.optString("text", null);
                     title = object.optString("title", null);
@@ -3783,7 +3784,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
          * @param query Inline query
          * @param chatTypes Chat types
          */
-        void onWebAppSwitchInlineQuery(TLRPC.User botUser, String query, List<String> chatTypes);
+        void onWebAppSwitchInlineQuery(TLGen_User botUser, String query, List<String> chatTypes);
 
         /**
          * Called when web app attempts to open invoice
@@ -3792,7 +3793,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
          * @param slug      Invoice slug for the form
          * @param response  Payment request response
          */
-        void onWebAppOpenInvoice(TLRPC.InputInvoice inputInvoice, String slug, TLObject response);
+        void onWebAppOpenInvoice(TLGen_InputInvoice inputInvoice, String slug, TLObject response);
 
         /**
          * Setups main button

@@ -64,6 +64,7 @@ import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.UndoView;
 import org.telegram.ui.ProfileActivity;
+import org.telegram.tlgen.*;
 
 import java.io.File;
 import java.io.IOException;
@@ -82,11 +83,11 @@ public class MessageDetailsActivity extends BaseFragment implements Notification
     private RecyclerListView listView;
     private ListAdapter listAdapter;
     private final MessageObject messageObject;
-    private final TLRPC.Chat chat;
-    private final TLRPC.User user;
+    private final TLGen_Chat chat;
+    private final TLGen_User user;
     private final List<JsonSection> jsonSections = new ArrayList<>();
-    private TLRPC.Chat fromChat;
-    private TLRPC.User fromUser;
+    private TLGen_Chat fromChat;
+    private TLGen_User fromUser;
     private String filePath;
     private String fileName;
     private StringBuilder fwdBuilder;
@@ -232,7 +233,7 @@ public class MessageDetailsActivity extends BaseFragment implements Notification
         }
     }
 
-    public MessageDetailsActivity(TLRPC.Chat chat, TLRPC.ChatFull chatInfo) {
+    public MessageDetailsActivity(TLGen_Chat chat, TLGen_ChatFull chatInfo) {
         this.messageObject = null;
         this.chat = chat;
         this.user = null;
@@ -240,7 +241,7 @@ public class MessageDetailsActivity extends BaseFragment implements Notification
         addJsonSection("Chat Full JSON", chatInfo);
     }
 
-    public MessageDetailsActivity(TLRPC.User user, TLRPC.UserFull userInfo) {
+    public MessageDetailsActivity(TLGen_User user, TLGen_UserFull userInfo) {
         this.messageObject = null;
         this.chat = null;
         this.user = user;
@@ -299,7 +300,7 @@ public class MessageDetailsActivity extends BaseFragment implements Notification
                 fwdBuilder.append(messageObject.messageOwner.fwd_from.from_name);
             } else {
                 if (messageObject.messageOwner.fwd_from.from_id.channel_id != 0) {
-                    TLRPC.Chat fwdChat = getMessagesController().getChat(messageObject.messageOwner.fwd_from.from_id.channel_id);
+                    TLGen_Chat fwdChat = getMessagesController().getChat(messageObject.messageOwner.fwd_from.from_id.channel_id);
                     fwdBuilder.append(fwdChat.title);
                     fwdBuilder.append("\n");
                     if (!TextUtils.isEmpty(fwdChat.username)) {
@@ -309,7 +310,7 @@ public class MessageDetailsActivity extends BaseFragment implements Notification
                     }
                     fwdBuilder.append(fwdChat.id);
                 } else if (messageObject.messageOwner.fwd_from.from_id.user_id != 0) {
-                    TLRPC.User user = getMessagesController().getUser(messageObject.messageOwner.fwd_from.from_id.channel_id);
+                    TLGen_User user = getMessagesController().getUser(messageObject.messageOwner.fwd_from.from_id.channel_id);
                     if(user!=null){
                         fwdBuilder.append(ContactsController.formatName(user.first_name, user.last_name));
                         fwdBuilder.append("\n");
@@ -720,7 +721,7 @@ public class MessageDetailsActivity extends BaseFragment implements Notification
             if (user.deleted) {
                 items.add(new MessageDetailItem("Deleted", "Yes", true, ActionType.NONE));
             }
-            if (user.restricted) {
+            if (user instanceof TLGen_User_user && ((TLGen_User_user) user).restricted) {
                 items.add(new MessageDetailItem("Restricted", "Yes", true, ActionType.NONE));
             }
             if (user.scam) {

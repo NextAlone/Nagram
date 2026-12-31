@@ -17,6 +17,8 @@ import java.nio.ByteOrder;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import xyz.nextalone.nagram.helper.AudioEnhance;
+
 /**
  * Captures microphone PCM and encodes it into one Ogg/Opus output.
  *
@@ -149,6 +151,7 @@ final class AudioCapture {
             if (audioRecord.getState() != AudioRecord.STATE_INITIALIZED) {
                 throw new IllegalStateException("Unable to initialize AudioRecord");
             }
+            AudioEnhance.INSTANCE.initVoiceEnhance(audioRecord);
             audioRecord.startRecording();
             if (audioRecord.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
                 throw new IllegalStateException("Unable to start AudioRecord");
@@ -218,6 +221,7 @@ final class AudioCapture {
             } catch (Throwable error) {
                 if (failure == null) failure = asException(error);
             } finally {
+                AudioEnhance.INSTANCE.releaseVoiceEnhance();
                 audioRecord.release();
                 audioRecord = null;
             }

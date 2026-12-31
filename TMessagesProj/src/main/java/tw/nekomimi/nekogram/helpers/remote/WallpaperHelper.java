@@ -10,6 +10,7 @@ import org.telegram.tgnet.AbstractSerializedData;
 import org.telegram.tgnet.SerializedData;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_account;
+import org.telegram.tlgen.*;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -137,7 +138,7 @@ public class WallpaperHelper extends BaseRemoteHelper {
                 continue;
             }
             if (!info.emoticon.isEmpty()) {
-                TLRPC.TL_wallPaperNoFile wallpaper = new TLRPC.TL_wallPaperNoFile();
+                TLGen_WallPaper_wallPaperNoFile wallpaper = new TLGen_WallPaper_wallPaperNoFile();
                 wallpaper.id = 0;
                 wallpaper.isDefault = false;
                 wallpaper.dark = false;
@@ -152,15 +153,15 @@ public class WallpaperHelper extends BaseRemoteHelper {
                 continue;
             }
             if (info.slug != null && !info.slug.isEmpty()) {
-                TL_account.getWallPaper req = new TL_account.getWallPaper();
-                TLRPC.TL_inputWallPaperSlug inputWallPaperSlug = new TLRPC.TL_inputWallPaperSlug();
+                TLMethod_account_getWallPaper req = new TLMethod_account_getWallPaper();
+                TLGen_InputWallPaper_inputWallPaperSlug inputWallPaperSlug = new TLGen_InputWallPaper_inputWallPaperSlug();
                 inputWallPaperSlug.slug = info.slug;
                 req.wallpaper = inputWallPaperSlug;
                 getConnectionsManager().sendRequest(req, (response, error1) -> {
                     if (error1 == null) {
-                        if (response instanceof TLRPC.TL_wallPaper) {
+                        if (response instanceof TLGen_WallPaper_wallPaper) {
                             info.flags |= 1;
-                            info.wallPaper = (TLRPC.WallPaper) response;
+                            info.wallPaper = (TLGen_WallPaper) response;
                             info.wallPaper.flags |= 4;
                             info.wallPaper.settings = info.parseSettings();
                             saveWallPaperInfo();
@@ -172,7 +173,7 @@ public class WallpaperHelper extends BaseRemoteHelper {
         saveWallPaperInfo();
     }
 
-    public TLRPC.WallPaper getDialogWallpaper(long dialogId) {
+    public TLGen_WallPaper getDialogWallpaper(long dialogId) {
         if (!wallpaperInfoMap.containsKey(dialogId)) {
             return null;
         }
@@ -210,7 +211,7 @@ public class WallpaperHelper extends BaseRemoteHelper {
         public String slug;
         public String emoticon;
         public String mode;
-        public TLRPC.WallPaper wallPaper;
+        public TLGen_WallPaper wallPaper;
 
         public WallPaperInfo(long chatId, int version, String slug, String emoticon, String mode) {
             this.chatId = chatId;
@@ -222,8 +223,8 @@ public class WallpaperHelper extends BaseRemoteHelper {
 
         public WallPaperInfo() {}
 
-        public TLRPC.WallPaperSettings parseSettings() {
-            TLRPC.WallPaperSettings settings = new TLRPC.TL_wallPaperSettings();
+        public TLGen_WallPaperSettings parseSettings() {
+            TLGen_WallPaperSettings settings = new TLGen_WallPaperSettings_wallPaperSettings();
             if (emoticon != null && !emoticon.isBlank()) {
                 settings.emoticon = emoticon;
             }
@@ -256,7 +257,7 @@ public class WallpaperHelper extends BaseRemoteHelper {
             wallPaperInfo.mode = stream.readString(false);
 
             if ((wallPaperInfo.flags & 1) != 0) {
-                wallPaperInfo.wallPaper = TLRPC.WallPaper.TLdeserialize(stream, stream.readInt32(false), false);
+                wallPaperInfo.wallPaper = TLGen_WallPaper.TLdeserialize(stream, stream.readInt32(false), false);
             }
 
             return wallPaperInfo;

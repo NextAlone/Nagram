@@ -11,6 +11,7 @@ apply plugin: "io.objectbox"
 
 apply plugin: 'org.telegram.build-plugin'
 apply plugin: 'org.telegram.build-app-plugin'
+apply plugin: 'org.telegram.tl-methods'
 apply plugin: 'idea'
 
 idea {
@@ -31,7 +32,6 @@ idea {
             file('jni/third_party/sframe'),
             file('jni/third_party/xiph'),
             file('jni/third_party/libprisma'),
-            file('jni/third_party/boost-regex'),
             file('jni/tgcalls'),
             file('jni/tlottie'),
             file('jni/voip/webrtc'),
@@ -41,7 +41,7 @@ idea {
 }
 
 def verName = APP_VERSION_NAME
-def verCode = 1268
+def verCode = 1269
 
 
 def officialVer = APP_VERSION_NAME
@@ -133,7 +133,7 @@ dependencies {
     implementation ("androidx.mediarouter:mediarouter:1.7.0") {
         exclude group: 'androidx.recyclerview', module: "recyclerview"
     }
-    implementation 'com.google.zxing:core:3.5.4'
+    implementation 'com.google.zxing:core:3.6.0'
     implementation 'com.neovisionaries:nv-websocket-client:2.14'
 
     implementation 'androidx.car.app:app:1.7.0'
@@ -188,6 +188,8 @@ dependencies {
     api "androidx.media3:media3-exoplayer-hls:$media3Version"
     api "androidx.media3:media3-decoder-ffmpeg:$media3Version"
     api "androidx.media3:media3-session:$media3Version"
+    api "androidx.media3:media3-effect:$media3Version"
+    api "androidx.media3:media3-transformer:$media3Version"
     api project(':TMessagesProj_Modules:jlatexmath')
     api project(':TMessagesProj_Modules:webrtc')
 

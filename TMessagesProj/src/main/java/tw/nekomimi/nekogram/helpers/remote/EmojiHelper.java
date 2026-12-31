@@ -38,6 +38,7 @@ import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.Bulletin;
+import org.telegram.tlgen.*;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -719,7 +720,7 @@ public class EmojiHelper extends BaseRemoteHelper implements NotificationCenter.
 
     private void getNewVersionMessagesCallback(Delegate delegate, ArrayList<EmojiPackInfo> packs, TLObject response) {
         if (response != null) {
-            var res = (TLRPC.messages_Messages) response;
+            var res = (TLGen_messages_Messages) response;
             getMessagesController().removeDeletedMessagesFromArray(CHANNEL_METADATA_ID, res.messages);
             var documents = new HashMap<Integer, TLRPC.Document>();
             for (var message : res.messages) {
@@ -788,10 +789,18 @@ public class EmojiHelper extends BaseRemoteHelper implements NotificationCenter.
                 files.put(pack, obj.getInt("file"));
             }
 
-            var req = new TLRPC.TL_channels_getMessages();
+            var req = new TLMethod_channels_getMessages();
             req.channel = getMessagesController().getInputChannel(CHANNEL_METADATA_ID);
-            req.id.addAll(previews.values());
-            req.id.addAll(files.values());
+            for (int id : previews.values()) {
+                TLGen_InputMessage_inputMessageID input = new TLGen_InputMessage_inputMessageID();
+                input.id = id;
+                req.id.add(input);
+            }
+            for (int id : files.values()) {
+                TLGen_InputMessage_inputMessageID input = new TLGen_InputMessage_inputMessageID();
+                input.id = id;
+                req.id.add(input);
+            }
             getConnectionsManager().sendRequest(req, (response1, error1) -> {
                 if (error1 == null) {
                     getNewVersionMessagesCallback(delegate, packs, response1);

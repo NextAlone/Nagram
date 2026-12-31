@@ -6,6 +6,9 @@ import org.telegram.messenger.browser.Browser
 import org.telegram.tgnet.ConnectionsManager
 import org.telegram.tgnet.TLObject
 import org.telegram.tgnet.TLRPC
+import org.telegram.tlgen.TLGen_Chat
+import org.telegram.tlgen.TLGen_contacts_ResolvedPeer
+import org.telegram.tlgen.TLMethod_contacts_resolveUsername
 import org.telegram.ui.ActionBar.AlertDialog
 
 object UpdateUtil {
@@ -34,12 +37,12 @@ object UpdateUtil {
         val messagesStorage = MessagesStorage.getInstance(currentAccount)
         val updateChannel = messagesCollector.getUserOrChat(channelUsername)
 
-        if (updateChannel is TLRPC.Chat) checkFollowChannel(ctx, currentAccount, updateChannel) else {
-            connectionsManager.sendRequest(TLRPC.TL_contacts_resolveUsername().apply {
+        if (updateChannel is TLGen_Chat) checkFollowChannel(ctx, currentAccount, updateChannel) else {
+            connectionsManager.sendRequest(TLMethod_contacts_resolveUsername().apply {
                 username = channelUsername
             }) { response: TLObject?, error: TLRPC.TL_error? ->
                 if (error == null) {
-                    val res = response as TLRPC.TL_contacts_resolvedPeer
+                    val res = response as TLGen_contacts_ResolvedPeer
                     val chat = res.chats.find { it.username == channelUsername } ?: return@sendRequest
                     messagesCollector.putChats(res.chats, false)
                     messagesStorage.putUsersAndChats(res.users, res.chats, false, true)
@@ -50,7 +53,7 @@ object UpdateUtil {
 
     }
 
-    private fun checkFollowChannel(ctx: Context, currentAccount: Int, channel: TLRPC.Chat) {
+    private fun checkFollowChannel(ctx: Context, currentAccount: Int, channel: TLGen_Chat) {
 
         if (!channel.left || channel.kicked) {
 
@@ -99,12 +102,12 @@ object UpdateUtil {
         val messagesStorage = MessagesStorage.getInstance(currentAccount)
         val updateChannel = messagesCollector.getUserOrChat(channelUsernameTips)
 
-        if (updateChannel is TLRPC.Chat) checkFollowTipsChannel(ctx, currentAccount, updateChannel) else {
-            connectionsManager.sendRequest(TLRPC.TL_contacts_resolveUsername().apply {
+        if (updateChannel is TLGen_Chat) checkFollowTipsChannel(ctx, currentAccount, updateChannel) else {
+            connectionsManager.sendRequest(TLMethod_contacts_resolveUsername().apply {
                 username = channelUsernameTips
             }) { response: TLObject?, error: TLRPC.TL_error? ->
                 if (error == null) {
-                    val res = response as TLRPC.TL_contacts_resolvedPeer
+                    val res = response as TLGen_contacts_ResolvedPeer
                     val chat = res.chats.find { it.username == channelUsernameTips } ?: return@sendRequest
                     messagesCollector.putChats(res.chats, false)
                     messagesStorage.putUsersAndChats(res.users, res.chats, false, true)
@@ -115,7 +118,7 @@ object UpdateUtil {
 
     }
 
-    private fun checkFollowTipsChannel(ctx: Context, currentAccount: Int, channel: TLRPC.Chat) {
+    private fun checkFollowTipsChannel(ctx: Context, currentAccount: Int, channel: TLGen_Chat) {
         if (!channel.left || channel.kicked) {
             return
         }

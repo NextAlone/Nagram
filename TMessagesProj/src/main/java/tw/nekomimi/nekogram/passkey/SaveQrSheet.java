@@ -54,6 +54,7 @@ import org.telegram.ui.Components.AvatarDrawable;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.TextHelper;
 import org.telegram.ui.Stories.recorder.ButtonWithCounterView;
+import org.telegram.tlgen.*;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -345,7 +346,7 @@ public class SaveQrSheet extends BottomSheet {
         canvas.drawRect(x, y, x + width, y + height, bitmapPaint);
     }
 
-    private void drawFallbackAvatar(Canvas canvas, float x, float y, int size, TLRPC.User user) {
+    private void drawFallbackAvatar(Canvas canvas, float x, float y, int size, TLGen_User user) {
         var avatarDrawable = new AvatarDrawable();
         avatarDrawable.setInfo(user);
         avatarDrawable.setTextSize(Math.round(size * 0.55f));
@@ -354,7 +355,7 @@ public class SaveQrSheet extends BottomSheet {
     }
 
     @Nullable
-    private Bitmap getAvatarBitmap(TLRPC.User user, int size) {
+    private Bitmap getAvatarBitmap(TLGen_User user, int size) {
         if (user.photo == null || user.photo.photo_small == null) {
             return null;
         }

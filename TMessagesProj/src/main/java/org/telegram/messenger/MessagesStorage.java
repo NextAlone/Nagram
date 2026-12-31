@@ -44,13 +44,8 @@ import org.telegram.tgnet.RequestDelegate;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.Vector;
-import org.telegram.tgnet.tl.TL_account;
-import org.telegram.tgnet.tl.TL_bots;
-import org.telegram.tgnet.tl.TL_communities;
-import org.telegram.tgnet.tl.TL_ephemeral;
-import org.telegram.tgnet.tl.TL_feed;
 import org.telegram.tgnet.tl.TL_stories;
-import org.telegram.tgnet.tl.TL_update;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Adapters.DialogsSearchAdapter;
 import org.telegram.ui.ChatActivity;
@@ -125,7 +120,7 @@ public class MessagesStorage extends BaseController {
     private static SparseArray<MessagesStorage> Instance = new SparseArray();
     private static final Object lockObject = new Object();
 
-    public final static int LAST_DB_VERSION = 186;
+    public final static int LAST_DB_VERSION = 188;
     private boolean databaseMigrationInProgress;
     public boolean showClearDatabaseAlert;
 
@@ -786,6 +781,7 @@ public class MessagesStorage extends BaseController {
         database.executeFast("CREATE TABLE popular_bots(uid INTEGER PRIMARY KEY, time INTEGER, offset TEXT, pos INTEGER);").stepThis().dispose();
 
         database.executeFast("CREATE TABLE star_gifts2(id INTEGER PRIMARY KEY, data BLOB, hash INTEGER, time INTEGER, pos INTEGER);").stepThis().dispose();
+        database.executeFast("CREATE TABLE star_gift_attributes(id INTEGER PRIMARY KEY, data BLOB, hash INTEGER);").stepThis().dispose();
 
         database.executeFast("CREATE TABLE gift_themes (slug TEXT PRIMARY KEY, data BLOB);").stepThis().dispose();
 
@@ -805,8 +801,88 @@ public class MessagesStorage extends BaseController {
         database.executeFast("CREATE TABLE news_feed_messages(feed_type INTEGER, pos INTEGER, uid INTEGER, mid INTEGER, date INTEGER, data BLOB, PRIMARY KEY(feed_type, pos));").stepThis().dispose();
         database.executeFast("CREATE TABLE news_feed_state(feed_type INTEGER PRIMARY KEY, offset_pos BLOB, read_pos BLOB, updated_at INTEGER);").stepThis().dispose();
 
+        createVideoCaptions(database);
+
         database.executeFast("PRAGMA user_version = " + MessagesStorage.LAST_DB_VERSION).stepThis().dispose();
 
+    }
+
+    /**
+     * [DICTATION] A video message's live captions, kept a chunk at a time as they're made (see StoryCaptions.Kept): its
+     * next opening shows them with nothing decoded or recognized. They go with the message (the trigger), and with
+     * "Delete all local transcriptions".
+     */
+    public static void createVideoCaptions(SQLiteDatabase database) throws SQLiteException {
+        database.executeFast("CREATE TABLE IF NOT EXISTS video_captions(uid INTEGER, mid INTEGER, chunk INTEGER, doc INTEGER, route TEXT, cut_from INTEGER, cut_to INTEGER, audio_end INTEGER, text TEXT, words BLOB, PRIMARY KEY(uid, mid, chunk));").stepThis().dispose();
+        database.executeFast("CREATE TRIGGER IF NOT EXISTS video_captions_with_message AFTER DELETE ON messages_v2 BEGIN DELETE FROM video_captions WHERE uid = old.uid AND mid = old.mid; END;").stepThis().dispose();
+    }
+
+    /** [DICTATION] The captions kept of message {@code mid}'s video {@code document}; {@code done} on the main thread. */
+    public void loadVideoCaptions(long dialogId, int mid, long document, Utilities.Callback<ArrayList<org.telegram.ui.Stories.recorder.StoryCaptions.Kept>> done) {
+        storageQueue.postRunnable(() -> {
+            final ArrayList<org.telegram.ui.Stories.recorder.StoryCaptions.Kept> kept = new ArrayList<>();
+            SQLiteCursor cursor = null;
+            try {
+                cursor = database.queryFinalized("SELECT chunk, route, cut_from, cut_to, audio_end, text, words FROM video_captions WHERE uid = ? AND mid = ? AND doc = ?", dialogId, mid, document);
+                while (cursor.next()) {
+                    final org.telegram.ui.Stories.recorder.StoryCaptions.Kept k = new org.telegram.ui.Stories.recorder.StoryCaptions.Kept();
+                    k.chunk = cursor.intValue(0);
+                    k.route = cursor.stringValue(1);
+                    k.from = cursor.longValue(2);
+                    k.to = cursor.longValue(3);
+                    k.audioEnd = cursor.longValue(4);
+                    k.text = cursor.isNull(5) ? null : cursor.stringValue(5);
+                    final byte[] words = cursor.isNull(6) ? null : cursor.byteArrayValue(6);
+                    if (words != null) {
+                        final java.nio.IntBuffer ints = java.nio.ByteBuffer.wrap(words).order(java.nio.ByteOrder.LITTLE_ENDIAN).asIntBuffer();
+                        k.words = new int[ints.remaining()];
+                        ints.get(k.words);
+                    }
+                    kept.add(k);
+                }
+            } catch (Exception e) {
+                checkSQLException(e);
+            } finally {
+                if (cursor != null) cursor.dispose();
+            }
+            AndroidUtilities.runOnUIThread(() -> done.run(kept));
+        });
+    }
+
+    /** [DICTATION] One chunk of the captions of message {@code mid}'s video {@code document}, kept. */
+    public void saveVideoCaption(long dialogId, int mid, long document, org.telegram.ui.Stories.recorder.StoryCaptions.Kept k) {
+        storageQueue.postRunnable(() -> {
+            SQLitePreparedStatement state = null;
+            try {
+                state = database.executeFast("REPLACE INTO video_captions VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+                state.requery();
+                state.bindLong(1, dialogId);
+                state.bindInteger(2, mid);
+                state.bindInteger(3, k.chunk);
+                state.bindLong(4, document);
+                state.bindString(5, k.route);
+                state.bindLong(6, k.from);
+                state.bindLong(7, k.to);
+                state.bindLong(8, k.audioEnd);
+                if (k.text != null) {
+                    state.bindString(9, k.text);
+                } else {
+                    state.bindNull(9);
+                }
+                if (k.words != null && k.words.length > 0) {
+                    final java.nio.ByteBuffer words = java.nio.ByteBuffer.allocateDirect(k.words.length * 4).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+                    words.asIntBuffer().put(k.words);
+                    state.bindByteBuffer(10, words);
+                } else {
+                    state.bindNull(10);
+                }
+                state.step();
+            } catch (Exception e) {
+                checkSQLException(e);
+            } finally {
+                if (state != null) state.dispose();
+            }
+        });
     }
 
     public boolean isDatabaseMigrationInProgress() {
@@ -1443,7 +1519,7 @@ public class MessagesStorage extends BaseController {
                         int type = data.readInt32(false);
                         switch (type) {
                             case 0: {
-                                TLRPC.Chat chat = TLRPC.Chat.TLdeserialize(data, data.readInt32(false), false);
+                                TLGen_Chat chat = TLGen_Chat.TLdeserialize(data, data.readInt32(false), false);
                                 if (chat != null) {
                                     Utilities.stageQueue.postRunnable(() -> getMessagesController().loadUnknownChannel(chat, taskId));
                                 }
@@ -1460,7 +1536,7 @@ public class MessagesStorage extends BaseController {
                             case 8:
                             case 10:
                             case 14: {
-                                TLRPC.Dialog dialog = new TLRPC.TL_dialog();
+                                TLGen_Dialog dialog = new TLGen_Dialog_dialog();
                                 dialog.id = data.readInt64(false);
                                 dialog.top_message = data.readInt32(false);
                                 dialog.read_inbox_max_id = data.readInt32(false);
@@ -1482,13 +1558,13 @@ public class MessagesStorage extends BaseController {
                                 if (type >= 14) {
                                     dialog.folder_id = data.readInt32(false);
                                 }
-                                TLRPC.InputPeer peer = TLRPC.InputPeer.TLdeserialize(data, data.readInt32(false), false);
+                                TLGen_InputPeer peer = TLGen_InputPeer.TLdeserialize(data, data.readInt32(false), false);
                                 AndroidUtilities.runOnUIThread(() -> getMessagesController().checkLastDialogMessage(dialog, peer, taskId));
                                 break;
                             }
                             case 3: {
                                 long random_id = data.readInt64(false);
-                                TLRPC.InputPeer peer = TLRPC.InputPeer.TLdeserialize(data, data.readInt32(false), false);
+                                TLGen_InputPeer peer = TLGen_InputPeer.TLdeserialize(data, data.readInt32(false), false);
                                 TLRPC.TL_inputMediaGame game = (TLRPC.TL_inputMediaGame) TLRPC.InputMedia.TLdeserialize(data, data.readInt32(false), false);
                                 getSendMessagesHelper().sendGame(peer, game, random_id, taskId);
                                 break;
@@ -1496,30 +1572,30 @@ public class MessagesStorage extends BaseController {
                             case 4: {
                                 long did = data.readInt64(false);
                                 boolean pin = data.readBool(false);
-                                TLRPC.InputPeer peer = TLRPC.InputPeer.TLdeserialize(data, data.readInt32(false), false);
+                                TLGen_InputPeer peer = TLGen_InputPeer.TLdeserialize(data, data.readInt32(false), false);
                                 AndroidUtilities.runOnUIThread(() -> getMessagesController().pinDialog(did, pin, peer, taskId));
                                 break;
                             }
                             case 6: {
                                 long channelId = data.readInt32(false);
                                 int newDialogType = data.readInt32(false);
-                                TLRPC.InputChannel inputChannel = TLRPC.InputChannel.TLdeserialize(data, data.readInt32(false), false);
+                                TLGen_InputChannel inputChannel = TLGen_InputChannel.TLdeserialize(data, data.readInt32(false), false);
                                 Utilities.stageQueue.postRunnable(() -> getMessagesController().getChannelDifference(channelId, newDialogType, taskId, inputChannel));
                                 break;
                             }
                             case 25: {
                                 long channelId = data.readInt64(false);
                                 int newDialogType = data.readInt32(false);
-                                TLRPC.InputChannel inputChannel = TLRPC.InputChannel.TLdeserialize(data, data.readInt32(false), false);
+                                TLGen_InputChannel inputChannel = TLGen_InputChannel.TLdeserialize(data, data.readInt32(false), false);
                                 Utilities.stageQueue.postRunnable(() -> getMessagesController().getChannelDifference(channelId, newDialogType, taskId, inputChannel));
                                 break;
                             }
                             case 7: {
                                 long channelId = data.readInt32(false);
                                 int constructor = data.readInt32(false);
-                                TLObject request = TLRPC.TL_messages_deleteMessages.TLdeserialize(data, constructor, false);
+                                TLObject request = TLMethod_messages_deleteMessages.TLdeserialize(data, constructor, false);
                                 if (request == null) {
-                                    request = TLRPC.TL_channels_deleteMessages.TLdeserialize(data, constructor, false);
+                                    request = TLMethod_channels_deleteMessages.TLdeserialize(data, constructor, false);
                                 }
                                 if (request == null) {
                                     removePendingTask(taskId);
@@ -1532,9 +1608,9 @@ public class MessagesStorage extends BaseController {
                             case 24: {
                                 long dialogId = data.readInt64(false);
                                 int constructor = data.readInt32(false);
-                                TLObject request = TLRPC.TL_messages_deleteMessages.TLdeserialize(data, constructor, false);
+                                TLObject request = TLMethod_messages_deleteMessages.TLdeserialize(data, constructor, false);
                                 if (request == null) {
-                                    request = TLRPC.TL_channels_deleteMessages.TLdeserialize(data, constructor, false);
+                                    request = TLMethod_channels_deleteMessages.TLdeserialize(data, constructor, false);
                                 }
                                 if (request == null) {
                                     removePendingTask(taskId);
@@ -1548,9 +1624,9 @@ public class MessagesStorage extends BaseController {
                                 long dialogId = data.readInt64(false);
                                 int topicId = data.readInt32(false);
                                 int constructor = data.readInt32(false);
-                                TLObject request = TLRPC.TL_messages_deleteMessages.TLdeserialize(data, constructor, false);
+                                TLObject request = TLMethod_messages_deleteMessages.TLdeserialize(data, constructor, false);
                                 if (request == null) {
-                                    request = TLRPC.TL_channels_deleteMessages.TLdeserialize(data, constructor, false);
+                                    request = TLMethod_channels_deleteMessages.TLdeserialize(data, constructor, false);
                                 }
                                 if (request == null) {
                                     removePendingTask(taskId);
@@ -1562,17 +1638,17 @@ public class MessagesStorage extends BaseController {
                             }
                             case 9: {
                                 long did = data.readInt64(false);
-                                TLRPC.InputPeer peer = TLRPC.InputPeer.TLdeserialize(data, data.readInt32(false), false);
+                                TLGen_InputPeer peer = TLGen_InputPeer.TLdeserialize(data, data.readInt32(false), false);
                                 AndroidUtilities.runOnUIThread(() -> getMessagesController().markDialogAsUnread(did, peer, taskId));
                                 break;
                             }
                             case 11: {
-                                TLRPC.InputChannel inputChannel;
+                                TLGen_InputChannel inputChannel;
                                 int mid = data.readInt32(false);
                                 long channelId = data.readInt32(false);
                                 int ttl = data.readInt32(false);
                                 if (channelId != 0) {
-                                    inputChannel = TLRPC.InputChannel.TLdeserialize(data, data.readInt32(false), false);
+                                    inputChannel = TLGen_InputChannel.TLdeserialize(data, data.readInt32(false), false);
                                 } else {
                                     inputChannel = null;
                                 }
@@ -1581,12 +1657,12 @@ public class MessagesStorage extends BaseController {
                             }
                             case 101:
                             case 23: {
-                                TLRPC.InputChannel inputChannel;
+                                TLGen_InputChannel inputChannel;
                                 long dialogId = data.readInt64(false);
                                 int mid = data.readInt32(false);
                                 int ttl = data.readInt32(false);
                                 if (!DialogObject.isEncryptedDialog(dialogId) && DialogObject.isChatDialog(dialogId) && data.hasRemaining()) {
-                                    inputChannel = TLRPC.InputChannel.TLdeserialize(data, data.readInt32(false), false);
+                                    inputChannel = TLGen_InputChannel.TLdeserialize(data, data.readInt32(false), false);
                                 } else {
                                     inputChannel = null;
                                 }
@@ -1619,21 +1695,21 @@ public class MessagesStorage extends BaseController {
                                 int onlyHistory = data.readInt32(false);
                                 int maxIdDelete = data.readInt32(false);
                                 boolean revoke = data.readBool(false);
-                                TLRPC.InputPeer inputPeer = TLRPC.InputPeer.TLdeserialize(data, data.readInt32(false), false);
+                                TLGen_InputPeer inputPeer = TLGen_InputPeer.TLdeserialize(data, data.readInt32(false), false);
                                 AndroidUtilities.runOnUIThread(() -> getMessagesController().deleteDialog(did, first ? 1 : 0, onlyHistory, maxIdDelete, revoke, inputPeer, taskId));
                                 break;
                             }
                             case 15: {
-                                TLRPC.InputPeer inputPeer = TLRPC.InputPeer.TLdeserialize(data, data.readInt32(false), false);
+                                TLGen_InputPeer inputPeer = TLGen_InputPeer.TLdeserialize(data, data.readInt32(false), false);
                                 Utilities.stageQueue.postRunnable(() -> getMessagesController().loadUnknownDialog(inputPeer, taskId));
                                 break;
                             }
                             case 16: {
                                 int folderId = data.readInt32(false);
                                 int count = data.readInt32(false);
-                                ArrayList<TLRPC.InputDialogPeer> peers = new ArrayList<>();
+                                ArrayList<TLGen_InputDialogPeer> peers = new ArrayList<>();
                                 for (int a = 0; a < count; a++) {
-                                    TLRPC.InputDialogPeer inputPeer = TLRPC.InputDialogPeer.TLdeserialize(data, data.readInt32(false), false);
+                                    TLGen_InputDialogPeer inputPeer = TLGen_InputDialogPeer.TLdeserialize(data, data.readInt32(false), false);
                                     peers.add(inputPeer);
                                 }
                                 AndroidUtilities.runOnUIThread(() -> getMessagesController().reorderPinnedDialogs(folderId, peers, taskId));
@@ -1642,9 +1718,9 @@ public class MessagesStorage extends BaseController {
                             case 17: {
                                 int folderId = data.readInt32(false);
                                 int count = data.readInt32(false);
-                                ArrayList<TLRPC.TL_inputFolderPeer> peers = new ArrayList<>();
+                                ArrayList<TLGen_InputFolderPeer> peers = new ArrayList<>();
                                 for (int a = 0; a < count; a++) {
-                                    TLRPC.TL_inputFolderPeer inputPeer = TLRPC.TL_inputFolderPeer.TLdeserialize(data, data.readInt32(false), false);
+                                    TLGen_InputFolderPeer inputPeer = TLGen_InputFolderPeer.TLdeserialize(data, data.readInt32(false), false);
                                     peers.add(inputPeer);
                                 }
                                 AndroidUtilities.runOnUIThread(() -> getMessagesController().addDialogToFolder(null, folderId, -1, peers, taskId));
@@ -1654,7 +1730,7 @@ public class MessagesStorage extends BaseController {
                                 long dialogId = data.readInt64(false);
                                 data.readInt32(false);
                                 int constructor = data.readInt32(false);
-                                TLObject request = TLRPC.TL_messages_deleteScheduledMessages.TLdeserialize(data, constructor, false);
+                                TLObject request = TLMethod_messages_deleteScheduledMessages.TLdeserialize(data, constructor, false);
                                 if (request == null) {
                                     removePendingTask(taskId);
                                 } else {
@@ -1663,7 +1739,7 @@ public class MessagesStorage extends BaseController {
                                 break;
                             }
                             case 22: {
-                                TLRPC.InputPeer inputPeer = TLRPC.InputPeer.TLdeserialize(data, data.readInt32(false), false);
+                                TLGen_InputPeer inputPeer = TLGen_InputPeer.TLdeserialize(data, data.readInt32(false), false);
                                 AndroidUtilities.runOnUIThread(() -> getMessagesController().reloadMentionsCountForChannel(inputPeer, taskId));
                                 break;
                             }
@@ -1921,14 +1997,14 @@ public class MessagesStorage extends BaseController {
 
     public static class NewsFeedCache {
         public final ArrayList<TLRPC.Message> messages = new ArrayList<>();
-        public final ArrayList<TLRPC.User> users = new ArrayList<>();
-        public final ArrayList<TLRPC.Chat> chats = new ArrayList<>();
-        public TL_feed.FeedPosition offset;
-        public TL_feed.FeedPosition readPosition;
+        public final ArrayList<TLGen_User> users = new ArrayList<>();
+        public final ArrayList<TLGen_Chat> chats = new ArrayList<>();
+        public TLGen_FeedPosition offset;
+        public TLGen_FeedPosition readPosition;
         public long updatedAt;
     }
 
-    public void putNewsFeedCache(int feedType, ArrayList<TLRPC.Message> messages, TL_feed.FeedPosition offset, TL_feed.FeedPosition readPosition) {
+    public void putNewsFeedCache(int feedType, ArrayList<TLRPC.Message> messages, TLGen_FeedPosition offset, TLGen_FeedPosition readPosition) {
         if (messages == null) {
             return;
         }
@@ -2004,7 +2080,7 @@ public class MessagesStorage extends BaseController {
         });
     }
 
-    public void updateNewsFeedState(int feedType, TL_feed.FeedPosition offset, TL_feed.FeedPosition readPosition) {
+    public void updateNewsFeedState(int feedType, TLGen_FeedPosition offset, TLGen_FeedPosition readPosition) {
         storageQueue.postRunnable(() -> {
             SQLitePreparedStatement stateMeta = null;
             NativeByteBuffer offsetBuf = null;
@@ -2048,12 +2124,12 @@ public class MessagesStorage extends BaseController {
                 if (cursor.next()) {
                     NativeByteBuffer offsetBuf = cursor.byteBufferValue(0);
                     if (offsetBuf != null) {
-                        cache.offset = TL_feed.FeedPosition.TLdeserialize(offsetBuf, offsetBuf.readInt32(false), false);
+                        cache.offset = TLGen_FeedPosition.TLdeserialize(offsetBuf, offsetBuf.readInt32(false), false);
                         offsetBuf.reuse();
                     }
                     NativeByteBuffer readBuf = cursor.byteBufferValue(1);
                     if (readBuf != null) {
-                        cache.readPosition = TL_feed.FeedPosition.TLdeserialize(readBuf, readBuf.readInt32(false), false);
+                        cache.readPosition = TLGen_FeedPosition.TLdeserialize(readBuf, readBuf.readInt32(false), false);
                         readBuf.reuse();
                     }
                     cache.updatedAt = cursor.longValue(2);
@@ -2247,6 +2323,7 @@ public class MessagesStorage extends BaseController {
                 database.executeFast("DELETE FROM effects").stepThis().dispose();
                 database.executeFast("DELETE FROM app_config").stepThis().dispose();
                 database.executeFast("DELETE FROM star_gifts2").stepThis().dispose();
+                database.executeFast("DELETE FROM star_gift_attributes").stepThis().dispose();
                 database.executeFast("DELETE FROM premium_promo").stepThis().dispose();
                 database.executeFast("DELETE FROM media_counts_v2").stepThis().dispose();
                 database.executeFast("DELETE FROM media_v4").stepThis().dispose();
@@ -2750,8 +2827,8 @@ public class MessagesStorage extends BaseController {
 
                     loadReplyMessages(replyMessageOwners, dialogReplyMessagesIds, usersToLoad, chatsToLoad, 0);
 
-                    ArrayList<TLRPC.Chat> chats = new ArrayList<>();
-                    ArrayList<TLRPC.User> users = new ArrayList<>();
+                    ArrayList<TLGen_Chat> chats = new ArrayList<>();
+                    ArrayList<TLGen_User> users = new ArrayList<>();
                     if (!chatsToLoad.isEmpty()) {
                         getChatsInternal(TextUtils.join(",", chatsToLoad), chats);
                     }
@@ -3109,8 +3186,8 @@ public class MessagesStorage extends BaseController {
                 cursor.dispose();
                 cursor = null;
 
-                ArrayList<TLRPC.User> users = new ArrayList<>();
-                ArrayList<TLRPC.Chat> chats = new ArrayList<>();
+                ArrayList<TLGen_User> users = new ArrayList<>();
+                ArrayList<TLGen_Chat> chats = new ArrayList<>();
                 ArrayList<TLRPC.EncryptedChat> encryptedChats = new ArrayList<>();
                 if (!encryptedChatIds.isEmpty()) {
                     getEncryptedChatsInternal(TextUtils.join(",", encryptedChatIds), encryptedChats, usersToLoad);
@@ -3144,8 +3221,8 @@ public class MessagesStorage extends BaseController {
         });
     }
 
-    private TLRPC.messages_Dialogs loadDialogsByIds(String ids, ArrayList<Long> usersToLoad, ArrayList<Long> chatsToLoad, ArrayList<Integer> encryptedToLoad) throws Exception {
-        TLRPC.messages_Dialogs dialogs = new TLRPC.TL_messages_dialogs();
+    private TLGen_messages_Dialogs loadDialogsByIds(String ids, ArrayList<Long> usersToLoad, ArrayList<Long> chatsToLoad, ArrayList<Integer> encryptedToLoad) throws Exception {
+        TLGen_messages_Dialogs dialogs = new TLGen_messages_Dialogs_dialogs();
         LongSparseArray<TLRPC.Message> replyMessageOwners = new LongSparseArray<>();
         LongSparseArray<Long> groupsToLoad = new LongSparseArray<>();
         SQLiteCursor cursor = null;
@@ -3153,7 +3230,7 @@ public class MessagesStorage extends BaseController {
             cursor = database.queryFinalized(String.format(Locale.US, "SELECT d.did, d.last_mid, d.unread_count, d.date, m.data, m.read_state, m.mid, m.send_state, s.flags, m.date, d.pts, d.inbox_max, d.outbox_max, m.replydata, d.pinned, d.unread_count_i, d.flags, d.folder_id, d.data, d.unread_reactions, d.last_mid_group, d.ttl_period, d.unread_poll_votes FROM dialogs as d LEFT JOIN messages_v2 as m ON d.last_mid = m.mid AND d.did = m.uid LEFT JOIN dialog_settings as s ON d.did = s.did WHERE d.did IN (%s) ORDER BY d.pinned DESC, d.date DESC", ids));
             while (cursor.next()) {
                 long dialogId = cursor.longValue(0);
-                TLRPC.Dialog dialog = new TLRPC.TL_dialog();
+                TLGen_Dialog dialog = new TLGen_Dialog_dialog();
                 dialog.id = dialogId;
                 dialog.top_message = cursor.intValue(1);
                 dialog.unread_count = cursor.intValue(2);
@@ -3170,7 +3247,7 @@ public class MessagesStorage extends BaseController {
                 dialog.view_forum_as_messages = (dialog_flags & 64) != 0;
                 long flags = cursor.longValue(8);
                 int low_flags = (int) flags;
-                dialog.notify_settings = new TLRPC.TL_peerNotifySettings();
+                dialog.notify_settings = new TLGen_PeerNotifySettings_peerNotifySettings();
                 if ((low_flags & 1) != 0) {
                     dialog.notify_settings.mute_until = (int) (flags >> 32);
                     if (dialog.notify_settings.mute_until == 0) {
@@ -3265,9 +3342,9 @@ public class MessagesStorage extends BaseController {
                 while (cursor.next()) {
                     count++;
                     long dialogId = cursor.longValue(0);
-                    TLRPC.Dialog dialog = null;
+                    TLGen_Dialog dialog = null;
                     for (int i = 0; i < dialogs.dialogs.size(); ++i) {
-                        TLRPC.Dialog d = dialogs.dialogs.get(i);
+                        TLGen_Dialog d = dialogs.dialogs.get(i);
                         if (d != null && d.id == dialogId) {
                             dialog = d;
                             break;
@@ -3489,15 +3566,15 @@ public class MessagesStorage extends BaseController {
                     calcUnreadCounters(true);
                 }
 
-                TLRPC.messages_Dialogs dialogs;
+                TLGen_messages_Dialogs dialogs;
                 if (!dialogsToLoad.isEmpty()) {
                     dialogs = loadDialogsByIds(TextUtils.join(",", dialogsToLoad), usersToLoad, chatsToLoad, encryptedToLoad);
                 } else {
-                    dialogs = new TLRPC.TL_messages_dialogs();
+                    dialogs = new TLGen_messages_Dialogs_dialogs();
                 }
 
-                ArrayList<TLRPC.User> users = new ArrayList<>();
-                ArrayList<TLRPC.Chat> chats = new ArrayList<>();
+                ArrayList<TLGen_User> users = new ArrayList<>();
+                ArrayList<TLGen_Chat> chats = new ArrayList<>();
                 ArrayList<TLRPC.EncryptedChat> encryptedChats = new ArrayList<>();
 
                 if (!encryptedToLoad.isEmpty()) {
@@ -3546,9 +3623,9 @@ public class MessagesStorage extends BaseController {
             dialogsWithMentions.clear();
             dialogsWithUnread.clear();
 
-            ArrayList<TLRPC.User> users = new ArrayList<>();
-            ArrayList<TLRPC.User> encUsers = new ArrayList<>();
-            ArrayList<TLRPC.Chat> chats = new ArrayList<>();
+            ArrayList<TLGen_User> users = new ArrayList<>();
+            ArrayList<TLGen_User> encUsers = new ArrayList<>();
+            ArrayList<TLGen_Chat> chats = new ArrayList<>();
             ArrayList<Long> usersToLoad = new ArrayList<>();
             HashSet<Long> chatsToLoad = new HashSet<>();
             ArrayList<Integer> encryptedToLoad = new ArrayList<>();
@@ -3615,16 +3692,16 @@ public class MessagesStorage extends BaseController {
             }
             cursor.dispose();
             cursor = null;
-            LongSparseArray<TLRPC.User> usersDict = new LongSparseArray<>();
-            LongSparseArray<TLRPC.Chat> chatsDict = new LongSparseArray<>();
-            LongSparseArray<TLRPC.User> encUsersDict = new LongSparseArray<>();
+            LongSparseArray<TLGen_User> usersDict = new LongSparseArray<>();
+            LongSparseArray<TLGen_Chat> chatsDict = new LongSparseArray<>();
+            LongSparseArray<TLGen_User> encUsersDict = new LongSparseArray<>();
             LongSparseIntArray encryptedChatsByUsersCount = new LongSparseIntArray();
             LongSparseArray<Boolean> mutedDialogs = new LongSparseArray<>();
             LongSparseArray<Boolean> archivedDialogs = new LongSparseArray<>();
             if (!usersToLoad.isEmpty()) {
                 getUsersInternal(usersToLoad, users, true);
                 for (int a = 0, N = users.size(); a < N; a++) {
-                    TLRPC.User user = users.get(a);
+                    TLGen_User user = users.get(a);
                     boolean muted = getMessagesController().isDialogMuted(user.id, 0);
                     int idx1 = dialogsByFolders.get(user.id);
                     int idx2 = muted ? 1 : 0;
@@ -3653,12 +3730,12 @@ public class MessagesStorage extends BaseController {
                 if (!encUsersToLoad.isEmpty()) {
                     getUsersInternal(encUsersToLoad, encUsers, true);
                     for (int a = 0, N = encUsers.size(); a < N; a++) {
-                        TLRPC.User user = encUsers.get(a);
+                        TLGen_User user = encUsers.get(a);
                         encUsersDict.put(user.id, user);
                     }
                     for (int a = 0, N = encryptedChats.size(); a < N; a++) {
                         TLRPC.EncryptedChat encryptedChat = encryptedChats.get(a);
-                        TLRPC.User user = encUsersDict.get(encryptedChat.user_id);
+                        TLGen_User user = encUsersDict.get(encryptedChat.user_id);
                         if (user == null) {
                             continue;
                         }
@@ -3685,11 +3762,11 @@ public class MessagesStorage extends BaseController {
             if (!chatsToLoad.isEmpty()) {
                 getChatsInternal(TextUtils.join(",", chatsToLoad), chats);
                 for (int a = 0, N = chats.size(); a < N; a++) {
-                    TLRPC.Chat chat = chats.get(a);
+                    TLGen_Chat chat = chats.get(a);
                     if (!chatsToLoad.contains(chat.id)) {
                         continue;
                     }
-                    if (chat.migrated_to instanceof TLRPC.TL_inputChannel || ChatObject.isNotInChat(chat) || ChatObject.isCommunity(chat)) {
+                    if (chat.migrated_to instanceof TLGen_InputChannel_inputChannel || ChatObject.isNotInChat(chat) || ChatObject.isCommunity(chat)) {
                         dialogsWithUnread.remove(-chat.id);
                         dialogsWithMentions.remove(-chat.id);
                         continue;
@@ -3839,8 +3916,8 @@ public class MessagesStorage extends BaseController {
                         long did = filter.alwaysShow.get(b);
                         if (DialogObject.isUserDialog(did)) {
                             for (int i = 0; i < 2; i++) {
-                                LongSparseArray<TLRPC.User> dict = i == 0 ? usersDict : encUsersDict;
-                                TLRPC.User user = dict.get(did);
+                                LongSparseArray<TLGen_User> dict = i == 0 ? usersDict : encUsersDict;
+                                TLGen_User user = dict.get(did);
                                 if (user != null) {
                                     int count;
                                     if (i == 0) {
@@ -3869,7 +3946,7 @@ public class MessagesStorage extends BaseController {
                                 }
                             }
                         } else {
-                            TLRPC.Chat chat = chatsDict.get(-did);
+                            TLGen_Chat chat = chatsDict.get(-did);
                             if (chat != null) {
                                 int flag;
                                 if (ChatObject.isChannel(chat) && !chat.megagroup) {
@@ -3891,8 +3968,8 @@ public class MessagesStorage extends BaseController {
                         long did = filter.neverShow.get(b);
                         if (DialogObject.isUserDialog(did)) {
                             for (int i = 0; i < 2; i++) {
-                                LongSparseArray<TLRPC.User> dict = i == 0 ? usersDict : encUsersDict;
-                                TLRPC.User user = dict.get(did);
+                                LongSparseArray<TLGen_User> dict = i == 0 ? usersDict : encUsersDict;
+                                TLGen_User user = dict.get(did);
                                 if (user != null) {
                                     int count;
                                     if (i == 0) {
@@ -3920,7 +3997,7 @@ public class MessagesStorage extends BaseController {
                                 }
                             }
                         } else {
-                            TLRPC.Chat chat = chatsDict.get(-did);
+                            TLGen_Chat chat = chatsDict.get(-did);
                             if (chat != null) {
                                 int flag;
                                 if (ChatObject.isChannel(chat) && !chat.megagroup) {
@@ -4053,14 +4130,14 @@ public class MessagesStorage extends BaseController {
         }
     }
 
-    private ArrayList<Long> toPeerIds(ArrayList<TLRPC.InputPeer> inputPeers) {
+    private ArrayList<Long> toPeerIds(ArrayList<TLGen_InputPeer> inputPeers) {
         ArrayList<Long> array = new ArrayList<Long>();
         if (inputPeers == null) {
             return array;
         }
         final int count = inputPeers.size();
         for (int i = 0; i < count; ++i) {
-            TLRPC.InputPeer peer = inputPeers.get(i);
+            TLGen_InputPeer peer = inputPeers.get(i);
             if (peer == null) {
                 continue;
             }
@@ -4075,7 +4152,7 @@ public class MessagesStorage extends BaseController {
         return array;
     }
 
-    public void checkLoadedRemoteFilters(ArrayList<TLRPC.DialogFilter> vector, Runnable onDone) {
+    public void checkLoadedRemoteFilters(ArrayList<TLGen_DialogFilter> vector, Runnable onDone) {
         storageQueue.postRunnable(() -> {
             try {
                 SparseArray<MessagesController.DialogFilter> filtersToDelete = new SparseArray<>();
@@ -4086,17 +4163,18 @@ public class MessagesStorage extends BaseController {
                 ArrayList<Integer> filtersOrder = new ArrayList<>();
 
                 ArrayList<Long> usersToLoad = new ArrayList<>();
-                HashMap<Long, TLRPC.InputPeer> usersToLoadMap = new HashMap<>();
+                HashMap<Long, TLGen_InputPeer> usersToLoadMap = new HashMap<>();
                 ArrayList<Long> chatsToLoad = new ArrayList<>();
-                HashMap<Long, TLRPC.InputPeer> chatsToLoadMap = new HashMap<>();
+                HashMap<Long, TLGen_InputPeer> chatsToLoadMap = new HashMap<>();
                 ArrayList<Long> dialogsToLoad = new ArrayList<>();
-                HashMap<Long, TLRPC.InputPeer> dialogsToLoadMap = new HashMap<>();
+                HashMap<Long, TLGen_InputPeer> dialogsToLoadMap = new HashMap<>();
 
                 ArrayList<MessagesController.DialogFilter> filtersToSave = new ArrayList<>();
                 HashMap<Integer, HashSet<Long>> filterDialogRemovals = new HashMap<>();
                 HashSet<Integer> filtersUnreadCounterReset = new HashSet<>();
                 for (int a = 0, N = vector.size(); a < N; a++) {
-                    TLRPC.DialogFilter newFilter = (TLRPC.DialogFilter) vector.get(a);
+                    TLGen_DialogFilter newFilter = (TLGen_DialogFilter) vector.get(a);
+                    final String newEmoticon = newFilter instanceof TLGen_DialogFilter_dialogFilter ? ((TLGen_DialogFilter_dialogFilter) newFilter).emoticon : null;
                     filtersOrder.add(newFilter.id);
                     int newFlags = 0;
                     if (newFilter.contacts) {
@@ -4123,7 +4201,7 @@ public class MessagesStorage extends BaseController {
                     if (newFilter.exclude_archived) {
                         newFlags |= MessagesController.DIALOG_FILTER_FLAG_EXCLUDE_ARCHIVED;
                     }
-                    if (newFilter instanceof TLRPC.TL_dialogFilterChatlist) {
+                    if (newFilter instanceof TLGen_DialogFilter_dialogFilterChatlist) {
                         newFlags |= MessagesController.DIALOG_FILTER_FLAG_CHATLIST;
                         if (newFilter.has_my_invites) {
                             newFlags |= MessagesController.DIALOG_FILTER_FLAG_CHATLIST_ADMIN;
@@ -4144,9 +4222,9 @@ public class MessagesStorage extends BaseController {
                             changed = true;
                             filter.title_noanimate= newFilter.title_noanimate;
                         }
-                        if (!TextUtils.equals(filter.emoticon, newFilter.emoticon)) {
+                        if (!TextUtils.equals(filter.emoticon, newEmoticon)) {
                             changed = true;
-                            filter.emoticon = newFilter.emoticon;
+                            filter.emoticon = newEmoticon;
                         }
                         final int color = (newFilter.flags & 134217728) != 0 ? newFilter.color : -1;
                         if (filter.color != color) {
@@ -4207,7 +4285,7 @@ public class MessagesStorage extends BaseController {
 
                         filter.pinnedDialogs.clear();
                         for (int b = 0, N2 = newFilter.pinned_peers.size(); b < N2; b++) {
-                            TLRPC.InputPeer peer = newFilter.pinned_peers.get(b);
+                            TLGen_InputPeer peer = newFilter.pinned_peers.get(b);
                             Long id;
                             if (peer.user_id != 0) {
                                 id = peer.user_id;
@@ -4287,7 +4365,7 @@ public class MessagesStorage extends BaseController {
                         filter.id = newFilter.id;
                         filter.flags = newFlags;
                         filter.name = newFilter.title.text;
-                        filter.emoticon = newFilter.emoticon;
+                        filter.emoticon = newEmoticon;
                         filter.entities = newFilter.title.entities;
                         filter.title_noanimate = newFilter.title_noanimate;
                         filter.color = (newFilter.flags & 134217728) != 0 ? newFilter.color : -1;
@@ -4295,7 +4373,7 @@ public class MessagesStorage extends BaseController {
                         for (int c = 0; c < 2; c++) {
                             if (c == 0) {
                                 for (int b = 0, N2 = newFilter.pinned_peers.size(); b < N2; b++) {
-                                    TLRPC.InputPeer peer = newFilter.pinned_peers.get(b);
+                                    TLGen_InputPeer peer = newFilter.pinned_peers.get(b);
                                     Long id;
                                     if (peer.user_id != 0) {
                                         id = peer.user_id;
@@ -4312,10 +4390,10 @@ public class MessagesStorage extends BaseController {
                                     }
                                 }
                             }
-                            ArrayList<TLRPC.InputPeer> fromArray = c == 0 ? newFilter.include_peers : newFilter.exclude_peers;
+                            ArrayList<TLGen_InputPeer> fromArray = c == 0 ? newFilter.include_peers : newFilter.exclude_peers;
                             ArrayList<Long> toArray = c == 0 ? filter.alwaysShow : filter.neverShow;
                             for (int b = 0, N2 = fromArray.size(); b < N2; b++) {
-                                TLRPC.InputPeer peer = fromArray.get(b);
+                                TLGen_InputPeer peer = fromArray.get(b);
                                 if (peer.user_id != 0) {
                                     Long uid = peer.user_id;
                                     if (!toArray.contains(uid)) {
@@ -4342,29 +4420,29 @@ public class MessagesStorage extends BaseController {
                     }
                 }
 
-                TLRPC.messages_Dialogs dialogs;
+                TLGen_messages_Dialogs dialogs;
                 if (!dialogsToLoad.isEmpty()) {
                     dialogs = loadDialogsByIds(TextUtils.join(",", dialogsToLoad), usersToLoad, chatsToLoad, new ArrayList<>());
                     for (int a = 0, N = dialogs.dialogs.size(); a < N; a++) {
-                        TLRPC.Dialog dialog = dialogs.dialogs.get(a);
+                        TLGen_Dialog dialog = dialogs.dialogs.get(a);
                         dialogsToLoadMap.remove(dialog.id);
                     }
                 } else {
-                    dialogs = new TLRPC.TL_messages_dialogs();
+                    dialogs = new TLGen_messages_Dialogs_dialogs();
                 }
-                ArrayList<TLRPC.User> users = new ArrayList<>();
+                ArrayList<TLGen_User> users = new ArrayList<>();
                 if (!usersToLoad.isEmpty()) {
                     getUsersInternal(usersToLoad, users);
                     for (int a = 0, N = users.size(); a < N; a++) {
-                        TLRPC.User user = users.get(a);
+                        TLGen_User user = users.get(a);
                         usersToLoadMap.remove(user.id);
                     }
                 }
-                ArrayList<TLRPC.Chat> chats = new ArrayList<>();
+                ArrayList<TLGen_Chat> chats = new ArrayList<>();
                 if (!chatsToLoad.isEmpty()) {
                     getChatsInternal(TextUtils.join(",", chatsToLoad), chats);
                     for (int a = 0, N = chats.size(); a < N; a++) {
-                        TLRPC.Chat chat = chats.get(a);
+                        TLGen_Chat chat = chats.get(a);
                         chatsToLoadMap.remove(chat.id);
                     }
                 }
@@ -4372,7 +4450,7 @@ public class MessagesStorage extends BaseController {
                 if (usersToLoadMap.isEmpty() && chatsToLoadMap.isEmpty() && dialogsToLoadMap.isEmpty()) {
                     processLoadedFilterPeersInternal(dialogs, null, users, chats, filtersToSave, filtersToDelete, filtersOrder, filterDialogRemovals, filtersUnreadCounterReset, onDone);
                 } else {
-                    getMessagesController().loadFilterPeers(dialogsToLoadMap, usersToLoadMap, chatsToLoadMap, dialogs, new TLRPC.TL_messages_dialogs(), users, chats, filtersToSave, filtersToDelete, filtersOrder, filterDialogRemovals, filtersUnreadCounterReset, onDone);
+                    getMessagesController().loadFilterPeers(dialogsToLoadMap, usersToLoadMap, chatsToLoadMap, dialogs, new TLGen_messages_Dialogs_dialogs(), users, chats, filtersToSave, filtersToDelete, filtersOrder, filterDialogRemovals, filtersUnreadCounterReset, onDone);
                 }
             } catch (Exception e) {
                 checkSQLException(e);
@@ -4380,7 +4458,7 @@ public class MessagesStorage extends BaseController {
         });
     }
 
-    private void processLoadedFilterPeersInternal(TLRPC.messages_Dialogs pinnedDialogs, TLRPC.messages_Dialogs pinnedRemoteDialogs, ArrayList<TLRPC.User> users, ArrayList<TLRPC.Chat> chats, ArrayList<MessagesController.DialogFilter> filtersToSave, SparseArray<MessagesController.DialogFilter> filtersToDelete, ArrayList<Integer> filtersOrder, HashMap<Integer, HashSet<Long>> filterDialogRemovals, HashSet<Integer> filtersUnreadCounterReset, Runnable onDone) {
+    private void processLoadedFilterPeersInternal(TLGen_messages_Dialogs pinnedDialogs, TLGen_messages_Dialogs pinnedRemoteDialogs, ArrayList<TLGen_User> users, ArrayList<TLGen_Chat> chats, ArrayList<MessagesController.DialogFilter> filtersToSave, SparseArray<MessagesController.DialogFilter> filtersToDelete, ArrayList<Integer> filtersOrder, HashMap<Integer, HashSet<Long>> filterDialogRemovals, HashSet<Integer> filtersUnreadCounterReset, Runnable onDone) {
         boolean anythingChanged = false;
         putUsersAndChats(users, chats, true, false);
         for (int a = 0, N = filtersToDelete.size(); a < N; a++) {
@@ -4435,7 +4513,7 @@ public class MessagesStorage extends BaseController {
         getMessagesController().processLoadedDialogFilters(new ArrayList<>(dialogFilters), pinnedDialogs, pinnedRemoteDialogs, users, chats, null, remote, onDone);
     }
 
-    protected void processLoadedFilterPeers(TLRPC.messages_Dialogs pinnedDialogs, TLRPC.messages_Dialogs pinnedRemoteDialogs, ArrayList<TLRPC.User> users, ArrayList<TLRPC.Chat> chats, ArrayList<MessagesController.DialogFilter> filtersToSave, SparseArray<MessagesController.DialogFilter> filtersToDelete, ArrayList<Integer> filtersOrder, HashMap<Integer, HashSet<Long>> filterDialogRemovals, HashSet<Integer> filtersUnreadCounterReset, Runnable onDone) {
+    protected void processLoadedFilterPeers(TLGen_messages_Dialogs pinnedDialogs, TLGen_messages_Dialogs pinnedRemoteDialogs, ArrayList<TLGen_User> users, ArrayList<TLGen_Chat> chats, ArrayList<MessagesController.DialogFilter> filtersToSave, SparseArray<MessagesController.DialogFilter> filtersToDelete, ArrayList<Integer> filtersOrder, HashMap<Integer, HashSet<Long>> filterDialogRemovals, HashSet<Integer> filtersUnreadCounterReset, Runnable onDone) {
         storageQueue.postRunnable(() -> processLoadedFilterPeersInternal(pinnedDialogs, pinnedRemoteDialogs, users, chats, filtersToSave, filtersToDelete, filtersOrder, filterDialogRemovals, filtersUnreadCounterReset, onDone));
     }
 
@@ -4657,8 +4735,8 @@ public class MessagesStorage extends BaseController {
                 LongSparseArray<ArrayList<Integer>> dialogReplyMessagesIds = new LongSparseArray<>();
                 ArrayList<TLRPC.Message> messages = new ArrayList<>();
                 ArrayList<MessageObject> pushMessages = new ArrayList<>();
-                ArrayList<TLRPC.User> users = new ArrayList<>();
-                ArrayList<TLRPC.Chat> chats = new ArrayList<>();
+                ArrayList<TLGen_User> users = new ArrayList<>();
+                ArrayList<TLGen_Chat> chats = new ArrayList<>();
                 ArrayList<TLRPC.EncryptedChat> encryptedChats = new ArrayList<>();
                 int maxDate = 0;
                 if (ids.length() > 0) {
@@ -4729,7 +4807,7 @@ public class MessagesStorage extends BaseController {
                             int topicId = cursor.intValue(9);
                             if (MessageObject.getFromChatId(message) == 0) {
                                 if (DialogObject.isUserDialog(message.dialog_id)) {
-                                    message.from_id = new TLRPC.TL_peerUser();
+                                    message.from_id = new TLGen_Peer_peerUser();
                                     message.from_id.user_id = message.dialog_id;
                                 }
                             }
@@ -4772,7 +4850,7 @@ public class MessagesStorage extends BaseController {
                     if (!chatsToLoad.isEmpty()) {
                         getChatsInternal(TextUtils.join(",", chatsToLoad), chats);
                         for (int a = 0; a < chats.size(); a++) {
-                            TLRPC.Chat chat = chats.get(a);
+                            TLGen_Chat chat = chats.get(a);
                             if (chat != null && (ChatObject.isNotInChat(chat) || chat.min || chat.migrated_to != null)) {
                                 long did = -chat.id;
                                 database.executeFast("UPDATE dialogs SET unread_count = 0 WHERE did = " + did).stepThis().dispose();
@@ -4849,7 +4927,7 @@ public class MessagesStorage extends BaseController {
         });
     }
 
-    public void putWallpapers(ArrayList<TLRPC.WallPaper> wallPapers, int action) {
+    public void putWallpapers(ArrayList<TLGen_WallPaper> wallPapers, int action) {
         storageQueue.postRunnable(() -> {
             SQLitePreparedStatement state = null;
             try {
@@ -4864,7 +4942,7 @@ public class MessagesStorage extends BaseController {
                     state = database.executeFast("UPDATE wallpapers2 SET data = ? WHERE uid = ?");
                 }
                 for (int a = 0, N = wallPapers.size(); a < N; a++) {
-                    TLRPC.WallPaper wallPaper = (TLRPC.WallPaper) wallPapers.get(a);
+                    TLGen_WallPaper wallPaper = (TLGen_WallPaper) wallPapers.get(a);
                     state.requery();
                     NativeByteBuffer data = new NativeByteBuffer(wallPaper.getObjectSize());
                     wallPaper.serializeToStream(data);
@@ -4914,11 +4992,11 @@ public class MessagesStorage extends BaseController {
             SQLiteCursor cursor = null;
             try {
                 cursor = database.queryFinalized("SELECT data FROM wallpapers2 WHERE 1 ORDER BY num ASC");
-                ArrayList<TLRPC.WallPaper> wallPapers = new ArrayList<>();
+                ArrayList<TLGen_WallPaper> wallPapers = new ArrayList<>();
                 while (cursor.next()) {
                     NativeByteBuffer data = cursor.byteBufferValue(0);
                     if (data != null) {
-                        TLRPC.WallPaper wallPaper = TLRPC.WallPaper.TLdeserialize(data, data.readInt32(false), false);
+                        TLGen_WallPaper wallPaper = TLGen_WallPaper.TLdeserialize(data, data.readInt32(false), false);
                         data.reuse();
                         if (wallPaper != null) {
                             wallPapers.add(wallPaper);
@@ -4976,7 +5054,7 @@ public class MessagesStorage extends BaseController {
             SQLiteCursor cursor = null;
             SQLitePreparedStatement state = null;
             try {
-                final SparseArray<TLRPC.TL_messageReactions> updatedReactions = new SparseArray<>();
+                final SparseArray<TLGen_MessageReactions> updatedReactions = new SparseArray<>();
                 for (int s = 0; s < 2; s++) {
                     if (msgId != 0) {
                         if (s == 0) {
@@ -5002,7 +5080,7 @@ public class MessagesStorage extends BaseController {
                                 message.readAttachPath(data, getUserConfig().clientUserId);
                                 if (message.reactions != null && message.reactions.recent_reactions != null) {
                                     for (int i = 0; i < message.reactions.recent_reactions.size(); i++) {
-                                        final TLRPC.MessagePeerReaction reaction = message.reactions.recent_reactions.get(i);
+                                        final TLGen_MessagePeerReaction reaction = message.reactions.recent_reactions.get(i);
                                         if (MessageObject.getPeerId(reaction.peer_id) == fromId) {
                                             updated = true;
                                             message.reactions.recent_reactions.remove(i);
@@ -5063,7 +5141,7 @@ public class MessagesStorage extends BaseController {
                     if (updatedReactions.size() != 0) {
                         for (int a = 0, N = Math.min(updatedReactions.size(), 100); a < N; a++) {
                             final int messageId = updatedReactions.keyAt(a);
-                            final TLRPC.TL_messageReactions messageReactions = updatedReactions.valueAt(a);
+                            final TLGen_MessageReactions messageReactions = updatedReactions.valueAt(a);
                             getNotificationCenter().postNotificationName(NotificationCenter.didUpdateReactions, dialogId, messageId, messageReactions);
                         }
                     }
@@ -5330,6 +5408,9 @@ public class MessagesStorage extends BaseController {
                 database.executeFast("DELETE FROM widget_state WHERE uid = " + did).stepThis().dispose();
                 database.executeFast("DELETE FROM widget_heights WHERE uid = " + did).stepThis().dispose();
                 database.executeFast("DELETE FROM messages_topics WHERE uid = " + did).stepThis().dispose();
+                if (DialogObject.isUserDialog(did) || messagesOnly != 1) {
+                    database.executeFast("DELETE FROM topics WHERE did = " + did).stepThis().dispose();
+                }
                 database.executeFast("DELETE FROM bot_keyboard WHERE uid = " + did).stepThis().dispose();
                 database.executeFast("DELETE FROM bot_keyboard_topics WHERE uid = " + did).stepThis().dispose();
                 database.executeFast("DELETE FROM media_counts_v2 WHERE uid = " + did).stepThis().dispose();
@@ -5391,7 +5472,7 @@ public class MessagesStorage extends BaseController {
         });
     }
 
-    public void resetDialogs(TLRPC.messages_Dialogs dialogsRes, int messagesCount, int seq, int newPts, int date, int qts, LongSparseArray<TLRPC.Dialog> new_dialogs_dict, LongSparseArray<ArrayList<MessageObject>> new_dialogMessage, TLRPC.Message lastMessage, int dialogsCount) {
+    public void resetDialogs(TLGen_messages_Dialogs dialogsRes, int messagesCount, int seq, int newPts, int date, int qts, LongSparseArray<TLGen_Dialog> new_dialogs_dict, LongSparseArray<ArrayList<MessageObject>> new_dialogMessage, TLRPC.Message lastMessage, int dialogsCount) {
         storageQueue.postRunnable(() -> {
             SQLiteCursor cursor = null;
             try {
@@ -5405,7 +5486,7 @@ public class MessagesStorage extends BaseController {
                 ArrayList<Long> orderArrayList = new ArrayList<>();
 
                 for (int a = dialogsCount; a < dialogsRes.dialogs.size(); a++) {
-                    TLRPC.Dialog dialog = dialogsRes.dialogs.get(a);
+                    TLGen_Dialog dialog = dialogsRes.dialogs.get(a);
                     orderArrayList.add(dialog.id);
                 }
 
@@ -5455,8 +5536,8 @@ public class MessagesStorage extends BaseController {
                 database.commitTransaction();
 
                 for (int a = 0; a < totalPinnedCount; a++) {
-                    TLRPC.Dialog dialog = dialogsRes.dialogs.get(dialogsCount + a);
-                    if (dialog instanceof TLRPC.TL_dialog && !dialog.pinned) {
+                    TLGen_Dialog dialog = dialogsRes.dialogs.get(dialogsCount + a);
+                    if (dialog instanceof TLGen_Dialog_dialog && !dialog.pinned) {
                         continue;
                     }
                     int oldIdx = oldPinnedOrder.indexOf(dialog.id);
@@ -5499,7 +5580,7 @@ public class MessagesStorage extends BaseController {
                     dialogsLoadOffsetChatId = 0;
                     dialogsLoadOffsetUserId = 0;
                     for (int a = 0; a < dialogsRes.chats.size(); a++) {
-                        TLRPC.Chat chat = dialogsRes.chats.get(a);
+                        TLGen_Chat chat = dialogsRes.chats.get(a);
                         if (chat.id == dialogsLoadOffsetChannelId) {
                             dialogsLoadOffsetAccess = chat.access_hash;
                             break;
@@ -5510,7 +5591,7 @@ public class MessagesStorage extends BaseController {
                     dialogsLoadOffsetChannelId = 0;
                     dialogsLoadOffsetUserId = 0;
                     for (int a = 0; a < dialogsRes.chats.size(); a++) {
-                        TLRPC.Chat chat = dialogsRes.chats.get(a);
+                        TLGen_Chat chat = dialogsRes.chats.get(a);
                         if (chat.id == dialogsLoadOffsetChatId) {
                             dialogsLoadOffsetAccess = chat.access_hash;
                             break;
@@ -5521,7 +5602,7 @@ public class MessagesStorage extends BaseController {
                     dialogsLoadOffsetChatId = 0;
                     dialogsLoadOffsetChannelId = 0;
                     for (int a = 0; a < dialogsRes.users.size(); a++) {
-                        TLRPC.User user = dialogsRes.users.get(a);
+                        TLGen_User user = dialogsRes.users.get(a);
                         if (user.id == dialogsLoadOffsetUserId) {
                             dialogsLoadOffsetAccess = user.access_hash;
                             break;
@@ -5807,7 +5888,7 @@ public class MessagesStorage extends BaseController {
         });
     }
 
-    public void updateMessagePollResults(long pollId, TLRPC.Poll poll, TLRPC.PollResults results) {
+    public void updateMessagePollResults(long pollId, TLGen_Poll poll, TLGen_PollResults results) {
         storageQueue.postRunnable(() -> {
             SQLiteCursor cursor = null;
             try {
@@ -5955,7 +6036,7 @@ public class MessagesStorage extends BaseController {
         });
     }
 
-    public void searchSavedByTag(TLRPC.Reaction tag, long topic_id, String query, int limit, int offset, Utilities.Callback4<ArrayList<MessageObject>, ArrayList<TLRPC.User>, ArrayList<TLRPC.Chat>, ArrayList<TLRPC.Document>> done, boolean includeGroups) {
+    public void searchSavedByTag(TLRPC.Reaction tag, long topic_id, String query, int limit, int offset, Utilities.Callback4<ArrayList<MessageObject>, ArrayList<TLGen_User>, ArrayList<TLGen_Chat>, ArrayList<TLRPC.Document>> done, boolean includeGroups) {
         if (done == null) {
             return;
         }
@@ -5967,9 +6048,9 @@ public class MessagesStorage extends BaseController {
                 final long selfId = getUserConfig().getClientUserId();
                 state = database.executeFast("SELECT m.data, m.replydata, m.group_id FROM messages_v2 m INNER JOIN tag_message_id t ON m.mid = t.mid WHERE m.uid = ? AND t.tag = ?" + (!TextUtils.isEmpty(query) ? " AND t.text LIKE '%' || ? || '%'" : "") + (topic_id != 0 ? " AND topic_id = ? "  : "") + " ORDER BY m.mid DESC LIMIT ? OFFSET ?");
 
-                ArrayList<TLRPC.User> users = new ArrayList<>();
-//                ArrayList<TLRPC.User> encUsers = new ArrayList<>();
-                ArrayList<TLRPC.Chat> chats = new ArrayList<>();
+                ArrayList<TLGen_User> users = new ArrayList<>();
+//                ArrayList<TLGen_User> encUsers = new ArrayList<>();
+                ArrayList<TLGen_Chat> chats = new ArrayList<>();
                 ArrayList<Long> animatedEmojiToLoad = new ArrayList<>();
                 ArrayList<Long> usersToLoad = new ArrayList<>();
                 ArrayList<Long> chatsToLoad = new ArrayList<>();
@@ -6137,12 +6218,12 @@ public class MessagesStorage extends BaseController {
         });
     }
 
-    public void updateMessageReactions(long dialogId, int msgId, TLRPC.TL_messageReactions reactions) {
+    public void updateMessageReactions(long dialogId, int msgId, TLGen_MessageReactions reactions) {
         storageQueue.postRunnable(() -> {
             SQLiteCursor cursor = null;
             try {
                 final long selfId = getUserConfig().getClientUserId();
-                TLRPC.TL_messageReactions pastReactions = null;
+                TLGen_MessageReactions pastReactions = null;
                 long topicId = 0;
                 database.beginTransaction();
                 for (int i = 0; i < 2; i++) {
@@ -6212,8 +6293,8 @@ public class MessagesStorage extends BaseController {
 
     private class SavedReactionsUpdate {
         long topic_id;
-        TLRPC.TL_messageReactions old;
-        TLRPC.TL_messageReactions last;
+        TLGen_MessageReactions old;
+        TLGen_MessageReactions last;
         public SavedReactionsUpdate(long selfId, TLRPC.Message oldMessage, TLRPC.Message newMessage) {
             topic_id = MessageObject.getSavedDialogId(selfId, newMessage);
             old = oldMessage.reactions;
@@ -6230,8 +6311,8 @@ public class MessagesStorage extends BaseController {
             LongSparseArray<ReactionsLayoutInBubble.VisibleReaction> newTags = new LongSparseArray<>();
             for (int i = 0; i < reactionUpdates.size(); ++i) {
                 SavedReactionsUpdate pair = reactionUpdates.get(i);
-                TLRPC.TL_messageReactions a = pair.old;
-                TLRPC.TL_messageReactions b = pair.last;
+                TLGen_MessageReactions a = pair.old;
+                TLGen_MessageReactions b = pair.last;
 
                 oldTags.clear();
                 newTags.clear();
@@ -6281,7 +6362,7 @@ public class MessagesStorage extends BaseController {
         });
     }
 
-    private void onReactionsUpdate(long topic_id, TLRPC.TL_messageReactions a, TLRPC.TL_messageReactions b) {
+    private void onReactionsUpdate(long topic_id, TLGen_MessageReactions a, TLGen_MessageReactions b) {
         if (a == null || a.results == null || a != null && a.results != null && a.results.isEmpty() && b != null && b.results.isEmpty()) {
             return;
         }
@@ -6360,6 +6441,7 @@ public class MessagesStorage extends BaseController {
                 message.voiceTranscriptionFinal = saveFromMessage.voiceTranscriptionFinal;
                 message.voiceTranscriptionForce = saveFromMessage.voiceTranscriptionForce;
                 message.voiceTranscriptionId = saveFromMessage.voiceTranscriptionId;
+                message.voiceTranscriptionExpanded = saveFromMessage.voiceTranscriptionExpanded;
 
                 for (int i = 0; i < 2; i++) {
                     if (i == 0) {
@@ -6453,6 +6535,7 @@ public class MessagesStorage extends BaseController {
                 message.voiceTranscriptionFinal = saveFromMessage.voiceTranscriptionFinal;
                 message.voiceTranscriptionForce = saveFromMessage.voiceTranscriptionForce;
                 message.voiceTranscriptionId = saveFromMessage.voiceTranscriptionId;
+                message.voiceTranscriptionExpanded = saveFromMessage.voiceTranscriptionExpanded;
                 message.voiceTranscription = text;
                 message.voiceTranscriptionLocal = saveFromMessage.voiceTranscriptionLocal;
                 message.voiceTranscriptionWords = saveFromMessage.voiceTranscriptionWords;
@@ -6493,10 +6576,13 @@ public class MessagesStorage extends BaseController {
         });
     }
 
-    /** [DICTATION] Drops every voice message transcription made on this device; {@code done} (main thread) gets how many. */
+    /**
+     * [DICTATION] Drops every voice message transcription made on this device, and what was heard in videos (their
+     * languages, their live captions); {@code done} (main thread) gets how many transcriptions.
+     */
     public void deleteLocalVoiceTranscriptions(Utilities.Callback<Integer> done) {
         storageQueue.postRunnable(() -> {
-            int count = 0;
+            int count = 0, transcriptions = 0;
             SQLiteCursor cursor = null;
             SQLitePreparedStatement state = null;
             try {
@@ -6511,7 +6597,16 @@ public class MessagesStorage extends BaseController {
                         final TLRPC.Message message = new TLRPC.TL_message();
                         MessageCustomParamsHelper.readLocalParams(message, data);
                         data.reuse();
-                        if (!message.voiceTranscriptionLocal) continue;
+                        if (!message.voiceTranscriptionLocal && message.videoSpeechLanguage == null) continue;
+                        if (message.videoSpeechLanguage != null) { // a video's: what was heard in it
+                            message.videoSpeechLanguage = null;
+                            if (!message.voiceTranscriptionLocal) {
+                                ids.add(new long[] {cursor.intValue(0), cursor.longValue(1)});
+                                messages.add(message);
+                                continue;
+                            }
+                        }
+                        transcriptions++;
                         message.voiceTranscription = null;
                         message.voiceTranscriptionWords = null;
                         message.voiceTranscriptionLocal = false;
@@ -6541,8 +6636,10 @@ public class MessagesStorage extends BaseController {
                     }
                     state.dispose();
                     state = null;
-                    if (table.equals("messages_v2")) count = ids.size();
+                    if (table.equals("messages_v2")) count = transcriptions;
+                    transcriptions = 0;
                 }
+                database.executeFast("DELETE FROM video_captions").stepThis().dispose(); // and videos' live captions
             } catch (Exception e) {
                 checkSQLException(e);
             } finally {
@@ -6603,6 +6700,31 @@ public class MessagesStorage extends BaseController {
                 }
             }
         });
+    }
+
+    /**
+     * [DICTATION] On the storage queue: what was heard in a video message (its live captions' language) is this device's
+     * own, not the server's: the message written again from the server (a history load, an edit) keeps it.
+     */
+    private void keepVideoSpeechLanguage(TLRPC.Message message) {
+        if (message == null || message.videoSpeechLanguage != null || message.id <= 0 || !MessageObject.isVideoMessage(message)) return;
+        SQLiteCursor cursor = null;
+        try {
+            cursor = database.queryFinalized("SELECT custom_params FROM messages_v2 WHERE mid = ? AND uid = ?", message.id, MessageObject.getDialogId(message));
+            if (cursor.next()) {
+                final NativeByteBuffer data = cursor.byteBufferValue(0);
+                if (data != null) {
+                    final TLRPC.Message old = new TLRPC.TL_message();
+                    MessageCustomParamsHelper.readLocalParams(old, data);
+                    data.reuse();
+                    message.videoSpeechLanguage = old.videoSpeechLanguage;
+                }
+            }
+        } catch (Exception e) {
+            FileLog.e(e);
+        } finally {
+            if (cursor != null) cursor.dispose();
+        }
     }
 
     public TLRPC.Message getMessageWithCustomParamsOnlyInternal(int messageId, long dialogId) {
@@ -7003,9 +7125,9 @@ public class MessagesStorage extends BaseController {
             mentionChannels[a] = mentionGroups[a] = 0;
         }
 
-        ArrayList<TLRPC.User> users = new ArrayList<>();
-        ArrayList<TLRPC.User> encUsers = new ArrayList<>();
-        ArrayList<TLRPC.Chat> chats = new ArrayList<>();
+        ArrayList<TLGen_User> users = new ArrayList<>();
+        ArrayList<TLGen_User> encUsers = new ArrayList<>();
+        ArrayList<TLGen_Chat> chats = new ArrayList<>();
         ArrayList<Long> usersToLoad = new ArrayList<>();
         HashSet<Long> chatsToLoad = new HashSet<>();
         ArrayList<Integer> encryptedToLoad = new ArrayList<>();
@@ -7076,16 +7198,16 @@ public class MessagesStorage extends BaseController {
                 }
             }
         }
-        LongSparseArray<TLRPC.User> usersDict = new LongSparseArray<>();
-        LongSparseArray<TLRPC.Chat> chatsDict = new LongSparseArray<>();
-        LongSparseArray<TLRPC.User> encUsersDict = new LongSparseArray<>();
+        LongSparseArray<TLGen_User> usersDict = new LongSparseArray<>();
+        LongSparseArray<TLGen_Chat> chatsDict = new LongSparseArray<>();
+        LongSparseArray<TLGen_User> encUsersDict = new LongSparseArray<>();
         LongSparseArray<Integer> encryptedChatsByUsersCount = new LongSparseArray<>();
         LongSparseArray<Boolean> mutedDialogs = new LongSparseArray<>();
         LongSparseArray<Boolean> archivedDialogs = new LongSparseArray<>();
         if (!usersToLoad.isEmpty()) {
             getUsersInternal(usersToLoad, users);
             for (int a = 0, N = users.size(); a < N; a++) {
-                TLRPC.User user = users.get(a);
+                TLGen_User user = users.get(a);
                 boolean muted = getMessagesController().isDialogMuted(user.id, 0);
                 Integer folderId = dialogsByFolders.get(user.id);
                 int idx1 = folderId == null || folderId < 0 || folderId > 1 ? 0 : folderId;
@@ -7115,12 +7237,12 @@ public class MessagesStorage extends BaseController {
             if (!encUsersToLoad.isEmpty()) {
                 getUsersInternal(encUsersToLoad, encUsers);
                 for (int a = 0, N = encUsers.size(); a < N; a++) {
-                    TLRPC.User user = encUsers.get(a);
+                    TLGen_User user = encUsers.get(a);
                     encUsersDict.put(user.id, user);
                 }
                 for (int a = 0, N = encryptedChats.size(); a < N; a++) {
                     TLRPC.EncryptedChat encryptedChat = encryptedChats.get(a);
-                    TLRPC.User user = encUsersDict.get(encryptedChat.user_id);
+                    TLGen_User user = encUsersDict.get(encryptedChat.user_id);
                     if (user == null) {
                         continue;
                     }
@@ -7148,12 +7270,12 @@ public class MessagesStorage extends BaseController {
         if (!chatsToLoad.isEmpty()) {
             getChatsInternal(TextUtils.join(",", chatsToLoad), chats);
             for (int a = 0, N = chats.size(); a < N; a++) {
-                TLRPC.Chat chat = chats.get(a);
+                TLGen_Chat chat = chats.get(a);
                 if (!chatsToLoad.contains(chat.id)) {
                     continue;
                 }
 
-                if (chat.migrated_to instanceof TLRPC.TL_inputChannel || ChatObject.isNotInChat(chat) || ChatObject.isCommunity(chat)) {
+                if (chat.migrated_to instanceof TLGen_InputChannel_inputChannel || ChatObject.isNotInChat(chat) || ChatObject.isCommunity(chat)) {
                     continue;
                 }
                 boolean muted = getMessagesController().isDialogMuted(-chat.id, 0, chat);
@@ -7328,8 +7450,8 @@ public class MessagesStorage extends BaseController {
                         long did = filter.alwaysShow.get(b);
                         if (DialogObject.isUserDialog(did)) {
                             for (int i = 0; i < 2; i++) {
-                                LongSparseArray<TLRPC.User> dict = i == 0 ? usersDict : encUsersDict;
-                                TLRPC.User user = dict.get(did);
+                                LongSparseArray<TLGen_User> dict = i == 0 ? usersDict : encUsersDict;
+                                TLGen_User user = dict.get(did);
                                 if (user != null) {
                                     int count;
                                     if (i == 0) {
@@ -7358,7 +7480,7 @@ public class MessagesStorage extends BaseController {
                                 }
                             }
                         } else {
-                            TLRPC.Chat chat = chatsDict.get(-did);
+                            TLGen_Chat chat = chatsDict.get(-did);
                             if (chat != null) {
                                 int flag;
                                 if (ChatObject.isChannel(chat) && !chat.megagroup) {
@@ -7383,8 +7505,8 @@ public class MessagesStorage extends BaseController {
                         }
                         if (DialogObject.isUserDialog(did)) {
                             for (int i = 0; i < 2; i++) {
-                                LongSparseArray<TLRPC.User> dict = i == 0 ? usersDict : encUsersDict;
-                                TLRPC.User user = dict.get(did);
+                                LongSparseArray<TLGen_User> dict = i == 0 ? usersDict : encUsersDict;
+                                TLGen_User user = dict.get(did);
                                 if (user != null) {
                                     int count;
                                     if (i == 0) {
@@ -7412,7 +7534,7 @@ public class MessagesStorage extends BaseController {
                                 }
                             }
                         } else {
-                            TLRPC.Chat chat = chatsDict.get(-did);
+                            TLGen_Chat chat = chatsDict.get(-did);
                             if (chat != null) {
                                 int flag;
                                 if (ChatObject.isChannel(chat) && !chat.megagroup) {
@@ -7527,7 +7649,7 @@ public class MessagesStorage extends BaseController {
                         if ((flags & MessagesController.DIALOG_FILTER_FLAG_EXCLUDE_MUTED) != 0 && dialogsToUpdateMentions != null) {
                             for (int b = 0, N2 = dialogsToUpdateMentions.size(); b < N2; b++) {
                                 long did = dialogsToUpdateMentions.keyAt(b);
-                                TLRPC.Chat chat = chatsDict.get(-did);
+                                TLGen_Chat chat = chatsDict.get(-did);
                                 if (ChatObject.isChannel(chat) && !chat.megagroup) {
                                     if ((flags & MessagesController.DIALOG_FILTER_FLAG_CHANNELS) == 0) {
                                         continue;
@@ -7548,7 +7670,7 @@ public class MessagesStorage extends BaseController {
                                 continue;
                             }
                             if (DialogObject.isUserDialog(did)) {
-                                TLRPC.User user = usersDict.get(did);
+                                TLGen_User user = usersDict.get(did);
                                 if (user != null) {
                                     if ((flags & MessagesController.DIALOG_FILTER_FLAG_EXCLUDE_MUTED) != 0 && mutedDialogs.indexOfKey(user.id) >= 0) {
                                         unreadCount++;
@@ -7590,7 +7712,7 @@ public class MessagesStorage extends BaseController {
                                     }
                                 }
                             } else {
-                                TLRPC.Chat chat = chatsDict.get(-did);
+                                TLGen_Chat chat = chatsDict.get(-did);
                                 if (chat != null) {
                                     if ((flags & MessagesController.DIALOG_FILTER_FLAG_EXCLUDE_MUTED) != 0 && mutedDialogs.indexOfKey(-chat.id) >= 0) {
                                         unreadCount++;
@@ -7612,7 +7734,7 @@ public class MessagesStorage extends BaseController {
                     for (int b = 0, N2 = filter.neverShow.size(); b < N2; b++) {
                         long did = filter.neverShow.get(b);
                         if (DialogObject.isUserDialog(did)) {
-                            TLRPC.User user = usersDict.get(did);
+                            TLGen_User user = usersDict.get(did);
                             if (user != null) {
                                 unreadCount--;
                             }
@@ -7621,7 +7743,7 @@ public class MessagesStorage extends BaseController {
                                 unreadCount -= encryptedChatsByUsersCount.get(did, 0);
                             }
                         } else {
-                            TLRPC.Chat chat = chatsDict.get(-did);
+                            TLGen_Chat chat = chatsDict.get(-did);
                             if (chat != null) {
                                 unreadCount--;
                             }
@@ -7650,9 +7772,9 @@ public class MessagesStorage extends BaseController {
         });
     }
 
-    private boolean isUserCollapsedInCommunity(LongSparseArray<TLRPC.Chat> chatsDict, TLRPC.User user) {
+    private boolean isUserCollapsedInCommunity(LongSparseArray<TLGen_Chat> chatsDict, TLGen_User user) {
         if (user.linked_community_id != 0) {
-            TLRPC.Chat community = chatsDict.get(user.linked_community_id);
+            TLGen_Chat community = chatsDict.get(user.linked_community_id);
             if (community == null) {
                 community = getChat(user.linked_community_id);
                 chatsDict.put(user.linked_community_id, community);
@@ -7662,9 +7784,9 @@ public class MessagesStorage extends BaseController {
         return false;
     }
 
-    private boolean isChatCollapsedInCommunity(LongSparseArray<TLRPC.Chat> chatsDict, TLRPC.Chat chat) {
+    private boolean isChatCollapsedInCommunity(LongSparseArray<TLGen_Chat> chatsDict, TLGen_Chat chat) {
         if (chat.linked_community_id != 0) {
-            TLRPC.Chat community = chatsDict.get(chat.linked_community_id);
+            TLGen_Chat community = chatsDict.get(chat.linked_community_id);
             if (community == null) {
                 community = getChat(chat.linked_community_id);
                 chatsDict.put(chat.linked_community_id, community);
@@ -7911,7 +8033,7 @@ public class MessagesStorage extends BaseController {
         }
     }
 
-    public void updateChatParticipants(TLRPC.ChatParticipants participants) {
+    public void updateChatParticipants(TLGen_ChatParticipants participants) {
         if (participants == null) {
             return;
         }
@@ -7919,12 +8041,12 @@ public class MessagesStorage extends BaseController {
             SQLiteCursor cursor = null;
             try {
                 cursor = database.queryFinalized("SELECT info, pinned, online, inviter FROM chat_settings_v2 WHERE uid = " + participants.chat_id);
-                TLRPC.ChatFull info = null;
-                ArrayList<TLRPC.User> loadedUsers = new ArrayList<>();
+                TLGen_ChatFull info = null;
+                ArrayList<TLGen_User> loadedUsers = new ArrayList<>();
                 if (cursor.next()) {
                     NativeByteBuffer data = cursor.byteBufferValue(0);
                     if (data != null) {
-                        info = TLRPC.ChatFull.TLdeserialize(data, data.readInt32(false), false);
+                        info = TLGen_ChatFull.TLdeserialize(data, data.readInt32(false), false);
                         data.reuse();
                         info.pinned_msg_id = cursor.intValue(1);
                         info.online_count = cursor.intValue(2);
@@ -7933,9 +8055,9 @@ public class MessagesStorage extends BaseController {
                 }
                 cursor.dispose();
                 cursor = null;
-                if (info instanceof TLRPC.TL_chatFull) {
+                if (info instanceof TLGen_ChatFull_chatFull) {
                     info.participants = participants;
-                    TLRPC.ChatFull finalInfo = info;
+                    TLGen_ChatFull finalInfo = info;
                     AndroidUtilities.runOnUIThread(() -> getNotificationCenter().postNotificationName(NotificationCenter.chatInfoDidLoad, finalInfo, 0, false, false));
 
                     SQLitePreparedStatement state = database.executeFast("REPLACE INTO chat_settings_v2 VALUES(?, ?, ?, ?, ?, ?, ?)");
@@ -8074,10 +8196,10 @@ public class MessagesStorage extends BaseController {
             SQLitePreparedStatement state = null;
             try {
                 int currentDate = getConnectionsManager().getCurrentTime();
-                if (result instanceof TLRPC.TL_messages_botCallbackAnswer) {
-                    currentDate += ((TLRPC.TL_messages_botCallbackAnswer) result).cache_time;
-                } else if (result instanceof TLRPC.TL_messages_botResults) {
-                    currentDate += ((TLRPC.TL_messages_botResults) result).cache_time;
+                if (result instanceof TLGen_messages_BotCallbackAnswer) {
+                    currentDate += ((TLGen_messages_BotCallbackAnswer) result).cache_time;
+                } else if (result instanceof TLGen_messages_BotResults_botResults) {
+                    currentDate += ((TLGen_messages_BotResults) result).cache_time;
                 }
                 state = database.executeFast("REPLACE INTO botcache VALUES(?, ?, ?)");
                 NativeByteBuffer data = new NativeByteBuffer(result.getObjectSize());
@@ -8115,10 +8237,10 @@ public class MessagesStorage extends BaseController {
                         NativeByteBuffer data = cursor.byteBufferValue(0);
                         if (data != null) {
                             int constructor = data.readInt32(false);
-                            if (constructor == TLRPC.TL_messages_botCallbackAnswer.constructor) {
-                                result = TLRPC.TL_messages_botCallbackAnswer.TLdeserialize(data, constructor, false);
+                            if (constructor == TLGen_messages_BotCallbackAnswer.constructor) {
+                                result = TLGen_messages_BotCallbackAnswer.TLdeserialize(data, constructor, false);
                             } else {
-                                result = TLRPC.messages_BotResults.TLdeserialize(data, constructor, false);
+                                result = TLGen_messages_BotResults.TLdeserialize(data, constructor, false);
                             }
                             data.reuse();
                         }
@@ -8139,15 +8261,15 @@ public class MessagesStorage extends BaseController {
         });
     }
 
-    public ArrayList<TLRPC.UserFull> loadUserInfos(HashSet<Long> uids) {
-        ArrayList<TLRPC.UserFull> arrayList = new ArrayList<>();
+    public ArrayList<TLGen_UserFull> loadUserInfos(HashSet<Long> uids) {
+        ArrayList<TLGen_UserFull> arrayList = new ArrayList<>();
         try {
             String ids = TextUtils.join(",", uids);
             SQLiteCursor cursor = database.queryFinalized("SELECT info, pinned FROM user_settings WHERE uid IN(" + ids + ")");
             while (cursor.next()) {
                 NativeByteBuffer data = cursor.byteBufferValue(0);
                 if (data != null) {
-                    TLRPC.UserFull info = TLRPC.UserFull.TLdeserialize(data, data.readInt32(false), false);
+                    TLGen_UserFull info = TLGen_UserFull.TLdeserialize(data, data.readInt32(false), false);
                     info.pinned_msg_id = cursor.intValue(1);
                     arrayList.add(info);
                     data.reuse();
@@ -8162,7 +8284,7 @@ public class MessagesStorage extends BaseController {
         return arrayList;
     }
 
-    public void loadUserInfo(TLRPC.User user, boolean force, int classGuid, int fromMessageId) {
+    public void loadUserInfo(TLGen_User user, boolean force, int classGuid, int fromMessageId) {
         if (user == null) {
             return;
         }
@@ -8172,14 +8294,14 @@ public class MessagesStorage extends BaseController {
             int totalPinnedCount = 0;
             boolean pinnedEndReached = false;
 
-            TLRPC.UserFull info = null;
+            TLGen_UserFull info = null;
             SQLiteCursor cursor = null;
             try {
                 cursor = database.queryFinalized("SELECT info, pinned FROM user_settings WHERE uid = " + user.id);
                 if (cursor.next()) {
                     NativeByteBuffer data = cursor.byteBufferValue(0);
                     if (data != null) {
-                        info = TLRPC.UserFull.TLdeserialize(data, data.readInt32(false), false);
+                        info = TLGen_UserFull.TLdeserialize(data, data.readInt32(false), false);
                         info.pinned_msg_id = cursor.intValue(1);
                         data.reuse();
                     }
@@ -8225,7 +8347,7 @@ public class MessagesStorage extends BaseController {
                     chatsToLoad.add(info.personal_channel_id);
                 }
                 if (!chatsToLoad.isEmpty()) {
-                    ArrayList<TLRPC.Chat> chats = new ArrayList<>();
+                    ArrayList<TLGen_Chat> chats = new ArrayList<>();
                     getChatsInternal(TextUtils.join(",", chatsToLoad), chats);
                     AndroidUtilities.runOnUIThread(() -> {
                         getMessagesController().putChats(chats, true);
@@ -8241,7 +8363,7 @@ public class MessagesStorage extends BaseController {
                     }
                 }
                 if (!usersToLoad.isEmpty()) {
-                    ArrayList<TLRPC.User> users = new ArrayList<>();
+                    ArrayList<TLGen_User> users = new ArrayList<>();
                     getUsersInternal(usersToLoad, users);
                     if (!users.isEmpty()) {
                         AndroidUtilities.runOnUIThread(() -> {
@@ -8260,7 +8382,7 @@ public class MessagesStorage extends BaseController {
         });
     }
 
-    public void updateUserInfo(TLRPC.UserFull info, boolean ifExist) {
+    public void updateUserInfo(TLGen_UserFull info, boolean ifExist) {
         storageQueue.postRunnable(() -> {
             long id = info.user != null ? info.user.id : info.id;
             SQLiteCursor cursor = null;
@@ -8315,17 +8437,17 @@ public class MessagesStorage extends BaseController {
         });
     }
 
-    public void updateUserInfoContactBlocked(long userId, TL_account.RequirementToContact value) {
+    public void updateUserInfoContactBlocked(long userId, TLGen_RequirementToContact value) {
         storageQueue.postRunnable(() -> {
             SQLiteCursor cursor = null;
             SQLitePreparedStatement state = null;
             try {
-                TLRPC.UserFull userFull = null;
+                TLGen_UserFull userFull = null;
                 cursor = database.queryFinalized("SELECT uid, info, pinned FROM user_settings WHERE uid = " + userId);
                 boolean exist = cursor.next();
                 if (exist) {
                     NativeByteBuffer data = cursor.byteBufferValue(1);
-                    userFull = TLRPC.UserFull.TLdeserialize(data, data.readInt32(true), true);
+                    userFull = TLGen_UserFull.TLdeserialize(data, data.readInt32(true), true);
                     if (userFull != null) {
                         userFull.pinned_msg_id = cursor.intValue(2);
                     }
@@ -8403,7 +8525,7 @@ public class MessagesStorage extends BaseController {
         });
     }
 
-    public void updateChatInfo(TLRPC.ChatFull info, boolean ifExist) {
+    public void updateChatInfo(TLGen_ChatFull info, boolean ifExist) {
         storageQueue.postRunnable(() -> {
             SQLiteCursor cursor = null;
             SQLitePreparedStatement state = null;
@@ -8446,7 +8568,7 @@ public class MessagesStorage extends BaseController {
                 state = null;
                 data.reuse();
 
-                if (info instanceof TLRPC.TL_channelFull) {
+                if (info instanceof TLGen_ChatFull_channelFull) {
                     cursor = database.queryFinalized("SELECT inbox_max, outbox_max FROM dialogs WHERE did = " + (-info.id));
                     if (cursor.next()) {
                         int inbox_max = cursor.intValue(0);
@@ -8674,12 +8796,12 @@ public class MessagesStorage extends BaseController {
             SQLiteCursor cursor = null;
             try {
                 cursor = database.queryFinalized("SELECT info, pinned, online, inviter FROM chat_settings_v2 WHERE uid = " + chatId);
-                TLRPC.ChatFull info = null;
-                ArrayList<TLRPC.User> loadedUsers = new ArrayList<>();
+                TLGen_ChatFull info = null;
+                ArrayList<TLGen_User> loadedUsers = new ArrayList<>();
                 if (cursor.next()) {
                     NativeByteBuffer data = cursor.byteBufferValue(0);
                     if (data != null) {
-                        info = TLRPC.ChatFull.TLdeserialize(data, data.readInt32(false), false);
+                        info = TLGen_ChatFull.TLdeserialize(data, data.readInt32(false), false);
                         data.reuse();
                         info.pinned_msg_id = cursor.intValue(1);
                         info.online_count = cursor.intValue(2);
@@ -8688,7 +8810,7 @@ public class MessagesStorage extends BaseController {
                 }
                 cursor.dispose();
                 cursor = null;
-                if (info instanceof TLRPC.TL_chatFull) {
+                if (info instanceof TLGen_ChatFull_chatFull) {
                     if (what == 1) {
                         for (int a = 0; a < info.participants.participants.size(); a++) {
                             TLRPC.ChatParticipant participant = info.participants.participants.get(a);
@@ -8728,7 +8850,7 @@ public class MessagesStorage extends BaseController {
                     }
                     info.participants.version = version;
 
-                    TLRPC.ChatFull finalInfo = info;
+                    TLGen_ChatFull finalInfo = info;
                     AndroidUtilities.runOnUIThread(() -> getNotificationCenter().postNotificationName(NotificationCenter.chatInfoDidLoad, finalInfo, 0, false, false));
 
                     SQLitePreparedStatement state = database.executeFast("REPLACE INTO chat_settings_v2 VALUES(?, ?, ?, ?, ?, ?, ?)");
@@ -8762,18 +8884,18 @@ public class MessagesStorage extends BaseController {
             SQLiteCursor cursor = null;
             try {
                 cursor = database.queryFinalized("SELECT info FROM chat_settings_v2 WHERE uid = " + chatId);
-                TLRPC.ChatFull info = null;
-                ArrayList<TLRPC.User> loadedUsers = new ArrayList<>();
+                TLGen_ChatFull info = null;
+                ArrayList<TLGen_User> loadedUsers = new ArrayList<>();
                 if (cursor.next()) {
                     NativeByteBuffer data = cursor.byteBufferValue(0);
                     if (data != null) {
-                        info = TLRPC.ChatFull.TLdeserialize(data, data.readInt32(false), false);
+                        info = TLGen_ChatFull.TLdeserialize(data, data.readInt32(false), false);
                         data.reuse();
                     }
                 }
                 cursor.dispose();
                 cursor = null;
-                result[0] = info instanceof TLRPC.TL_channelFull && info.migrated_from_chat_id != 0;
+                result[0] = info instanceof TLGen_ChatFull_channelFull && info.migrated_from_chat_id != 0;
                 countDownLatch.countDown();
             } catch (Exception e) {
                 checkSQLException(e);
@@ -8870,7 +8992,7 @@ public class MessagesStorage extends BaseController {
                     if (data != null) {
                         TLRPC.Message message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
                         data.reuse();
-                        if (message.action instanceof TLRPC.TL_messageActionChatAddUser && message.action.users.contains(selfId)) {
+                        if (message.action instanceof TLGen_MessageAction_messageActionChatAddUser && message.action.users.contains(selfId)) {
                             result[0] = true;
                             break;
                         }
@@ -8902,15 +9024,15 @@ public class MessagesStorage extends BaseController {
         try {
             cursor = database.queryFinalized("SELECT uid, info, participants_count FROM chat_settings_v2 WHERE participants_count > 1");
             while (cursor.next()) {
-                TLRPC.ChatFull info = null;
+                TLGen_ChatFull info = null;
                 long id = cursor.longValue(0);
                 NativeByteBuffer data = cursor.byteBufferValue(1);
                 int participants_count = cursor.intValue(2);
                 if (data != null) {
-                    info = TLRPC.ChatFull.TLdeserialize(data, data.readInt32(false), false);
+                    info = TLGen_ChatFull.TLdeserialize(data, data.readInt32(false), false);
                     data.reuse();
-                    // legacy groups already contain participants_count in TLRPC.Chat and not need to load chatfull
-                    if (info instanceof TLRPC.TL_channelFull) {
+                    // legacy groups already contain participants_count in TLGen_Chat and not need to load chatfull
+                    if (info instanceof TLGen_ChatFull_channelFull) {
                         result.put(id, participants_count);
                     }
                 }
@@ -8927,10 +9049,10 @@ public class MessagesStorage extends BaseController {
         return result;
     }
 
-    private TLRPC.ChatFull loadChatInfoInternal(long chatId, boolean isChannel, boolean force, boolean byChannelUsers, int fromMessageId) {
-        TLRPC.ChatFull info = null;
-        ArrayList<TLRPC.User> loadedUsers = new ArrayList<>();
-        ArrayList<TLRPC.Chat> loadedChats = new ArrayList<>();
+    private TLGen_ChatFull loadChatInfoInternal(long chatId, boolean isChannel, boolean force, boolean byChannelUsers, int fromMessageId) {
+        TLGen_ChatFull info = null;
+        ArrayList<TLGen_User> loadedUsers = new ArrayList<>();
+        ArrayList<TLGen_Chat> loadedChats = new ArrayList<>();
 
         HashMap<Integer, MessageObject> pinnedMessagesMap = new HashMap<>();
         ArrayList<Integer> pinnedMessages = new ArrayList<>();
@@ -8943,7 +9065,7 @@ public class MessagesStorage extends BaseController {
             if (cursor.next()) {
                 NativeByteBuffer data = cursor.byteBufferValue(0);
                 if (data != null) {
-                    info = TLRPC.ChatFull.TLdeserialize(data, data.readInt32(false), false);
+                    info = TLGen_ChatFull.TLdeserialize(data, data.readInt32(false), false);
                     data.reuse();
                     info.pinned_msg_id = cursor.intValue(1);
                     info.online_count = cursor.intValue(2);
@@ -8956,10 +9078,10 @@ public class MessagesStorage extends BaseController {
 
             ArrayList<Long> usersToLoad = new ArrayList<>();
             ArrayList<Long> chatsToLoad = new ArrayList<>();
-            if (info instanceof TLRPC.TL_communityFull) {
+            if (info instanceof TLGen_ChatFull_communityFull) {
                 if (info.linked_peers != null) {
                     for (int a = 0, N = info.linked_peers.size(); a < N; a++) {
-                        final TL_communities.CommunityPeer c = info.linked_peers.get(a);
+                        final TLGen_CommunityPeer c = info.linked_peers.get(a);
                         final long peerId = DialogObject.getPeerDialogId(c.peer);
                         if (peerId > 0) {
                             usersToLoad.add(peerId);
@@ -8968,21 +9090,21 @@ public class MessagesStorage extends BaseController {
                         }
                     }
                 }
-            } else if (info instanceof TLRPC.TL_chatFull) {
+            } else if (info instanceof TLGen_ChatFull_chatFull) {
                 for (int a = 0; a < info.participants.participants.size(); a++) {
                     TLRPC.ChatParticipant c = info.participants.participants.get(a);
                     usersToLoad.add(c.user_id);
                 }
-            } else if (info instanceof TLRPC.TL_channelFull) {
+            } else if (info instanceof TLGen_ChatFull_channelFull) {
                 cursor = database.queryFinalized("SELECT us.data, us.status, cu.data, cu.date FROM channel_users_v2 as cu LEFT JOIN users as us ON us.uid = cu.uid WHERE cu.did = " + (-chatId) + " ORDER BY cu.date DESC");
-                info.participants = new TLRPC.TL_chatParticipants();
+                info.participants = new TLGen_ChatParticipants_chatParticipants();
                 while (cursor.next()) {
                     try {
-                        TLRPC.User user = null;
+                        TLGen_User user = null;
                         TLRPC.ChannelParticipant participant = null;
                         NativeByteBuffer data = cursor.byteBufferValue(0);
                         if (data != null) {
-                            user = TLRPC.User.TLdeserialize(data, data.readInt32(false), false);
+                            user = TLGen_User.TLdeserialize(data, data.readInt32(false), false);
                             data.reuse();
                         }
                         data = cursor.byteBufferValue(2);
@@ -9013,7 +9135,7 @@ public class MessagesStorage extends BaseController {
                 cursor.dispose();
                 cursor = null;
                 for (int a = 0; a < info.bot_info.size(); a++) {
-                    TL_bots.BotInfo botInfo = info.bot_info.get(a);
+                    TLGen_BotInfo botInfo = info.bot_info.get(a);
                     usersToLoad.add(botInfo.user_id);
                 }
             }
@@ -9071,12 +9193,12 @@ public class MessagesStorage extends BaseController {
         return info;
     }
 
-    public TLRPC.ChatFull loadChatInfo(long chatId, boolean isChannel, CountDownLatch countDownLatch, boolean force, boolean byChannelUsers) {
+    public TLGen_ChatFull loadChatInfo(long chatId, boolean isChannel, CountDownLatch countDownLatch, boolean force, boolean byChannelUsers) {
         return loadChatInfo(chatId, isChannel, countDownLatch, force, byChannelUsers, 0);
     }
 
-    public TLRPC.ChatFull loadChatInfo(long chatId, boolean isChannel, CountDownLatch countDownLatch, boolean force, boolean byChannelUsers, int fromMessageId) {
-        TLRPC.ChatFull[] result = new TLRPC.ChatFull[1];
+    public TLGen_ChatFull loadChatInfo(long chatId, boolean isChannel, CountDownLatch countDownLatch, boolean force, boolean byChannelUsers, int fromMessageId) {
+        TLGen_ChatFull[] result = new TLGen_ChatFull[1];
         storageQueue.postRunnable(() -> {
             result[0] = loadChatInfoInternal(chatId, isChannel, force, byChannelUsers, fromMessageId);
             if (countDownLatch != null) {
@@ -9093,7 +9215,7 @@ public class MessagesStorage extends BaseController {
         return result[0];
     }
 
-    public TLRPC.ChatFull loadChatInfoInQueue(long chatId, boolean isChannel, boolean force, boolean byChannelUsers, int fromMessageId) {
+    public TLGen_ChatFull loadChatInfoInQueue(long chatId, boolean isChannel, boolean force, boolean byChannelUsers, int fromMessageId) {
         return loadChatInfoInternal(chatId, isChannel, force, byChannelUsers, fromMessageId);
     }
 
@@ -9235,11 +9357,11 @@ public class MessagesStorage extends BaseController {
         }
     }
 
-    public void putContacts(ArrayList<TLRPC.TL_contact> contacts, boolean deleteAll) {
+    public void putContacts(ArrayList<TLGen_Contact> contacts, boolean deleteAll) {
         if (contacts.isEmpty() && !deleteAll) {
             return;
         }
-        ArrayList<TLRPC.TL_contact> contactsCopy = new ArrayList<>(contacts);
+        ArrayList<TLGen_Contact> contactsCopy = new ArrayList<>(contacts);
         storageQueue.postRunnable(() -> {
             SQLitePreparedStatement state = null;
             try {
@@ -9249,7 +9371,7 @@ public class MessagesStorage extends BaseController {
                 database.beginTransaction();
                 state = database.executeFast("REPLACE INTO contacts VALUES(?, ?)");
                 for (int a = 0; a < contactsCopy.size(); a++) {
-                    TLRPC.TL_contact contact = contactsCopy.get(a);
+                    TLGen_Contact contact = contactsCopy.get(a);
                     state.requery();
                     state.bindLong(1, contact.user_id);
                     state.bindInteger(2, contact.mutual ? 1 : 0);
@@ -9516,15 +9638,15 @@ public class MessagesStorage extends BaseController {
 
     public void getContacts() {
         storageQueue.postRunnable(() -> {
-            ArrayList<TLRPC.TL_contact> contacts = new ArrayList<>();
-            ArrayList<TLRPC.User> users = new ArrayList<>();
+            ArrayList<TLGen_Contact> contacts = new ArrayList<>();
+            ArrayList<TLGen_User> users = new ArrayList<>();
             SQLiteCursor cursor = null;
             try {
                 cursor = database.queryFinalized("SELECT * FROM contacts WHERE 1");
                 ArrayList<Long> uids = new ArrayList<>();
                 while (cursor.next()) {
                     long userId = cursor.intValue(0);
-                    TLRPC.TL_contact contact = new TLRPC.TL_contact();
+                    TLGen_Contact contact = new TLGen_Contact();
                     contact.user_id = userId;
                     contact.mutual = cursor.intValue(1) == 1;
                     contacts.add(contact);
@@ -9557,8 +9679,8 @@ public class MessagesStorage extends BaseController {
                 SparseArray<TLRPC.Message> messageHashMap = new SparseArray<>();
                 ArrayList<TLRPC.Message> messages = new ArrayList<>();
                 ArrayList<TLRPC.Message> scheduledMessages = new ArrayList<>();
-                ArrayList<TLRPC.User> users = new ArrayList<>();
-                ArrayList<TLRPC.Chat> chats = new ArrayList<>();
+                ArrayList<TLGen_User> users = new ArrayList<>();
+                ArrayList<TLGen_Chat> chats = new ArrayList<>();
                 ArrayList<TLRPC.EncryptedChat> encryptedChats = new ArrayList<>();
 
                 ArrayList<Long> usersToLoad = new ArrayList<>();
@@ -9691,7 +9813,7 @@ public class MessagesStorage extends BaseController {
                                 database.executeFast("DELETE FROM quick_replies_messages WHERE mid = " + message.id + " AND topic_id = " + topic_id).stepThis().dispose();
                                 continue;
                             }
-                            TLRPC.TL_inputQuickReplyShortcut shortcut = new TLRPC.TL_inputQuickReplyShortcut();
+                            TLGen_InputQuickReplyShortcut_inputQuickReplyShortcut shortcut = new TLGen_InputQuickReplyShortcut_inputQuickReplyShortcut();
                             shortcut.shortcut = topicName;
                             message.quick_reply_shortcut = shortcut;
                             message.quick_reply_shortcut_id = topic_id;
@@ -9866,7 +9988,7 @@ public class MessagesStorage extends BaseController {
     }
 
     public Runnable getMessagesInternal(long dialogId, long mergeDialogId, int count, int max_id, int offset_date, int minDate, int classGuid, int load_type, int mode, long threadMessageId, int loadIndex, boolean processMessages, boolean isTopic, Timer loaderLogger) {
-        TLRPC.TL_messages_messages res = new TLRPC.TL_messages_messages();
+        TLGen_messages_Messages_messages res = new TLGen_messages_Messages_messages();
         long currentUserId = getUserConfig().clientUserId;
         int count_unread = 0;
         int mentions_unread = 0;
@@ -10349,6 +10471,18 @@ public class MessagesStorage extends BaseController {
                         if (containMessage) {
                             int holeMessageMaxId = 0;
                             int holeMessageMinId = 1;
+                            // unsent messages have negative ids, so they always get into the older half: don't let them displace the history
+                            int olderCount = count_query / 2;
+                            if (threadMessageId != 0) {
+                                cursor = database.queryFinalized(String.format(Locale.US, "SELECT COUNT(*) FROM messages_topics WHERE uid = %d AND topic_id = %d AND mid < 0", dialogId, threadMessageId));
+                            } else {
+                                cursor = database.queryFinalized(String.format(Locale.US, "SELECT COUNT(*) FROM messages_v2 WHERE uid = %d AND mid < 0", dialogId));
+                            }
+                            if (cursor.next()) {
+                                olderCount += cursor.intValue(0);
+                            }
+                            cursor.dispose();
+                            cursor = null;
                             if (threadMessageId != 0) {
                                 cursor = database.queryFinalized(String.format(Locale.US, "SELECT start FROM messages_holes_topics WHERE uid = %d AND topic_id = %d AND start >= %d ORDER BY start ASC LIMIT 1", dialogId, threadMessageId, max_id_query));
                             } else {
@@ -10375,18 +10509,18 @@ public class MessagesStorage extends BaseController {
                                 }
                                 if (threadMessageId != 0) {
                                     cursor = database.queryFinalized(String.format(Locale.US, "SELECT * FROM (" + messageSelect + " WHERE m.uid = %d AND m.topic_id = %d AND m.mid <= %d AND (m.mid >= %d OR m.mid < 0) ORDER BY m.date DESC, m.mid DESC LIMIT %d) UNION " +
-                                            "SELECT * FROM (" + messageSelect + " WHERE m.uid = %d AND m.topic_id = %d AND m.mid > %d AND (m.mid <= %d OR m.mid < 0) ORDER BY m.date ASC, m.mid ASC LIMIT %d)", dialogId, threadMessageId, messageMaxId, holeMessageMinId, count_query / 2, dialogId, threadMessageId, messageMaxId, holeMessageMaxId, count_query / 2));
+                                            "SELECT * FROM (" + messageSelect + " WHERE m.uid = %d AND m.topic_id = %d AND m.mid > %d AND (m.mid <= %d OR m.mid < 0) ORDER BY m.date ASC, m.mid ASC LIMIT %d)", dialogId, threadMessageId, messageMaxId, holeMessageMinId, olderCount, dialogId, threadMessageId, messageMaxId, holeMessageMaxId, count_query / 2));
                                 } else {
                                     cursor = database.queryFinalized(String.format(Locale.US, "SELECT * FROM (" + messageSelect + " WHERE m.uid = %d AND m.mid <= %d AND (m.mid >= %d OR m.mid < 0) ORDER BY m.date DESC, m.mid DESC LIMIT %d) UNION " +
-                                            "SELECT * FROM (" + messageSelect + " WHERE m.uid = %d AND m.mid > %d AND (m.mid <= %d OR m.mid < 0) ORDER BY m.date ASC, m.mid ASC LIMIT %d)", dialogId, messageMaxId, holeMessageMinId, count_query / 2, dialogId, messageMaxId, holeMessageMaxId, count_query / 2));
+                                            "SELECT * FROM (" + messageSelect + " WHERE m.uid = %d AND m.mid > %d AND (m.mid <= %d OR m.mid < 0) ORDER BY m.date ASC, m.mid ASC LIMIT %d)", dialogId, messageMaxId, holeMessageMinId, olderCount, dialogId, messageMaxId, holeMessageMaxId, count_query / 2));
                                 }
                             } else {
                                 if (threadMessageId != 0) {
                                     cursor = database.queryFinalized(String.format(Locale.US, "SELECT * FROM (" + messageSelect + " WHERE m.uid = %d AND m.topic_id = %d AND m.mid <= %d ORDER BY m.date DESC, m.mid DESC LIMIT %d) UNION " +
-                                            "SELECT * FROM (" + messageSelect + " WHERE m.uid = %d AND m.topic_id = %d AND m.mid > %d ORDER BY m.date ASC, m.mid ASC LIMIT %d)", dialogId, threadMessageId, messageMaxId, count_query / 2, dialogId, threadMessageId, messageMaxId, count_query / 2));
+                                            "SELECT * FROM (" + messageSelect + " WHERE m.uid = %d AND m.topic_id = %d AND m.mid > %d ORDER BY m.date ASC, m.mid ASC LIMIT %d)", dialogId, threadMessageId, messageMaxId, olderCount, dialogId, threadMessageId, messageMaxId, count_query / 2));
                                 } else {
                                     cursor = database.queryFinalized(String.format(Locale.US, "SELECT * FROM (" + messageSelect + " WHERE m.uid = %d AND m.mid <= %d ORDER BY m.date DESC, m.mid DESC LIMIT %d) UNION " +
-                                            "SELECT * FROM (" + messageSelect + " WHERE m.uid = %d AND m.mid > %d ORDER BY m.date ASC, m.mid ASC LIMIT %d)", dialogId, messageMaxId, count_query / 2, dialogId, messageMaxId, count_query / 2));
+                                            "SELECT * FROM (" + messageSelect + " WHERE m.uid = %d AND m.mid > %d ORDER BY m.date ASC, m.mid ASC LIMIT %d)", dialogId, messageMaxId, olderCount, dialogId, messageMaxId, count_query / 2));
                                 }
                             }
                         } else {
@@ -10646,7 +10780,7 @@ public class MessagesStorage extends BaseController {
                         }
                         NativeByteBuffer repliesData = cursor.byteBufferValue(12);
                         if (repliesData != null) {
-                            TLRPC.MessageReplies replies = TLRPC.MessageReplies.TLdeserialize(repliesData, repliesData.readInt32(false), false);
+                            TLGen_MessageReplies replies = TLGen_MessageReplies.TLdeserialize(repliesData, repliesData.readInt32(false), false);
                             if (replies != null) {
                                 message.replies = replies;
                             }
@@ -10734,13 +10868,13 @@ public class MessagesStorage extends BaseController {
                 }
 
                 if (withEphemeralMessages && dialogId < 0) {
-                    ArrayList<TL_ephemeral.EphemeralMessage> ephemeralMessages = getEphemeralMessagesInternal(dialogId, threadMessageId);
+                    ArrayList<TLGen_EphemeralMessage> ephemeralMessages = getEphemeralMessagesInternal(dialogId, threadMessageId);
                     if (ephemeralMessages != null && !ephemeralMessages.isEmpty()) {
                         final SparseArray<Object> containedMessages = new SparseArray<>(res.messages.size());
                         for (TLRPC.Message message : res.messages) {
                             containedMessages.append(message.id, new Object());
                         }
-                        for (TL_ephemeral.EphemeralMessage ephemeralMessage : ephemeralMessages) {
+                        for (TLGen_EphemeralMessage ephemeralMessage : ephemeralMessages) {
                             TLRPC.Message convetedEphemeralMessage = EphemeralMessagesHelper.convertEphemeralToFakeDefault(ephemeralMessage);
                             if (containedMessages.indexOfKey(convetedEphemeralMessage.id) >= 0) {
                                 continue;
@@ -10799,7 +10933,7 @@ public class MessagesStorage extends BaseController {
                             TLRPC.Message message = res.messages.get(a);
                             final int ephemeralMessageId = anchorBindings.get(message.id, -1);
                             if (ephemeralMessageId != -1) {
-                                TL_ephemeral.EphemeralMessage ephemeralMessage = getEphemeralMessageInternal(dialogId, ephemeralMessageId);
+                                TLGen_EphemeralMessage ephemeralMessage = getEphemeralMessageInternal(dialogId, ephemeralMessageId);
                                 ephemeralMessage.via_bot_id = message.via_bot_id;
                                 if (ephemeralMessage != null) {
                                     TLRPC.Message convetedEphemeralMessage = EphemeralMessagesHelper.convertEphemeralToFakeDefault(ephemeralMessage);
@@ -11117,7 +11251,7 @@ public class MessagesStorage extends BaseController {
         });
     }
 
-    public void getWidgetDialogIds(int widgetId, int type, ArrayList<Long> dids, ArrayList<TLRPC.User> users, ArrayList<TLRPC.Chat> chats, boolean edit) {
+    public void getWidgetDialogIds(int widgetId, int type, ArrayList<Long> dids, ArrayList<TLGen_User> users, ArrayList<TLGen_Chat> chats, boolean edit) {
         CountDownLatch countDownLatch = new CountDownLatch(1);
         storageQueue.postRunnable(() -> {
             SQLiteCursor cursor = null;
@@ -11201,7 +11335,7 @@ public class MessagesStorage extends BaseController {
         }
     }
 
-    public void getWidgetDialogs(int widgetId, int type, ArrayList<Long> dids, LongSparseArray<TLRPC.Dialog> dialogs, LongSparseArray<TLRPC.Message> messages, ArrayList<TLRPC.User> users, ArrayList<TLRPC.Chat> chats) {
+    public void getWidgetDialogs(int widgetId, int type, ArrayList<Long> dids, LongSparseArray<TLGen_Dialog> dialogs, LongSparseArray<TLRPC.Message> messages, ArrayList<TLGen_User> users, ArrayList<TLGen_Chat> chats) {
         CountDownLatch countDownLatch = new CountDownLatch(1);
         storageQueue.postRunnable(() -> {
             SQLiteCursor cursor = null;
@@ -11252,7 +11386,7 @@ public class MessagesStorage extends BaseController {
                     if (add) {
                         dids.add(dialogId);
                     }
-                    TLRPC.Dialog dialog = new TLRPC.TL_dialog();
+                    TLGen_Dialog dialog = new TLGen_Dialog_dialog();
                     dialog.id = dialogId;
                     dialog.top_message = cursor.intValue(1);
                     dialog.unread_count = cursor.intValue(2);
@@ -11284,7 +11418,7 @@ public class MessagesStorage extends BaseController {
                         for (int a = 0, N = dids.size(); a < N; a++) {
                             long did = dids.get(a);
                             if (dialogs.get(dids.get(a)) == null) {
-                                TLRPC.TL_dialog dialog = new TLRPC.TL_dialog();
+                                TLGen_Dialog_dialog dialog = new TLGen_Dialog_dialog();
                                 dialog.id = did;
                                 dialogs.put(dialog.id, dialog);
                                 if (DialogObject.isChatDialog(did)) {
@@ -11558,7 +11692,7 @@ public class MessagesStorage extends BaseController {
                 ArrayList<TLRPC.EncryptedChat> encryptedChats = new ArrayList<>();
                 getEncryptedChatsInternal("" + chatId, encryptedChats, usersToLoad);
                 if (!encryptedChats.isEmpty() && !usersToLoad.isEmpty()) {
-                    ArrayList<TLRPC.User> users = new ArrayList<>();
+                    ArrayList<TLGen_User> users = new ArrayList<>();
                     getUsersInternal(usersToLoad, users);
                     if (!users.isEmpty()) {
                         result.add(encryptedChats.get(0));
@@ -11573,7 +11707,7 @@ public class MessagesStorage extends BaseController {
         });
     }
 
-    public void putEncryptedChat(TLRPC.EncryptedChat chat, TLRPC.User user, TLRPC.Dialog dialog) {
+    public void putEncryptedChat(TLRPC.EncryptedChat chat, TLGen_User user, TLGen_Dialog dialog) {
         if (chat == null) {
             return;
         }
@@ -11665,7 +11799,7 @@ public class MessagesStorage extends BaseController {
         });
     }
 
-    private String formatUserSearchName(TLRPC.User user) {
+    private String formatUserSearchName(TLGen_User user) {
         StringBuilder str = new StringBuilder();
         if (user.first_name != null && user.first_name.length() > 0) {
             str.append(user.first_name);
@@ -11681,7 +11815,7 @@ public class MessagesStorage extends BaseController {
             str.append(user.username);
         } else if (user.usernames != null && user.usernames.size() > 0) {
             for (int i = 0; i < user.usernames.size(); ++i) {
-                TLRPC.TL_username u = user.usernames.get(i);
+                TLGen_Username u = user.usernames.get(i);
                 if (u != null && u.active) {
                     str.append(u.username).append(";;");
                 }
@@ -11715,13 +11849,13 @@ public class MessagesStorage extends BaseController {
         return result[0];
     }
 
-    private void putUsersInternal(List<TLRPC.User> users) throws Exception {
+    private void putUsersInternal(List<TLGen_User> users) throws Exception {
         if (users == null || users.isEmpty()) {
             return;
         }
         SQLitePreparedStatement state = database.executeFast("REPLACE INTO users VALUES(?, ?, ?, ?)");
         for (int a = 0; a < users.size(); a++) {
-            TLRPC.User user = users.get(a);
+            TLGen_User user = users.get(a);
             if (user == null) continue;
             if (user.min) {
                 SQLiteCursor cursor = database.queryFinalized(String.format(Locale.US, "SELECT data FROM users WHERE uid = %d", user.id));
@@ -11729,7 +11863,7 @@ public class MessagesStorage extends BaseController {
                     try {
                         NativeByteBuffer data = cursor.byteBufferValue(0);
                         if (data != null) {
-                            TLRPC.User oldUser = TLRPC.User.TLdeserialize(data, data.readInt32(false), false);
+                            TLGen_User oldUser = TLGen_User.TLdeserialize(data, data.readInt32(false), false);
                             data.reuse();
                             if (oldUser != null) {
                                 if (user.username != null) {
@@ -11763,11 +11897,11 @@ public class MessagesStorage extends BaseController {
             state.bindLong(1, user.id);
             state.bindString(2, formatUserSearchName(user));
             if (user.status != null) {
-                if (user.status instanceof TLRPC.TL_userStatusRecently) {
+                if (user.status instanceof TLGen_UserStatus_userStatusRecently) {
                     user.status.expires = user.status.by_me ? -1000 : -100;
-                } else if (user.status instanceof TLRPC.TL_userStatusLastWeek) {
+                } else if (user.status instanceof TLGen_UserStatus_userStatusLastWeek) {
                     user.status.expires = user.status.by_me ? -1001 : -101;
-                } else if (user.status instanceof TLRPC.TL_userStatusLastMonth) {
+                } else if (user.status instanceof TLGen_UserStatus_userStatusLastMonth) {
                     user.status.expires = user.status.by_me ? -1002 : -102;
                 }
                 state.bindInteger(3, user.status.expires);
@@ -11791,12 +11925,12 @@ public class MessagesStorage extends BaseController {
             SQLiteCursor cursor = null;
             SQLitePreparedStatement state = null;
             try {
-                TLRPC.Chat chat = null;
+                TLGen_Chat chat = null;
                 cursor = database.queryFinalized(String.format(Locale.US, "SELECT data FROM chats WHERE uid = %d", chatId));
                 if (cursor.next()) {
                     NativeByteBuffer data = cursor.byteBufferValue(0);
                     if (data != null) {
-                        chat = TLRPC.Chat.TLdeserialize(data, data.readInt32(false), false);
+                        chat = TLGen_Chat.TLdeserialize(data, data.readInt32(false), false);
                         data.reuse();
                     }
                 }
@@ -11831,20 +11965,20 @@ public class MessagesStorage extends BaseController {
         });
     }
 
-    private void putChatsInternal(List<TLRPC.Chat> chats) throws Exception {
+    private void putChatsInternal(List<TLGen_Chat> chats) throws Exception {
         if (chats == null || chats.isEmpty()) {
             return;
         }
         SQLitePreparedStatement state = database.executeFast("REPLACE INTO chats VALUES(?, ?, ?)");
         for (int a = 0; a < chats.size(); a++) {
-            TLRPC.Chat chat = chats.get(a);
+            TLGen_Chat chat = chats.get(a);
             if (chat.min) {
                 SQLiteCursor cursor = database.queryFinalized(String.format(Locale.US, "SELECT data FROM chats WHERE uid = %d", chat.id));
                 if (cursor.next()) {
                     try {
                         NativeByteBuffer data = cursor.byteBufferValue(0);
                         if (data != null) {
-                            TLRPC.Chat oldChat = TLRPC.Chat.TLdeserialize(data, data.readInt32(false), false);
+                            TLGen_Chat oldChat = TLGen_Chat.TLdeserialize(data, data.readInt32(false), false);
                             data.reuse();
                             if (oldChat != null) {
                                 oldChat.title = chat.title;
@@ -11915,18 +12049,18 @@ public class MessagesStorage extends BaseController {
         state.dispose();
     }
 
-    public void getUsersInternal(ArrayList<Long> userIds, ArrayList<TLRPC.User> result) throws Exception {
+    public void getUsersInternal(ArrayList<Long> userIds, ArrayList<TLGen_User> result) throws Exception {
         getUsersInternal(userIds, result, false);
     }
 
-    public void getUsersInternal(ArrayList<Long> userIds, ArrayList<TLRPC.User> result, boolean putUnknown) throws Exception {
+    public void getUsersInternal(ArrayList<Long> userIds, ArrayList<TLGen_User> result, boolean putUnknown) throws Exception {
         if (userIds == null || userIds.isEmpty() || result == null) {
             return;
         }
         if (userIds.size() > 50) {
             for (int i = 0; i < userIds.size(); ++i) {
                 long userId = userIds.get(i);
-                TLRPC.User user = getMessagesController().getUser(userId);
+                TLGen_User user = getMessagesController().getUser(userId);
                 if (user != null) {
                     result.add(user);
                     userIds.remove(i);
@@ -11940,7 +12074,7 @@ public class MessagesStorage extends BaseController {
                 try {
                     NativeByteBuffer data = cursor.byteBufferValue(0);
                     if (data != null) {
-                        TLRPC.User user = TLRPC.User.TLdeserialize(data, data.readInt32(false), false);
+                        TLGen_User user = TLGen_User.TLdeserialize(data, data.readInt32(false), false);
                         data.reuse();
                         if (user != null) {
                             if (user.status != null) {
@@ -11960,7 +12094,7 @@ public class MessagesStorage extends BaseController {
         }
     }
 
-    public void getUsersInternal(HashSet<Long> userIds, ArrayList<TLRPC.User> result) throws Exception {
+    public void getUsersInternal(HashSet<Long> userIds, ArrayList<TLGen_User> result) throws Exception {
         if (userIds == null || userIds.isEmpty() || result == null) {
             return;
         }
@@ -11968,7 +12102,7 @@ public class MessagesStorage extends BaseController {
             Iterator<Long> iterator = userIds.iterator();
             while (iterator.hasNext()) {
                 Long userId = iterator.next();
-                TLRPC.User user = getMessagesController().getUser(userId);
+                TLGen_User user = getMessagesController().getUser(userId);
                 if (user != null) {
                     result.add(user);
                     iterator.remove();
@@ -11981,7 +12115,7 @@ public class MessagesStorage extends BaseController {
                 try {
                     NativeByteBuffer data = cursor.byteBufferValue(0);
                     if (data != null) {
-                        TLRPC.User user = TLRPC.User.TLdeserialize(data, data.readInt32(false), false);
+                        TLGen_User user = TLGen_User.TLdeserialize(data, data.readInt32(false), false);
                         data.reuse();
                         if (user != null) {
                             if (user.status != null) {
@@ -11998,11 +12132,7 @@ public class MessagesStorage extends BaseController {
         }
     }
 
-    public void getChatsInternal(String chatsToLoad, ArrayList<TLRPC.Chat> result) throws Exception {
-        getChatsInternal(chatsToLoad, result, true);
-    }
-
-    public void getChatsInternal(String chatsToLoad, ArrayList<TLRPC.Chat> result, boolean parseFullData) throws Exception {
+    public void getChatsInternal(String chatsToLoad, ArrayList<TLGen_Chat> result) throws Exception {
         if (chatsToLoad == null || chatsToLoad.length() == 0 || result == null) {
             return;
         }
@@ -12012,7 +12142,7 @@ public class MessagesStorage extends BaseController {
             try {
                 NativeByteBuffer data = cursor.byteBufferValue(0);
                 if (data != null) {
-                    TLRPC.Chat chat = TLRPC.Chat.TLdeserialize(data, data.readInt32(false), false, parseFullData);
+                    TLGen_Chat chat = TLGen_Chat.TLdeserialize(data, data.readInt32(false), false);
                     data.reuse();
                     if (chat != null) {
                         result.add(chat);
@@ -12041,7 +12171,7 @@ public class MessagesStorage extends BaseController {
                 try {
                     NativeByteBuffer data = cursor.byteBufferValue(0);
                     if (data != null) {
-                        TLRPC.Chat chat = TLRPC.Chat.TLdeserialize(data, data.readInt32(false), false, parseFullData);
+                        TLGen_Chat chat = TLGen_Chat.TLdeserialize(data, data.readInt32(false), false);
                         data.reuse();
                         if (chat != null) {
                             result.add(chat);
@@ -12101,7 +12231,7 @@ public class MessagesStorage extends BaseController {
         cursor.dispose();
     }
 
-    private void putUsersAndChatsInternal(List<TLRPC.User> users, List<TLRPC.Chat> chats, boolean withTransaction) {
+    private void putUsersAndChatsInternal(List<TLGen_User> users, List<TLGen_Chat> chats, boolean withTransaction) {
         try {
             if (withTransaction) {
                 database.beginTransaction();
@@ -12117,7 +12247,7 @@ public class MessagesStorage extends BaseController {
         }
     }
 
-    public void putUsersAndChats(List<TLRPC.User> users, List<TLRPC.Chat> chats, boolean withTransaction, boolean useQueue) {
+    public void putUsersAndChats(List<TLGen_User> users, List<TLGen_Chat> chats, boolean withTransaction, boolean useQueue) {
         if (users != null && users.isEmpty() && chats != null && chats.isEmpty()) {
             return;
         }
@@ -12267,7 +12397,7 @@ public class MessagesStorage extends BaseController {
         return -1;
     }
 
-    public void putWebPages(LongSparseArray<TLRPC.WebPage> webPages) {
+    public void putWebPages(LongSparseArray<TLGen_WebPage> webPages) {
         if (isEmpty(webPages)) {
             return;
         }
@@ -12373,7 +12503,7 @@ public class MessagesStorage extends BaseController {
         });
     }
 
-    public void overwriteChannel(long channelId, TLRPC.TL_updates_channelDifferenceTooLong difference, int newDialogType, Runnable onDone) {
+    public void overwriteChannel(long channelId, TLGen_updates_ChannelDifference_channelDifferenceTooLong difference, int newDialogType, Runnable onDone) {
         storageQueue.postRunnable(() -> {
             SQLiteCursor cursor = null;
             try {
@@ -12411,11 +12541,11 @@ public class MessagesStorage extends BaseController {
 
                 getMediaDataController().clearBotKeyboard(did);
 
-                TLRPC.TL_messages_dialogs dialogs = new TLRPC.TL_messages_dialogs();
+                TLGen_messages_Dialogs_dialogs dialogs = new TLGen_messages_Dialogs_dialogs();
                 dialogs.chats.addAll(difference.chats);
                 dialogs.users.addAll(difference.users);
                 dialogs.messages.addAll(difference.messages);
-                TLRPC.Dialog dialog = difference.dialog;
+                TLGen_Dialog dialog = difference.dialog;
                 dialog.id = did;
                 dialog.flags = 1;
                 dialog.notify_settings = null;
@@ -12449,7 +12579,7 @@ public class MessagesStorage extends BaseController {
         });
     }
 
-    public void putChannelViews(LongSparseArray<SparseIntArray> channelViews, LongSparseArray<SparseIntArray> channelForwards, LongSparseArray<SparseArray<TLRPC.MessageReplies>> channelReplies, boolean addReply) {
+    public void putChannelViews(LongSparseArray<SparseIntArray> channelViews, LongSparseArray<SparseIntArray> channelForwards, LongSparseArray<SparseArray<TLGen_MessageReplies>> channelReplies, boolean addReply) {
         if (isEmpty(channelViews) && isEmpty(channelForwards) && isEmpty(channelReplies)) {
             return;
         }
@@ -12505,16 +12635,16 @@ public class MessagesStorage extends BaseController {
                     state = database.executeFast("UPDATE messages_v2 SET replies_data = ? WHERE mid = ? AND uid = ?");
                     for (int a = 0; a < channelReplies.size(); a++) {
                         long peer = channelReplies.keyAt(a);
-                        SparseArray<TLRPC.MessageReplies> messages = channelReplies.valueAt(a);
+                        SparseArray<TLGen_MessageReplies> messages = channelReplies.valueAt(a);
                         for (int b = 0, N3 = messages.size(); b < N3; b++) {
                             int messageId = messages.keyAt(b);
                             boolean messageExists;
-                            TLRPC.MessageReplies currentReplies = null;
+                            TLGen_MessageReplies currentReplies = null;
                             SQLiteCursor cursor = database.queryFinalized(String.format(Locale.US, "SELECT replies_data FROM messages_v2 WHERE mid = %d AND uid = %d", messageId, peer));
                             if (messageExists = cursor.next()) {
                                 NativeByteBuffer data = cursor.byteBufferValue(0);
                                 if (data != null) {
-                                    currentReplies = TLRPC.MessageReplies.TLdeserialize(data, data.readInt32(false), false);
+                                    currentReplies = TLGen_MessageReplies.TLdeserialize(data, data.readInt32(false), false);
                                     data.reuse();
                                 }
                             }
@@ -12522,13 +12652,13 @@ public class MessagesStorage extends BaseController {
                             if (!messageExists) {
                                 continue;
                             }
-                            TLRPC.MessageReplies replies = messages.get(messages.keyAt(b));
+                            TLGen_MessageReplies replies = messages.get(messages.keyAt(b));
                             if (!addReply && currentReplies != null && currentReplies.replies_pts != 0 && replies.replies_pts <= currentReplies.replies_pts && replies.read_max_id <= currentReplies.read_max_id && replies.max_id <= currentReplies.max_id) {
                                 continue;
                             }
                             if (addReply) {
                                 if (currentReplies == null) {
-                                    currentReplies = new TLRPC.TL_messageReplies();
+                                    currentReplies = new TLGen_MessageReplies_messageReplies();
                                     currentReplies.flags |= 2;
                                 }
                                 currentReplies.replies += replies.replies;
@@ -12588,12 +12718,12 @@ public class MessagesStorage extends BaseController {
         try {
             if (!isForum(dialogId, FORUM_TYPE_CHAT | FORUM_TYPE_BOT | FORUM_TYPE_DIRECT)) {
                 state = database.executeFast("UPDATE messages_v2 SET replies_data = ? WHERE mid = ? AND uid = ?");
-                TLRPC.MessageReplies currentReplies = null;
+                TLGen_MessageReplies currentReplies = null;
                 cursor = database.queryFinalized(String.format(Locale.US, "SELECT replies_data FROM messages_v2 WHERE mid = %d AND uid = %d", mid, dialogId));
                 if (cursor.next()) {
                     NativeByteBuffer data = cursor.byteBufferValue(0);
                     if (data != null) {
-                        currentReplies = TLRPC.MessageReplies.TLdeserialize(data, data.readInt32(false), false);
+                        currentReplies = TLGen_MessageReplies.TLdeserialize(data, data.readInt32(false), false);
                         data.reuse();
                     }
                 }
@@ -12733,18 +12863,18 @@ public class MessagesStorage extends BaseController {
         }
     }
 
-    public void updateRepliesCount(long chatId, int mid, ArrayList<TLRPC.Peer> repliers, int maxId, int count) {
+    public void updateRepliesCount(long chatId, int mid, ArrayList<TLGen_Peer> repliers, int maxId, int count) {
         storageQueue.postRunnable(() -> {
             SQLitePreparedStatement state = null;
             SQLiteCursor cursor = null;
             try {
                 state = database.executeFast("UPDATE messages_v2 SET replies_data = ? WHERE mid = ? AND uid = ?");
-                TLRPC.MessageReplies currentReplies = null;
+                TLGen_MessageReplies currentReplies = null;
                 cursor = database.queryFinalized(String.format(Locale.ENGLISH, "SELECT replies_data FROM messages_v2 WHERE mid = %d AND uid = %d", mid, -chatId));
                 if (cursor.next()) {
                     NativeByteBuffer data = cursor.byteBufferValue(0);
                     if (data != null) {
-                        currentReplies = TLRPC.MessageReplies.TLdeserialize(data, data.readInt32(false), false);
+                        currentReplies = TLGen_MessageReplies.TLdeserialize(data, data.readInt32(false), false);
                         data.reuse();
                     }
                 }
@@ -12834,7 +12964,7 @@ public class MessagesStorage extends BaseController {
 
     private void putMessagesInternal(ArrayList<TLRPC.Message> messages, boolean withTransaction, boolean doNotUpdateDialogDate, int downloadMask, boolean ifNoLastMessage, int mode, long threadMessageId) {
         if (messages != null) {
-            ArrayList<TL_ephemeral.EphemeralMessage> ephemeralMessages = null;
+            ArrayList<TLGen_EphemeralMessage> ephemeralMessages = null;
             for (TLRPC.Message message : messages) {
                 if (MessageObject.isEphemeralAndNotWelcome(message) && message.id > 0) {
                     final int topicId = (int) MessageObject.getTopicId(currentAccount, message, getForumTypeFlags(message.dialog_id));
@@ -13179,7 +13309,7 @@ public class MessagesStorage extends BaseController {
                         }
                     }
 
-                    if (!(message.action instanceof TLRPC.TL_messageActionHistoryClear) && (!MessageObject.isOut(message) || message.from_scheduled || topicId != 0) && (message.id > 0 || MessageObject.isUnread(message)) && !(isForum(message.dialog_id, FORUM_TYPE_CHAT) && topicId == 0)) {
+                    if (!(message.action instanceof TLGen_MessageAction_messageActionHistoryClear) && (!MessageObject.isOut(message) || message.from_scheduled || topicId != 0) && (message.id > 0 || MessageObject.isUnread(message)) && !(isForum(message.dialog_id, FORUM_TYPE_CHAT) && topicId == 0)) {
                         int currentMaxId = dialogsReadMax.get(message.dialog_id, -1);
                         if (currentMaxId == -1) {
                             cursor = database.queryFinalized("SELECT inbox_max FROM dialogs WHERE did = " + message.dialog_id);
@@ -13560,6 +13690,7 @@ public class MessagesStorage extends BaseController {
                         messageId = message.local_id;
                     }
                     MessageObject.normalizeFlags(message);
+                    keepSavedTranscription(message, messageId);
                     NativeByteBuffer data = new NativeByteBuffer(message.getObjectSize());
                     message.serializeToStream(data);
 
@@ -13575,13 +13706,13 @@ public class MessagesStorage extends BaseController {
 //                        cursor = null;
                     }
 
-                    if (message.action instanceof TLRPC.TL_messageActionTopicCreate && !MessageObject.isOut(message)) {
+                    if (message.action instanceof TLGen_MessageAction_messageActionTopicCreate && !MessageObject.isOut(message)) {
                         if (createNewTopics == null) {
                             createNewTopics = new ArrayList<>();
                         }
                         createNewTopics.add(message);
                     }
-                    if (message.action instanceof TLRPC.TL_messageActionTopicEdit) {
+                    if (message.action instanceof TLGen_MessageAction_messageActionTopicEdit) {
                         if (createNewTopics == null) {
                             createNewTopics = new ArrayList<>();
                         }
@@ -13676,6 +13807,7 @@ public class MessagesStorage extends BaseController {
                             statement.bindInteger(pointer++, 0);
                         }
                         statement.bindLong(pointer++, MessageObject.getChannelId(message));
+                        keepVideoSpeechLanguage(message);
                         NativeByteBuffer customParams = MessageCustomParamsHelper.writeLocalParams(message);
                         if (customParams != null) {
                             statement.bindByteBuffer(pointer++, customParams);
@@ -14281,11 +14413,11 @@ public class MessagesStorage extends BaseController {
         forumTopic.top_message = message.id;
         forumTopic.topMessage = message;
         forumTopic.from_id = message.from_id;
-        forumTopic.notify_settings = new TLRPC.TL_peerNotifySettings();
+        forumTopic.notify_settings = new TLGen_PeerNotifySettings_peerNotifySettings();
         forumTopic.unread_count = 0;
 
-        if (message.action instanceof TLRPC.TL_messageActionTopicCreate) {
-            TLRPC.TL_messageActionTopicCreate action = (TLRPC.TL_messageActionTopicCreate) message.action;
+        if (message.action instanceof TLGen_MessageAction_messageActionTopicCreate) {
+            TLGen_MessageAction_messageActionTopicCreate action = (TLGen_MessageAction_messageActionTopicCreate) message.action;
             forumTopic.id = message.id;
             forumTopic.icon_emoji_id = action.icon_emoji_id;
             forumTopic.title = action.title;
@@ -14299,8 +14431,8 @@ public class MessagesStorage extends BaseController {
             AndroidUtilities.runOnUIThread(() -> {
                 getMessagesController().getTopicsController().onTopicCreated(dialogId, forumTopic, false);
             });
-        } else if (message.action instanceof TLRPC.TL_messageActionTopicEdit) {
-            TLRPC.TL_messageActionTopicEdit action = (TLRPC.TL_messageActionTopicEdit) message.action;
+        } else if (message.action instanceof TLGen_MessageAction_messageActionTopicEdit) {
+            TLGen_MessageAction_messageActionTopicEdit action = (TLGen_MessageAction_messageActionTopicEdit) message.action;
             forumTopic.id = (int) MessageObject.getTopicId(currentAccount, message, true);
             forumTopic.icon_emoji_id = action.icon_emoji_id;
             forumTopic.title = action.title;
@@ -14338,7 +14470,7 @@ public class MessagesStorage extends BaseController {
         }
     }
 
-    public void processEphemeralMessages(ArrayList<TL_ephemeral.EphemeralMessage> messages, Runnable callback) {
+    public void processEphemeralMessages(ArrayList<TLGen_EphemeralMessage> messages, Runnable callback) {
         if (messages == null || messages.isEmpty()) {
             return;
         }
@@ -14349,8 +14481,8 @@ public class MessagesStorage extends BaseController {
         });
     }
 
-    private void processEphemeralMessagesInternal(ArrayList<TL_ephemeral.EphemeralMessage> messages) {
-        for (TL_ephemeral.EphemeralMessage message: messages) {
+    private void processEphemeralMessagesInternal(ArrayList<TLGen_EphemeralMessage> messages) {
+        for (TLGen_EphemeralMessage message: messages) {
             if (message.top_msg_id != 0) {
                 continue;
             }
@@ -14370,7 +14502,7 @@ public class MessagesStorage extends BaseController {
 
             final long dialogId = DialogObject.getPeerDialogId(message.peer_id);
             if (message.reply_to.reply_to_ephemeral) {
-                TL_ephemeral.EphemeralMessage reply = getEphemeralMessageInternal(dialogId, message.reply_to.reply_to_msg_id);
+                TLGen_EphemeralMessage reply = getEphemeralMessageInternal(dialogId, message.reply_to.reply_to_msg_id);
                 if (reply != null && reply.top_msg_id != 0) {
                     message.reply_to.forum_topic = true;
                     message.top_msg_id = reply.top_msg_id;
@@ -14390,7 +14522,7 @@ public class MessagesStorage extends BaseController {
         putEphemeralMessagesInternal(messages, true);
     }
 
-    public void processEphemeralEditedMessages(ArrayList<TL_ephemeral.EphemeralMessage> messages, Runnable callback) {
+    public void processEphemeralEditedMessages(ArrayList<TLGen_EphemeralMessage> messages, Runnable callback) {
         if (messages == null || messages.isEmpty()) {
             return;
         }
@@ -14401,13 +14533,13 @@ public class MessagesStorage extends BaseController {
         });
     }
 
-    private void processEphemeralEditedMessagesInternal(ArrayList<TL_ephemeral.EphemeralMessage> messages) {
-        for (TL_ephemeral.EphemeralMessage message: messages) {
+    private void processEphemeralEditedMessagesInternal(ArrayList<TLGen_EphemeralMessage> messages) {
+        for (TLGen_EphemeralMessage message: messages) {
             if (message.top_msg_id != 0) {
                 continue;
             }
             final long dialogId = DialogObject.getPeerDialogId(message.peer_id);
-            final TL_ephemeral.EphemeralMessage prev = getEphemeralMessageInternal(dialogId, message.id);
+            final TLGen_EphemeralMessage prev = getEphemeralMessageInternal(dialogId, message.id);
             if (prev != null && prev.top_msg_id != 0) {
                 message.top_msg_id = prev.top_msg_id;
                 if (message.reply_to != null) {
@@ -14419,7 +14551,7 @@ public class MessagesStorage extends BaseController {
         putEphemeralMessagesInternal(messages, true);
     }
 
-    public void processAnchoredEphemeralMessages(ArrayList<TL_ephemeral.EphemeralMessage> messages, Runnable callback) {
+    public void processAnchoredEphemeralMessages(ArrayList<TLGen_EphemeralMessage> messages, Runnable callback) {
         if (messages == null || messages.isEmpty()) {
             return;
         }
@@ -14430,8 +14562,8 @@ public class MessagesStorage extends BaseController {
         });
     }
 
-    private void processAnchoredEphemeralMessagesInternal(ArrayList<TL_ephemeral.EphemeralMessage> messages) {
-        for (TL_ephemeral.EphemeralMessage message: messages) {
+    private void processAnchoredEphemeralMessagesInternal(ArrayList<TLGen_EphemeralMessage> messages) {
+        for (TLGen_EphemeralMessage message: messages) {
             final long dialogId = DialogObject.getPeerDialogId(message.peer_id);
             final long fromId = DialogObject.getPeerDialogId(message.from_id);
             final int anchorId = message.anchor_msg_id;
@@ -14452,14 +14584,14 @@ public class MessagesStorage extends BaseController {
     }
 
 
-    public void putEphemeralMessages(ArrayList<TL_ephemeral.EphemeralMessage> messages, boolean withTransaction) {
+    public void putEphemeralMessages(ArrayList<TLGen_EphemeralMessage> messages, boolean withTransaction) {
         if (messages == null || messages.isEmpty()) {
             return;
         }
         executeInStorageQueue(() -> putEphemeralMessagesInternal(messages, withTransaction));
     }
 
-    private void putEphemeralMessagesInternal(ArrayList<TL_ephemeral.EphemeralMessage> messages, boolean withTransaction) {
+    private void putEphemeralMessagesInternal(ArrayList<TLGen_EphemeralMessage> messages, boolean withTransaction) {
         SQLitePreparedStatement state = null;
         try {
             if (withTransaction) {
@@ -14468,7 +14600,7 @@ public class MessagesStorage extends BaseController {
 
             state = database.executeFast("INSERT OR REPLACE INTO ephemeral_messages (dialog_id, id, topic_id, date, data) VALUES (?, ?, ?, ?, ?);");
 
-            for (TL_ephemeral.EphemeralMessage message : messages) {
+            for (TLGen_EphemeralMessage message : messages) {
                 if (message.welcome) {
                     continue;
                 }
@@ -14507,14 +14639,14 @@ public class MessagesStorage extends BaseController {
 
     public void deleteEphemeralMessages(LongSparseArray<ArrayList<Integer>> messages, boolean withTransaction) {
         executeInStorageQueue(() -> {
-            LongSparseArray<ArrayList<TL_ephemeral.EphemeralMessage>> deletedMessages = deleteEphemeralMessagesInternal(messages, withTransaction);
+            LongSparseArray<ArrayList<TLGen_EphemeralMessage>> deletedMessages = deleteEphemeralMessagesInternal(messages, withTransaction);
             final LongSparseArray<ArrayList<MessageObject>> removedAnchorMessages = new LongSparseArray<>();
             for (int i = 0; i < deletedMessages.size(); i++) {
                 final long dialogId = deletedMessages.keyAt(i);
-                final ArrayList<TL_ephemeral.EphemeralMessage> deletedMessagesList = deletedMessages.valueAt(i);
+                final ArrayList<TLGen_EphemeralMessage> deletedMessagesList = deletedMessages.valueAt(i);
 
                 ArrayList<MessageObject> messageObjects = null;
-                for (TL_ephemeral.EphemeralMessage ephemeralMessage : deletedMessagesList) {
+                for (TLGen_EphemeralMessage ephemeralMessage : deletedMessagesList) {
                     if (ephemeralMessage.anchor_msg_id != 0) {
                         ephemeralWelcomeAnchorsState.remove(dialogId, ephemeralMessage.anchor_msg_id, ephemeralMessage.id);
                     }
@@ -14544,8 +14676,8 @@ public class MessagesStorage extends BaseController {
         });
     }
 
-    private LongSparseArray<ArrayList<TL_ephemeral.EphemeralMessage>> deleteEphemeralMessagesInternal(LongSparseArray<ArrayList<Integer>> messages, boolean withTransaction) {
-        LongSparseArray<ArrayList<TL_ephemeral.EphemeralMessage>> deletedMessages = new LongSparseArray<>();
+    private LongSparseArray<ArrayList<TLGen_EphemeralMessage>> deleteEphemeralMessagesInternal(LongSparseArray<ArrayList<Integer>> messages, boolean withTransaction) {
+        LongSparseArray<ArrayList<TLGen_EphemeralMessage>> deletedMessages = new LongSparseArray<>();
         SQLitePreparedStatement state = null;
         try {
             if (withTransaction) {
@@ -14561,7 +14693,7 @@ public class MessagesStorage extends BaseController {
                     continue;
                 }
 
-                ArrayList<TL_ephemeral.EphemeralMessage> deleted = getEphemeralMessagesInternal(dialogId, ids);
+                ArrayList<TLGen_EphemeralMessage> deleted = getEphemeralMessagesInternal(dialogId, ids);
                 if (deleted != null) {
                     deletedMessages.put(dialogId, deleted);
                 }
@@ -14597,12 +14729,12 @@ public class MessagesStorage extends BaseController {
         return deletedMessages;
     }
 
-    public void getEphemeralMessages(long dialogId, long topicId, Utilities.Callback<ArrayList<TL_ephemeral.EphemeralMessage>> callback) {
+    public void getEphemeralMessages(long dialogId, long topicId, Utilities.Callback<ArrayList<TLGen_EphemeralMessage>> callback) {
         executeInStorageQueue(() -> AndroidUtilities.runOnUIThread(() -> callback.run(getEphemeralMessagesInternal(dialogId, topicId))));
     }
 
-    private ArrayList<TL_ephemeral.EphemeralMessage> getEphemeralMessagesInternal(long dialogId, long topicId) {
-        ArrayList<TL_ephemeral.EphemeralMessage> result = new ArrayList<>();
+    private ArrayList<TLGen_EphemeralMessage> getEphemeralMessagesInternal(long dialogId, long topicId) {
+        ArrayList<TLGen_EphemeralMessage> result = new ArrayList<>();
         SQLiteCursor cursor = null;
         try {
             int minDate = getConnectionsManager().getCurrentTime() - 2 * 24 * 60 * 60;
@@ -14615,7 +14747,7 @@ public class MessagesStorage extends BaseController {
                     minDate);
 
             while (cursor.next()) {
-                TL_ephemeral.EphemeralMessage message = cursor.tlObjectValue(0, TL_ephemeral.EphemeralMessage::TLdeserialize, false);
+                TLGen_EphemeralMessage message = cursor.tlObjectValue(0, TLGen_EphemeralMessage::TLdeserialize, false);
                 if (message != null && message.anchor_msg_id == 0) {
                     result.add(message);
                 }
@@ -14631,8 +14763,8 @@ public class MessagesStorage extends BaseController {
         return result;
     }
 
-    private TL_ephemeral.EphemeralMessage getEphemeralMessageInternal(long dialogId, int messageId) {
-        TL_ephemeral.EphemeralMessage result = null;
+    private TLGen_EphemeralMessage getEphemeralMessageInternal(long dialogId, int messageId) {
+        TLGen_EphemeralMessage result = null;
         SQLiteCursor cursor = null;
         try {
             cursor = database.queryFinalized(String.format(Locale.US,
@@ -14643,8 +14775,8 @@ public class MessagesStorage extends BaseController {
             if (cursor.next()) {
                 NativeByteBuffer data = cursor.byteBufferValue(0);
                 if (data != null) {
-                    TL_ephemeral.EphemeralMessage message =
-                            TL_ephemeral.EphemeralMessage.TLdeserialize(
+                    TLGen_EphemeralMessage message =
+                            TLGen_EphemeralMessage.TLdeserialize(
                                     data,
                                     data.readInt32(false),
                                     false);
@@ -14664,8 +14796,8 @@ public class MessagesStorage extends BaseController {
         return result;
     }
 
-    public ArrayList<TL_ephemeral.EphemeralMessage> getEphemeralMessagesInternal(long dialogId, ArrayList<Integer> ids) {
-        ArrayList<TL_ephemeral.EphemeralMessage> result = new ArrayList<>();
+    public ArrayList<TLGen_EphemeralMessage> getEphemeralMessagesInternal(long dialogId, ArrayList<Integer> ids) {
+        ArrayList<TLGen_EphemeralMessage> result = new ArrayList<>();
         if (ids == null || ids.isEmpty()) {
             return result;
         }
@@ -14685,8 +14817,8 @@ public class MessagesStorage extends BaseController {
                     continue;
                 }
 
-                TL_ephemeral.EphemeralMessage message =
-                        TL_ephemeral.EphemeralMessage.TLdeserialize(
+                TLGen_EphemeralMessage message =
+                        TLGen_EphemeralMessage.TLdeserialize(
                                 data,
                                 data.readInt32(false),
                                 false);
@@ -14832,16 +14964,16 @@ public class MessagesStorage extends BaseController {
                 }
             }
         } else if (_oldId > 0) {
-            TL_update.TL_updateDeleteScheduledMessages update = new TL_update.TL_updateDeleteScheduledMessages();
+            TLGen_Update_updateDeleteScheduledMessages update = new TLGen_Update_updateDeleteScheduledMessages();
             update.messages.add(oldMessageId);
             if (DialogObject.isChatDialog(dialogId)) {
-                update.peer = new TLRPC.TL_peerChannel();
+                update.peer = new TLGen_Peer_peerChannel();
                 update.peer.channel_id = -dialogId;
             } else {
-                update.peer = new TLRPC.TL_peerUser();
+                update.peer = new TLGen_Peer_peerUser();
                 update.peer.user_id = dialogId;
             }
-            TLRPC.TL_updates updates = new TLRPC.TL_updates();
+            TLGen_Updates_updates updates = new TLGen_Updates_updates();
             updates.updates.add(update);
             Utilities.stageQueue.postRunnable(() -> getMessagesController().processUpdates(updates, false));
             try {
@@ -15143,7 +15275,7 @@ public class MessagesStorage extends BaseController {
         });
     }
 
-    private void updateUsersInternal(ArrayList<TLRPC.User> users, boolean onlyStatus, boolean withTransaction) {
+    private void updateUsersInternal(ArrayList<TLGen_User> users, boolean onlyStatus, boolean withTransaction) {
         SQLitePreparedStatement state = null;
         try {
             if (onlyStatus) {
@@ -15152,7 +15284,7 @@ public class MessagesStorage extends BaseController {
                 }
                 state = database.executeFast("UPDATE users SET status = ? WHERE uid = ?");
                 for (int a = 0, N = users.size(); a < N; a++) {
-                    TLRPC.User user = users.get(a);
+                    TLGen_User user = users.get(a);
                     state.requery();
                     if (user.status != null) {
                         state.bindInteger(1, user.status.expires);
@@ -15169,17 +15301,17 @@ public class MessagesStorage extends BaseController {
                 }
             } else {
                 ArrayList<Long> ids = new ArrayList<Long>();
-                LongSparseArray<TLRPC.User> usersDict = new LongSparseArray<>();
+                LongSparseArray<TLGen_User> usersDict = new LongSparseArray<>();
                 for (int a = 0, N = users.size(); a < N; a++) {
-                    TLRPC.User user = users.get(a);
+                    TLGen_User user = users.get(a);
                     ids.add(user.id);
                     usersDict.put(user.id, user);
                 }
-                ArrayList<TLRPC.User> loadedUsers = new ArrayList<>();
+                ArrayList<TLGen_User> loadedUsers = new ArrayList<>();
                 getUsersInternal(ids, loadedUsers);
                 for (int a = 0, N = loadedUsers.size(); a < N; a++) {
-                    TLRPC.User user = loadedUsers.get(a);
-                    TLRPC.User updateUser = usersDict.get(user.id);
+                    TLGen_User user = loadedUsers.get(a);
+                    TLGen_User updateUser = usersDict.get(user.id);
                     if (updateUser != null) {
                         if (updateUser.first_name != null && updateUser.last_name != null) {
                             if (!UserObject.isContact(user)) {
@@ -15217,7 +15349,7 @@ public class MessagesStorage extends BaseController {
         }
     }
 
-    public void updateUsers(ArrayList<TLRPC.User> users, boolean onlyStatus, boolean withTransaction, boolean useQueue) {
+    public void updateUsers(ArrayList<TLGen_User> users, boolean onlyStatus, boolean withTransaction, boolean useQueue) {
         if (users == null || users.isEmpty()) {
             return;
         }
@@ -15657,7 +15789,7 @@ public class MessagesStorage extends BaseController {
                             message.readAttachPath(data, getUserConfig().clientUserId);
                             data.reuse();
                             addFilesToDelete(message, filesToDelete, idsToDelete, namesToDelete, false);
-                            if (message.action instanceof TLRPC.TL_messageActionTopicCreate) {
+                            if (message.action instanceof TLGen_MessageAction_messageActionTopicCreate) {
                                 if (topicsToDelete == null) {
                                     topicsToDelete = new ArrayList<>();
                                 }
@@ -16115,7 +16247,7 @@ public class MessagesStorage extends BaseController {
             }
             String ids = TextUtils.join(",", dialogsToUpdate);
 
-            TLRPC.messages_Dialogs dialogs = new TLRPC.TL_messages_dialogs();
+            TLGen_messages_Dialogs dialogs = new TLGen_messages_Dialogs_dialogs();
             ArrayList<TLRPC.EncryptedChat> encryptedChats = new ArrayList<>();
             ArrayList<Long> usersToLoad = new ArrayList<>();
             ArrayList<Long> chatsToLoad = new ArrayList<>();
@@ -16125,22 +16257,22 @@ public class MessagesStorage extends BaseController {
             cursor = database.queryFinalized(String.format(Locale.US, "SELECT d.did, d.last_mid, d.unread_count, d.date, m.data, m.read_state, m.mid, m.send_state, m.date, d.pts, d.inbox_max, d.outbox_max, d.pinned, d.unread_count_i, d.flags, d.folder_id, d.data, d.unread_reactions, d.last_mid_group, d.ttl_period, d.unread_poll_votes FROM dialogs as d LEFT JOIN messages_v2 as m ON d.last_mid = m.mid AND d.did = m.uid AND d.last_mid_group IS NULL WHERE d.did IN(%s)", ids));
             while (cursor.next()) {
                 long dialogId = cursor.longValue(0);
-                TLRPC.Dialog dialog;
+                TLGen_Dialog dialog;
                 if (DialogObject.isFolderDialogId(dialogId)) {
-                    TLRPC.TL_dialogFolder dialogFolder = new TLRPC.TL_dialogFolder();
+                    TLGen_Dialog_dialogFolder dialogFolder = new TLGen_Dialog_dialogFolder();
                     if (!cursor.isNull(16)) {
                         NativeByteBuffer data = cursor.byteBufferValue(16);
                         if (data != null) {
-                            dialogFolder.folder = TLRPC.TL_folder.TLdeserialize(data, data.readInt32(false), false);
+                            dialogFolder.folder = TLGen_Folder.TLdeserialize(data, data.readInt32(false), false);
                             data.reuse();
                         } else {
-                            dialogFolder.folder = new TLRPC.TL_folder();
+                            dialogFolder.folder = new TLGen_Folder();
                             dialogFolder.folder.id = cursor.intValue(15);
                         }
                     }
                     dialog = dialogFolder;
                 } else {
-                    dialog = new TLRPC.TL_dialog();
+                    dialog = new TLGen_Dialog_dialog();
                 }
                 dialog.id = dialogId;
                 dialog.top_message = cursor.intValue(1);
@@ -16218,9 +16350,9 @@ public class MessagesStorage extends BaseController {
                 cursor = database.queryFinalized(String.format(Locale.US, "SELECT uid, data, read_state, mid, send_state, date, group_id FROM messages_v2 WHERE %s", whereClause));
                 while (cursor.next()) {
                     long dialogId = cursor.longValue(0);
-                    TLRPC.Dialog dialog = null;
+                    TLGen_Dialog dialog = null;
                     for (int i = 0; i < dialogs.dialogs.size(); ++i) {
-                        TLRPC.Dialog d = dialogs.dialogs.get(i);
+                        TLGen_Dialog d = dialogs.dialogs.get(i);
                         if (d != null && d.id == dialogId) {
                             dialog = d;
                             break;
@@ -16432,6 +16564,140 @@ public class MessagesStorage extends BaseController {
             return markMessagesAsDeletedInternal(channelId, mid, deleteFiles);
         }
         return null;
+    }
+
+    /**
+     * Deletes the cached messages of a dialog with ids up to maxId (inclusive), optionally only inside one forum topic.
+     * Must be called on the storage queue. Returns the deleted ids found in the cache.
+     */
+    public ArrayList<Integer> deleteMessagesUpTo(long dialogId, long channelId, int topicId, int maxId) {
+        ArrayList<Integer> ids = new ArrayList<>();
+        SQLiteCursor cursor = null;
+        SQLitePreparedStatement state = null;
+        boolean resetUnread = false;
+        try {
+            HashSet<Integer> found = new HashSet<>();
+            if (topicId != 0) {
+                cursor = database.queryFinalized(String.format(Locale.US, "SELECT mid FROM messages_topics WHERE uid = %d AND topic_id = %d AND mid > 0 AND mid <= %d UNION SELECT mid FROM media_topics WHERE uid = %d AND topic_id = %d AND mid > 0 AND mid <= %d", dialogId, topicId, maxId, dialogId, topicId, maxId));
+                while (cursor.next()) {
+                    found.add(cursor.intValue(0));
+                }
+                cursor.dispose();
+                cursor = null;
+
+                final int forumTypeFlags = getForumTypeFlags(dialogId);
+                cursor = database.queryFinalized(String.format(Locale.US, "SELECT mid, data FROM messages_v2 WHERE uid = %d AND mid > 0 AND mid <= %d", dialogId, maxId));
+                while (cursor.next()) {
+                    final int mid = cursor.intValue(0);
+                    if (found.contains(mid)) {
+                        continue;
+                    }
+                    NativeByteBuffer data = cursor.byteBufferValue(1);
+                    if (data != null) {
+                        TLRPC.Message message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
+                        data.reuse();
+                        if (message != null) {
+                            message.dialog_id = dialogId;
+                            if (MessageObject.getTopicId(currentAccount, message, forumTypeFlags) == topicId) {
+                                found.add(mid);
+                            }
+                        }
+                    }
+                }
+                cursor.dispose();
+                cursor = null;
+            } else {
+                cursor = database.queryFinalized(String.format(Locale.US, "SELECT mid FROM messages_v2 WHERE uid = %1$d AND mid > 0 AND mid <= %2$d UNION SELECT mid FROM messages_topics WHERE uid = %1$d AND mid > 0 AND mid <= %2$d UNION SELECT mid FROM media_v4 WHERE uid = %1$d AND mid > 0 AND mid <= %2$d UNION SELECT mid FROM media_topics WHERE uid = %1$d AND mid > 0 AND mid <= %2$d UNION SELECT mid FROM chat_pinned_v2 WHERE uid = %1$d AND mid > 0 AND mid <= %2$d", dialogId, maxId));
+                while (cursor.next()) {
+                    found.add(cursor.intValue(0));
+                }
+                cursor.dispose();
+                cursor = null;
+
+                cursor = database.queryFinalized("SELECT last_mid, unread_count, unread_count_i FROM dialogs WHERE did = " + dialogId);
+                if (cursor.next()) {
+                    final int lastMid = cursor.intValue(0);
+                    resetUnread = lastMid > 0 && lastMid <= maxId && (cursor.intValue(1) != 0 || cursor.intValue(2) != 0);
+                }
+                cursor.dispose();
+                cursor = null;
+            }
+            ids.addAll(found);
+            Collections.sort(ids);
+        } catch (Exception e) {
+            checkSQLException(e);
+        } finally {
+            if (cursor != null) {
+                cursor.dispose();
+            }
+        }
+
+        ArrayList<Long> dialogsToUpdate = new ArrayList<>();
+        final int chunkSize = 2000;
+        for (int a = 0; a < ids.size(); a += chunkSize) {
+            ArrayList<Long> updated = markMessagesAsDeletedInternal(dialogId, new ArrayList<>(ids.subList(a, Math.min(ids.size(), a + chunkSize))), true, 0, 0);
+            if (updated != null) {
+                for (int b = 0; b < updated.size(); b++) {
+                    if (!dialogsToUpdate.contains(updated.get(b))) {
+                        dialogsToUpdate.add(updated.get(b));
+                    }
+                }
+            }
+        }
+
+        try {
+            if (topicId != 0) {
+                database.executeFast(String.format(Locale.US, "DELETE FROM media_topics WHERE uid = %d AND topic_id = %d AND mid > 0 AND mid <= %d", dialogId, topicId, maxId)).stepThis().dispose();
+            } else if (!ids.isEmpty()) {
+                // rows of messages that are cached only as shared media or as pinned ones
+                database.executeFast(String.format(Locale.US, "DELETE FROM media_v4 WHERE uid = %d AND mid > 0 AND mid <= %d", dialogId, maxId)).stepThis().dispose();
+                database.executeFast(String.format(Locale.US, "DELETE FROM media_topics WHERE uid = %d AND mid > 0 AND mid <= %d", dialogId, maxId)).stepThis().dispose();
+                database.executeFast(String.format(Locale.US, "DELETE FROM chat_pinned_v2 WHERE uid = %d AND mid > 0 AND mid <= %d", dialogId, maxId)).stepThis().dispose();
+                int removedPinned = 0;
+                cursor = database.queryFinalized("SELECT changes()");
+                if (cursor.next()) {
+                    removedPinned = cursor.intValue(0);
+                }
+                cursor.dispose();
+                cursor = null;
+                if (removedPinned > 0) {
+                    cursor = database.queryFinalized("SELECT count FROM chat_pinned_count WHERE uid = " + dialogId);
+                    if (cursor.next()) {
+                        final int count = cursor.intValue(0);
+                        state = database.executeFast("UPDATE chat_pinned_count SET count = ? WHERE uid = ?");
+                        state.bindInteger(1, Math.max(0, count - removedPinned));
+                        state.bindLong(2, dialogId);
+                        state.step();
+                        state.dispose();
+                        state = null;
+                    }
+                    cursor.dispose();
+                    cursor = null;
+                }
+            }
+            if (resetUnread) {
+                // unread messages that were never cached are gone too: nothing newer than maxId is left
+                database.executeFast("UPDATE dialogs SET unread_count = 0, unread_count_i = 0 WHERE did = " + dialogId).stepThis().dispose();
+                resetAllUnreadCounters(false);
+                if (!dialogsToUpdate.contains(dialogId)) {
+                    dialogsToUpdate.add(dialogId);
+                }
+            }
+        } catch (Exception e) {
+            checkSQLException(e);
+        } finally {
+            if (cursor != null) {
+                cursor.dispose();
+            }
+            if (state != null) {
+                state.dispose();
+            }
+        }
+
+        if (!ids.isEmpty() || resetUnread) {
+            updateDialogsWithDeletedMessagesInternal(dialogId, channelId, ids, dialogsToUpdate);
+        }
+        return ids;
     }
 
     private void fixUnsupportedMedia(TLRPC.Message message) {
@@ -16803,7 +17069,42 @@ public class MessagesStorage extends BaseController {
         }
     }
 
-    public void replaceMessageIfExists(TLRPC.Message message, ArrayList<TLRPC.User> users, ArrayList<TLRPC.Chat> chats, boolean broadcast) {
+    /**
+     * [VOICE-FIELD-SAVE] Some methods (messages.getSavedDialogs, for one) still answer with the message layout
+     * from before saved transcriptions, where the same voice comes as a plain caption. Such a copy must not
+     * erase the flag and the word timestamps of the copy stored here: they are taken over while the text is the same.
+     */
+    private void keepSavedTranscription(TLRPC.Message message, int messageId) {
+        if (message == null || !message.preTranscriptionLayout || message.transcribed || TextUtils.isEmpty(message.message)) {
+            return;
+        }
+        if (!MessageObject.isVoiceMessage(message) && !MessageObject.isRoundVideoMessage(message)) {
+            return;
+        }
+        SQLiteCursor cursor = null;
+        try {
+            cursor = database.queryFinalized("SELECT data FROM messages_v2 WHERE mid = ? AND uid = ?", messageId, MessageObject.getDialogId(message));
+            if (cursor.next()) {
+                NativeByteBuffer data = cursor.byteBufferValue(0);
+                if (data != null) {
+                    TLRPC.Message stored = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
+                    data.reuse();
+                    if (stored != null && stored.transcribed && TextUtils.equals(stored.message, message.message)) {
+                        message.transcribed = true;
+                        message.transcription_timestamps = stored.transcription_timestamps;
+                    }
+                }
+            }
+        } catch (Exception e) {
+            checkSQLException(e);
+        } finally {
+            if (cursor != null) {
+                cursor.dispose();
+            }
+        }
+    }
+
+    public void replaceMessageIfExists(TLRPC.Message message, ArrayList<TLGen_User> users, ArrayList<TLGen_Chat> chats, boolean broadcast) {
         if (message == null || message instanceof TLRPC.TL_messageEmpty) {
             return;
         }
@@ -16838,6 +17139,7 @@ public class MessagesStorage extends BaseController {
 
                 fixUnsupportedMedia(message);
                 MessageObject.normalizeFlags(message);
+                keepSavedTranscription(message, message.id);
                 NativeByteBuffer data = new NativeByteBuffer(message.getObjectSize());
                 message.serializeToStream(data);
                 ArrayList<TLRPC.Message> changedSavedMessages = null;
@@ -16980,14 +17282,14 @@ public class MessagesStorage extends BaseController {
 
                 database.commitTransaction();
                 if (broadcast) {
-                    HashMap<Long, TLRPC.User> userHashMap = new HashMap<>();
-                    HashMap<Long, TLRPC.Chat> chatHashMap = new HashMap<>();
+                    HashMap<Long, TLGen_User> userHashMap = new HashMap<>();
+                    HashMap<Long, TLGen_Chat> chatHashMap = new HashMap<>();
                     for (int a = 0; a < users.size(); a++) {
-                        TLRPC.User user = users.get(a);
+                        TLGen_User user = users.get(a);
                         userHashMap.put(user.id, user);
                     }
                     for (int a = 0; a < chats.size(); a++) {
-                        TLRPC.Chat chat = chats.get(a);
+                        TLGen_Chat chat = chats.get(a);
                         chatHashMap.put(chat.id, chat);
                     }
                     MessageObject messageObject = new MessageObject(currentAccount, message, userHashMap, chatHashMap, true, true);
@@ -17052,7 +17354,7 @@ public class MessagesStorage extends BaseController {
     }
 
     // put messages in data base while load history
-    public void putMessages(TLRPC.messages_Messages messages, long dialogId, int load_type, int max_id, boolean createDialog, int mode, long threadMessageId) {
+    public void putMessages(TLGen_messages_Messages messages, long dialogId, int load_type, int max_id, boolean createDialog, int mode, long threadMessageId) {
         storageQueue.postRunnable(() -> {
             SQLitePreparedStatement state_messages = null;
             SQLitePreparedStatement state_messages_topics = null;
@@ -17279,6 +17581,7 @@ public class MessagesStorage extends BaseController {
                                     if (oldMessage.out && !message.out) {
                                         message.out = oldMessage.out;
                                     }
+                                    MessageObject.keepViaBot(oldMessage, message);
                                     if (!sameMedia) {
                                         addFilesToDelete(oldMessage, filesToDelete, idsToDelete, namesToDelete, false);
                                     }
@@ -17453,6 +17756,7 @@ public class MessagesStorage extends BaseController {
                                 currentState.bindInteger(pointer++, 0);
                             }
                             currentState.bindLong(pointer++, MessageObject.getChannelId(message));
+                            keepVideoSpeechLanguage(message);
                             NativeByteBuffer customParams = MessageCustomParamsHelper.writeLocalParams(message);
                             if (customParams == null) {
                                 currentState.bindNull(pointer++);
@@ -17502,7 +17806,7 @@ public class MessagesStorage extends BaseController {
                                 state_media.bindInteger(4, MediaDataController.getMediaType(message));
                                 state_media.bindByteBuffer(5, data);
                                 state_media.step();
-                            } else if (message instanceof TLRPC.TL_messageService && message.action instanceof TLRPC.TL_messageActionHistoryClear) {
+                            } else if (message instanceof TLRPC.TL_messageService && message.action instanceof TLGen_MessageAction_messageActionHistoryClear) {
                                 try {
                                     database.executeFast(String.format(Locale.US, "DELETE FROM media_v4 WHERE mid = %d AND uid = %d", message.id, dialogId)).stepThis().dispose();
                                     database.executeFast("DELETE FROM media_counts_v2 WHERE uid = " + dialogId).stepThis().dispose();
@@ -17699,27 +18003,27 @@ public class MessagesStorage extends BaseController {
             if (message.action.chat_id != 0 && !chatsToLoad.contains(message.action.chat_id)) {
                 chatsToLoad.add(message.action.chat_id);
             }
-            if (message.action instanceof TLRPC.TL_messageActionGiftCode) {
-                final TLRPC.TL_messageActionGiftCode action = (TLRPC.TL_messageActionGiftCode) message.action;
+            if (message.action instanceof TLGen_MessageAction_messageActionGiftCode) {
+                final TLGen_MessageAction_messageActionGiftCode action = (TLGen_MessageAction_messageActionGiftCode) message.action;
                 addLoadPeerInfo(action.boost_peer, usersToLoad, chatsToLoad);
             }
-            if (message.action instanceof TLRPC.TL_messageActionGeoProximityReached) {
-                final TLRPC.TL_messageActionGeoProximityReached action = (TLRPC.TL_messageActionGeoProximityReached) message.action;
+            if (message.action instanceof TLGen_MessageAction_messageActionGeoProximityReached) {
+                final TLGen_MessageAction_messageActionGeoProximityReached action = (TLGen_MessageAction_messageActionGeoProximityReached) message.action;
                 addLoadPeerInfo(action.from_id, usersToLoad, chatsToLoad);
                 addLoadPeerInfo(action.to_id, usersToLoad, chatsToLoad);
             }
-            if (message.action instanceof TLRPC.TL_messageActionManagedBotCreated) {
-                final TLRPC.TL_messageActionManagedBotCreated action = (TLRPC.TL_messageActionManagedBotCreated) message.action;
+            if (message.action instanceof TLGen_MessageAction_messageActionManagedBotCreated) {
+                final TLGen_MessageAction_messageActionManagedBotCreated action = (TLGen_MessageAction_messageActionManagedBotCreated) message.action;
                 usersToLoad.add(action.bot_id);
             }
-            if (message.action instanceof TLRPC.TL_messageActionBotInvite) {
-                final TLRPC.TL_messageActionBotInvite action = (TLRPC.TL_messageActionBotInvite) message.action;
+            if (message.action instanceof TLGen_MessageAction_messageActionBotInvite) {
+                final TLGen_MessageAction_messageActionBotInvite action = (TLGen_MessageAction_messageActionBotInvite) message.action;
                 if (action.inviter_id != 0 && !usersToLoad.contains(action.inviter_id)) {
                     usersToLoad.add(action.inviter_id);
                 }
             }
-            if (message.action instanceof TLRPC.TL_messageActionChangeCommunity) {
-                final TLRPC.TL_messageActionChangeCommunity action = (TLRPC.TL_messageActionChangeCommunity) message.action;
+            if (message.action instanceof TLGen_MessageAction_messageActionChangeCommunity) {
+                final TLGen_MessageAction_messageActionChangeCommunity action = (TLGen_MessageAction_messageActionChangeCommunity) message.action;
                 if (action.community_id > 0) {
                     chatsToLoad.add(action.community_id);
                 }
@@ -17745,18 +18049,18 @@ public class MessagesStorage extends BaseController {
                 }
             }
         }
-        if (message.action instanceof TLRPC.TL_messageActionStarGift) {
-            final TLRPC.TL_messageActionStarGift action = (TLRPC.TL_messageActionStarGift) message.action;
+        if (message.action instanceof TLGen_MessageAction_messageActionStarGift) {
+            final TLGen_MessageAction_messageActionStarGift action = (TLGen_MessageAction_messageActionStarGift) message.action;
             if (action.gift != null && action.gift.released_by != null) {
                 addLoadPeerInfo(action.gift.released_by, usersToLoad, chatsToLoad);
             }
-        } else if (message.action instanceof TLRPC.TL_messageActionStarGiftUnique) {
-            final TLRPC.TL_messageActionStarGiftUnique action = (TLRPC.TL_messageActionStarGiftUnique) message.action;
+        } else if (message.action instanceof TLGen_MessageAction_messageActionStarGiftUnique) {
+            final TLGen_MessageAction_messageActionStarGiftUnique action = (TLGen_MessageAction_messageActionStarGiftUnique) message.action;
             if (action.gift != null && action.gift.released_by != null) {
                 addLoadPeerInfo(action.gift.released_by, usersToLoad, chatsToLoad);
             }
-        } else if (message.action instanceof TLRPC.TL_messageActionRequestedPeer) {
-            final TLRPC.TL_messageActionRequestedPeer action = (TLRPC.TL_messageActionRequestedPeer) message.action;
+        } else if (message.action instanceof TLGen_MessageAction_messageActionRequestedPeer) {
+            final TLGen_MessageAction_messageActionRequestedPeer action = (TLGen_MessageAction_messageActionRequestedPeer) message.action;
             for (int i = 0; i < action.peers.size(); ++i) {
                 addLoadPeerInfo(action.peers.get(i), usersToLoad, chatsToLoad);
             }
@@ -17785,7 +18089,7 @@ public class MessagesStorage extends BaseController {
                 TLRPC.TL_messageMediaPoll messageMediaPoll = (TLRPC.TL_messageMediaPoll) message.media;
                 if (!messageMediaPoll.poll.answers.isEmpty()) {
                     for (int i = 0; i < messageMediaPoll.poll.answers.size(); i++) {
-                        TLRPC.Peer addedBy = messageMediaPoll.poll.answers.get(i).added_by;
+                        TLGen_Peer addedBy = messageMediaPoll.poll.answers.get(i).added_by;
                         if (addedBy != null) {
                             addLoadPeerInfo(addedBy, usersToLoad, chatsToLoad);
                         }
@@ -17798,9 +18102,9 @@ public class MessagesStorage extends BaseController {
                         }
                     }
                     if (!messageMediaPoll.results.results.isEmpty()) {
-                        for (TLRPC.PollAnswerVoters pollAnswerVoters : messageMediaPoll.results.results) {
+                        for (TLGen_PollAnswerVoters pollAnswerVoters : messageMediaPoll.results.results) {
                             if (pollAnswerVoters.recent_voters != null && !pollAnswerVoters.recent_voters.isEmpty()) {
-                                for (TLRPC.Peer peer : pollAnswerVoters.recent_voters) {
+                                for (TLGen_Peer peer : pollAnswerVoters.recent_voters) {
                                     addLoadPeerInfo(peer, usersToLoad, chatsToLoad);
                                 }
                             }
@@ -17814,8 +18118,8 @@ public class MessagesStorage extends BaseController {
                 }
                 if (message.media.storyItem != null && message.media.storyItem.media_areas != null) {
                     for (int j = 0; j < message.media.storyItem.media_areas.size(); ++j) {
-                        if (message.media.storyItem.media_areas.get(j) instanceof TL_stories.TL_mediaAreaChannelPost) {
-                            long channelId = ((TL_stories.TL_mediaAreaChannelPost) message.media.storyItem.media_areas.get(j)).channel_id;
+                        if (message.media.storyItem.media_areas.get(j) instanceof TLGen_MediaArea_mediaAreaChannelPost) {
+                            long channelId = ((TLGen_MediaArea_mediaAreaChannelPost) message.media.storyItem.media_areas.get(j)).channel_id;
                             if (!chatsToLoad.contains(channelId))
                                 chatsToLoad.add(channelId);
                         }
@@ -17834,8 +18138,8 @@ public class MessagesStorage extends BaseController {
                         }
                         if (attr.storyItem != null && attr.storyItem.media_areas != null) {
                             for (int j = 0; j < attr.storyItem.media_areas.size(); ++j) {
-                                if (attr.storyItem.media_areas.get(j) instanceof TL_stories.TL_mediaAreaChannelPost) {
-                                    long channelId = ((TL_stories.TL_mediaAreaChannelPost) attr.storyItem.media_areas.get(j)).channel_id;
+                                if (attr.storyItem.media_areas.get(j) instanceof TLGen_MediaArea_mediaAreaChannelPost) {
+                                    long channelId = ((TLGen_MediaArea_mediaAreaChannelPost) attr.storyItem.media_areas.get(j)).channel_id;
                                     if (!chatsToLoad.contains(channelId))
                                         chatsToLoad.add(channelId);
                                 }
@@ -17879,7 +18183,7 @@ public class MessagesStorage extends BaseController {
         }
         if (message.reactions != null && message.reactions.top_reactors != null) {
             for (int i = 0; i < message.reactions.top_reactors.size(); ++i) {
-                final TLRPC.MessageReactor reactor = message.reactions.top_reactors.get(i);
+                final TLGen_MessageReactor reactor = message.reactions.top_reactors.get(i);
                 if (reactor != null && reactor.peer_id != null) {
                     addLoadPeerInfo(reactor.peer_id, usersToLoad, chatsToLoad);
                 }
@@ -17887,16 +18191,16 @@ public class MessagesStorage extends BaseController {
         }
     }
 
-    public static void addLoadPeerInfo(TLRPC.Peer peer, ArrayList<Long> usersToLoad, ArrayList<Long> chatsToLoad) {
-        if (peer instanceof TLRPC.TL_peerUser) {
+    public static void addLoadPeerInfo(TLGen_Peer peer, ArrayList<Long> usersToLoad, ArrayList<Long> chatsToLoad) {
+        if (peer instanceof TLGen_Peer_peerUser) {
             if (!usersToLoad.contains(peer.user_id)) {
                 usersToLoad.add(peer.user_id);
             }
-        } else if (peer instanceof TLRPC.TL_peerChannel) {
+        } else if (peer instanceof TLGen_Peer_peerChannel) {
             if (!chatsToLoad.contains(peer.channel_id)) {
                 chatsToLoad.add(peer.channel_id);
             }
-        } else if (peer instanceof TLRPC.TL_peerChat) {
+        } else if (peer instanceof TLGen_Peer_peerChat) {
             if (!chatsToLoad.contains(peer.chat_id)) {
                 chatsToLoad.add(peer.chat_id);
             }
@@ -17906,12 +18210,12 @@ public class MessagesStorage extends BaseController {
     public void getDialogs(int folderId, int offset, int count, boolean loadDraftsPeersAndFolders) {
         long[] draftsDialogIds;
         if (loadDraftsPeersAndFolders) {
-            LongSparseArray<LongSparseArray<TLRPC.DraftMessage>> drafts = getMediaDataController().getDrafts();
+            LongSparseArray<LongSparseArray<TLGen_DraftMessage>> drafts = getMediaDataController().getDrafts();
             int draftsCount = drafts.size();
             if (draftsCount > 0) {
                 draftsDialogIds = new long[draftsCount];
                 for (int i = 0; i < draftsCount; i++) {
-                    LongSparseArray<TLRPC.DraftMessage> threads = drafts.valueAt(i);
+                    LongSparseArray<TLGen_DraftMessage> threads = drafts.valueAt(i);
                     if (threads.get(0) == null) {
                         continue;
                     }
@@ -17924,7 +18228,7 @@ public class MessagesStorage extends BaseController {
             draftsDialogIds = null;
         }
         storageQueue.postRunnable(() -> {
-            TLRPC.messages_Dialogs dialogs = new TLRPC.TL_messages_dialogs();
+            TLGen_messages_Dialogs dialogs = new TLGen_messages_Dialogs_dialogs();
             ArrayList<TLRPC.EncryptedChat> encryptedChats = new ArrayList<>();
             SQLiteCursor cursor = null;
             try {
@@ -17955,16 +18259,16 @@ public class MessagesStorage extends BaseController {
                     cursor = database.queryFinalized(String.format(Locale.US, "SELECT d.did, d.last_mid, d.unread_count, d.date, m.data, m.read_state, m.mid, m.send_state, s.flags, m.date, d.pts, d.inbox_max, d.outbox_max, m.replydata, d.pinned, d.unread_count_i, d.flags, d.folder_id, d.data, d.unread_reactions, d.last_mid_group, d.ttl_period, d.unread_poll_votes FROM dialogs as d LEFT JOIN messages_v2 as m ON d.last_mid = m.mid AND d.did = m.uid AND d.last_mid_group IS NULL LEFT JOIN dialog_settings as s ON d.did = s.did WHERE d.folder_id = %d ORDER BY d.pinned DESC, d.date DESC LIMIT %d,%d", fid, off, cnt));
                     while (cursor.next()) {
                         long dialogId = cursor.longValue(0);
-                        TLRPC.Dialog dialog;
+                        TLGen_Dialog dialog;
                         if (DialogObject.isFolderDialogId(dialogId)) {
-                            TLRPC.TL_dialogFolder dialogFolder = new TLRPC.TL_dialogFolder();
+                            TLGen_Dialog_dialogFolder dialogFolder = new TLGen_Dialog_dialogFolder();
                             if (!cursor.isNull(18)) {
                                 NativeByteBuffer data = cursor.byteBufferValue(18);
                                 if (data != null) {
-                                    dialogFolder.folder = TLRPC.TL_folder.TLdeserialize(data, data.readInt32(false), false);
+                                    dialogFolder.folder = TLGen_Folder.TLdeserialize(data, data.readInt32(false), false);
                                     data.reuse();
                                 } else {
-                                    dialogFolder.folder = new TLRPC.TL_folder();
+                                    dialogFolder.folder = new TLGen_Folder();
                                     dialogFolder.folder.id = DialogObject.getFolderId(dialogId);
                                 }
                             }
@@ -17976,7 +18280,7 @@ public class MessagesStorage extends BaseController {
                                 foldersToLoad.add(dialogFolder.folder.id);
                             }
                         } else {
-                            dialog = new TLRPC.TL_dialog();
+                            dialog = new TLGen_Dialog_dialog();
                         }
                         dialog.id = dialogId;
                         dialog.top_message = cursor.intValue(1);
@@ -17994,7 +18298,7 @@ public class MessagesStorage extends BaseController {
                         dialog.view_forum_as_messages = (dialog_flags & 64) != 0;
                         long flags = cursor.longValue(8);
                         int low_flags = (int) flags;
-                        dialog.notify_settings = new TLRPC.TL_peerNotifySettings();
+                        dialog.notify_settings = new TLGen_PeerNotifySettings_peerNotifySettings();
                         if ((low_flags & 1) != 0) {
                             dialog.notify_settings.mute_until = (int) (flags >> 32);
                             if (dialog.notify_settings.mute_until == 0) {
@@ -18098,9 +18402,9 @@ public class MessagesStorage extends BaseController {
                             COUNT++;
                             long did = cursor.longValue(0);
                             NativeByteBuffer data = cursor.byteBufferValue(1);
-                            TLRPC.Dialog dialog = null;
+                            TLGen_Dialog dialog = null;
                             for (int i = 0; i < dialogs.dialogs.size(); ++i) {
-                                TLRPC.Dialog d = dialogs.dialogs.get(i);
+                                TLGen_Dialog d = dialogs.dialogs.get(i);
                                 if (d != null && d.id == did) {
                                     dialog = d;
                                     break;
@@ -18213,7 +18517,7 @@ public class MessagesStorage extends BaseController {
                 if (!usersToLoad.isEmpty()) {
                     getUsersInternal(usersToLoad, dialogs.users);
                 }
-                ArrayList<TLRPC.UserFull> fullUsers = null;
+                ArrayList<TLGen_UserFull> fullUsers = null;
                 if (!dialogUsers.isEmpty()) {
                     HashSet<Long> fullUsersToLoad = new HashSet<>();
                     for (Long did : dialogUsers) {
@@ -18286,7 +18590,7 @@ public class MessagesStorage extends BaseController {
     }
 
     private void loadFilterCachedDialogsInternal(HashSet<Long> excludeDialogIds) {
-        TLRPC.messages_Dialogs dialogs = new TLRPC.TL_messages_dialogs();
+        TLGen_messages_Dialogs dialogs = new TLGen_messages_Dialogs_dialogs();
             ArrayList<TLRPC.EncryptedChat> encryptedChats = new ArrayList<>();
             SQLiteCursor cursor = null;
             try {
@@ -18345,7 +18649,7 @@ public class MessagesStorage extends BaseController {
                     if (DialogObject.isFolderDialogId(dialogId)) {
                         continue;
                     }
-                    TLRPC.Dialog dialog = new TLRPC.TL_dialog();
+                    TLGen_Dialog dialog = new TLGen_Dialog_dialog();
                     dialog.id = dialogId;
                     dialog.top_message = cursor.intValue(1);
                     dialog.unread_count = cursor.intValue(2);
@@ -18362,7 +18666,7 @@ public class MessagesStorage extends BaseController {
                     dialog.view_forum_as_messages = (dialog_flags & 64) != 0;
                     long flags = cursor.longValue(8);
                     int low_flags = (int) flags;
-                    dialog.notify_settings = new TLRPC.TL_peerNotifySettings();
+                    dialog.notify_settings = new TLGen_PeerNotifySettings_peerNotifySettings();
                     if ((low_flags & 1) != 0) {
                         dialog.notify_settings.mute_until = (int) (flags >> 32);
                         if (dialog.notify_settings.mute_until == 0) {
@@ -18446,7 +18750,7 @@ public class MessagesStorage extends BaseController {
                 if (!usersToLoad.isEmpty()) {
                     getUsersInternal(usersToLoad, dialogs.users);
                 }
-                ArrayList<TLRPC.UserFull> fullUsers = null;
+                ArrayList<TLGen_UserFull> fullUsers = null;
                 if (!dialogUsers.isEmpty()) {
                     HashSet<Long> fullUsersToLoad = new HashSet<>();
                     for (Long did : dialogUsers) {
@@ -18497,7 +18801,7 @@ public class MessagesStorage extends BaseController {
         }
     }
 
-    public void updateDialogData(TLRPC.Dialog dialog) {
+    public void updateDialogData(TLGen_Dialog dialog) {
         if (dialog == null) {
             return;
         }
@@ -18532,7 +18836,7 @@ public class MessagesStorage extends BaseController {
         });
     }
 
-    private void putDialogsInternal(TLRPC.messages_Dialogs dialogs, int check) {
+    private void putDialogsInternal(TLGen_messages_Dialogs dialogs, int check) {
         SQLitePreparedStatement state_messages = null;
         SQLitePreparedStatement state_dialogs = null;
         SQLitePreparedStatement state_media = null;
@@ -18565,7 +18869,7 @@ public class MessagesStorage extends BaseController {
                 int minDeleteTime = Integer.MAX_VALUE;
 
                 for (int a = 0; a < dialogs.dialogs.size(); a++) {
-                    TLRPC.Dialog dialog = dialogs.dialogs.get(a);
+                    TLGen_Dialog dialog = dialogs.dialogs.get(a);
                     boolean exists = false;
                     DialogObject.initDialog(dialog);
                     unknownDialogsIds.remove(dialog.id);
@@ -18710,7 +19014,7 @@ public class MessagesStorage extends BaseController {
 
                     state_dialogs.requery();
                     state_dialogs.bindLong(1, dialog.id);
-                    state_dialogs.bindInteger(2, dialog instanceof TLRPC.TL_dialogCommunity ? dialog.last_message_date : messageDate);
+                    state_dialogs.bindInteger(2, dialog instanceof TLGen_Dialog_dialogCommunity ? dialog.last_message_date : messageDate);
                     state_dialogs.bindInteger(3, dialog.unread_count);
                     state_dialogs.bindInteger(4, dialog.top_message);
                     state_dialogs.bindInteger(5, dialog.read_inbox_max_id);
@@ -18730,8 +19034,8 @@ public class MessagesStorage extends BaseController {
                     state_dialogs.bindInteger(12, flags);
                     state_dialogs.bindInteger(13, dialog.folder_id);
                     NativeByteBuffer data;
-                    if (dialog instanceof TLRPC.TL_dialogFolder) {
-                        TLRPC.TL_dialogFolder dialogFolder = (TLRPC.TL_dialogFolder) dialog;
+                    if (dialog instanceof TLGen_Dialog_dialogFolder) {
+                        TLGen_Dialog_dialogFolder dialogFolder = (TLGen_Dialog_dialogFolder) dialog;
                         data = new NativeByteBuffer(dialogFolder.folder.getObjectSize());
                         dialogFolder.folder.serializeToStream(data);
                         state_dialogs.bindByteBuffer(14, data);
@@ -18877,7 +19181,7 @@ public class MessagesStorage extends BaseController {
         });
     }
 
-    public void setDialogsFolderId(ArrayList<TLRPC.TL_folderPeer> peers, ArrayList<TLRPC.TL_inputFolderPeer> inputPeers, long dialogId, int folderId) {
+    public void setDialogsFolderId(ArrayList<TLGen_FolderPeer> peers, ArrayList<TLGen_InputFolderPeer> inputPeers, long dialogId, int folderId) {
         if (peers == null && inputPeers == null && dialogId == 0) {
             return;
         }
@@ -18889,7 +19193,7 @@ public class MessagesStorage extends BaseController {
                 boolean hasFolderId1 = false;
                 if (peers != null) {
                     for (int a = 0, N = peers.size(); a < N; a++) {
-                        TLRPC.TL_folderPeer folderPeer = peers.get(a);
+                        TLGen_FolderPeer folderPeer = peers.get(a);
                         long did = DialogObject.getPeerDialogId(folderPeer.peer);
                         state.requery();
                         state.bindInteger(1, folderPeer.folder_id);
@@ -18903,7 +19207,7 @@ public class MessagesStorage extends BaseController {
                     }
                 } else if (inputPeers != null) {
                     for (int a = 0, N = inputPeers.size(); a < N; a++) {
-                        TLRPC.TL_inputFolderPeer folderPeer = inputPeers.get(a);
+                        TLGen_InputFolderPeer folderPeer = inputPeers.get(a);
                         long did = DialogObject.getPeerDialogId(folderPeer.peer);
                         state.requery();
                         state.bindInteger(1, folderPeer.folder_id);
@@ -18956,7 +19260,7 @@ public class MessagesStorage extends BaseController {
                     isEmpty = false;
                     break;
                 } else {
-                    TLRPC.Chat chat = getChat(-did);
+                    TLGen_Chat chat = getChat(-did);
                     if (!ChatObject.isNotInChat(chat) && chat.migrated_to == null) {
                         isEmpty = false;
                         break;
@@ -19169,7 +19473,7 @@ public class MessagesStorage extends BaseController {
         });
     }
 
-    public void putDialogs(TLRPC.messages_Dialogs dialogs, int check) {
+    public void putDialogs(TLGen_messages_Dialogs dialogs, int check) {
         if (dialogs.dialogs.isEmpty()) {
             return;
         }
@@ -19232,6 +19536,68 @@ public class MessagesStorage extends BaseController {
             }
         }
         return max;
+    }
+
+    /**
+     * @param callback receives messages of the chat that are not sent yet (or failed to), newest first; called on the storage queue
+     */
+    public void getDialogUnsentMessages(long dialogId, long topicId, Utilities.Callback<TLGen_messages_Messages_messages> callback) {
+        final long currentUserId = getUserConfig().getClientUserId();
+        storageQueue.postRunnable(() -> {
+            final TLGen_messages_Messages_messages res = new TLGen_messages_Messages_messages();
+            SQLiteCursor cursor = null;
+            try {
+                final ArrayList<Long> usersToLoad = new ArrayList<>();
+                final ArrayList<Long> chatsToLoad = new ArrayList<>();
+                if (topicId != 0) {
+                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT read_state, data, send_state, mid, date, ttl FROM messages_topics WHERE uid = %d AND topic_id = %d AND mid < 0 ORDER BY date DESC, mid ASC", dialogId, topicId));
+                } else {
+                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT read_state, data, send_state, mid, date, ttl FROM messages_v2 WHERE uid = %d AND mid < 0 ORDER BY date DESC, mid ASC", dialogId));
+                }
+                while (cursor.next()) {
+                    final NativeByteBuffer data = cursor.byteBufferValue(1);
+                    if (data == null) {
+                        continue;
+                    }
+                    final TLRPC.Message message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
+                    if (message == null) {
+                        data.reuse();
+                        continue;
+                    }
+                    message.send_state = cursor.intValue(2);
+                    message.id = cursor.intValue(3);
+                    if (dialogId == currentUserId) {
+                        message.out = true;
+                    }
+                    message.readAttachPath(data, currentUserId);
+                    data.reuse();
+                    MessageObject.setUnreadFlags(message, cursor.intValue(0));
+                    message.date = cursor.intValue(4);
+                    message.dialog_id = dialogId;
+                    if (message.ttl == 0) {
+                        message.ttl = cursor.intValue(5);
+                    }
+                    res.messages.add(message);
+                    addUsersAndChatsFromMessage(message, usersToLoad, chatsToLoad, null);
+                }
+                cursor.dispose();
+                cursor = null;
+                if (!usersToLoad.isEmpty()) {
+                    getUsersInternal(usersToLoad, res.users);
+                }
+                if (!chatsToLoad.isEmpty()) {
+                    getChatsInternal(TextUtils.join(",", chatsToLoad), res.chats);
+                }
+            } catch (Exception e) {
+                res.messages.clear();
+                checkSQLException(e);
+            } finally {
+                if (cursor != null) {
+                    cursor.dispose();
+                }
+            }
+            callback.run(res);
+        });
     }
 
     public int getDialogReadMax(boolean outbox, long dialog_id) {
@@ -19305,9 +19671,9 @@ public class MessagesStorage extends BaseController {
         return pts[0];
     }
 
-    public TLRPC.User getUserSync(long userId) {
+    public TLGen_User getUserSync(long userId) {
         CountDownLatch countDownLatch = new CountDownLatch(1);
-        TLRPC.User[] user = new TLRPC.User[1];
+        TLGen_User[] user = new TLGen_User[1];
         storageQueue.postRunnable(() -> {
             user[0] = getUser(userId);
             countDownLatch.countDown();
@@ -19320,9 +19686,9 @@ public class MessagesStorage extends BaseController {
         return user[0];
     }
 
-    public TLRPC.Chat getChatSync(long chatId) {
+    public TLGen_Chat getChatSync(long chatId) {
         CountDownLatch countDownLatch = new CountDownLatch(1);
-        TLRPC.Chat[] chat = new TLRPC.Chat[1];
+        TLGen_Chat[] chat = new TLGen_Chat[1];
         storageQueue.postRunnable(() -> {
             chat[0] = getChat(chatId);
             countDownLatch.countDown();
@@ -19335,10 +19701,10 @@ public class MessagesStorage extends BaseController {
         return chat[0];
     }
 
-    public TLRPC.User getUser(long userId) {
-        TLRPC.User user = null;
+    public TLGen_User getUser(long userId) {
+        TLGen_User user = null;
         try {
-            ArrayList<TLRPC.User> users = new ArrayList<>();
+            ArrayList<TLGen_User> users = new ArrayList<>();
             ArrayList<Long> userIds = new ArrayList<>();
             userIds.add(userId);
             getUsersInternal(userIds, users);
@@ -19351,8 +19717,8 @@ public class MessagesStorage extends BaseController {
         return user;
     }
 
-    public ArrayList<TLRPC.User> getUsers(ArrayList<Long> uids) {
-        ArrayList<TLRPC.User> users = new ArrayList<>();
+    public ArrayList<TLGen_User> getUsers(ArrayList<Long> uids) {
+        ArrayList<TLGen_User> users = new ArrayList<>();
         try {
             getUsersInternal(uids, users);
         } catch (Exception e) {
@@ -19362,8 +19728,8 @@ public class MessagesStorage extends BaseController {
         return users;
     }
 
-    public ArrayList<TLRPC.Chat> getChats(ArrayList<Long> dids) {
-        ArrayList<TLRPC.Chat> chats = new ArrayList<>();
+    public ArrayList<TLGen_Chat> getChats(ArrayList<Long> dids) {
+        ArrayList<TLGen_Chat> chats = new ArrayList<>();
         try {
             getChatsInternal(TextUtils.join(",", dids), chats);
         } catch (Exception e) {
@@ -19373,10 +19739,10 @@ public class MessagesStorage extends BaseController {
         return chats;
     }
 
-    public TLRPC.Chat getChat(long chatId) {
-        TLRPC.Chat chat = null;
+    public TLGen_Chat getChat(long chatId) {
+        TLGen_Chat chat = null;
         try {
-            ArrayList<TLRPC.Chat> chats = new ArrayList<>();
+            ArrayList<TLGen_Chat> chats = new ArrayList<>();
             getChatsInternal("" + chatId, chats);
             if (!chats.isEmpty()) {
                 chat = chats.get(0);
@@ -19402,7 +19768,7 @@ public class MessagesStorage extends BaseController {
     }
 
 
-    public void localSearch(int dialogsType, String query, ArrayList<Object> resultArray, ArrayList<CharSequence> resultArrayNames, ArrayList<TLRPC.User> encUsers, ArrayList<Long> onlyDialogIds, int folderId) {
+    public void localSearch(int dialogsType, String query, ArrayList<Object> resultArray, ArrayList<CharSequence> resultArrayNames, ArrayList<TLGen_User> encUsers, ArrayList<Long> onlyDialogIds, int folderId) {
         long selfUserId = UserConfig.getInstance(currentAccount).getClientUserId();
         SQLiteCursor cursor = null;
         try {
@@ -19475,7 +19841,7 @@ public class MessagesStorage extends BaseController {
             cursor = null;
 
             if (dialogsType != 4 && (savedMessages).startsWith(search1) || savedMessages2.startsWith(search1)) {
-                TLRPC.User user = UserConfig.getInstance(currentAccount).getCurrentUser();
+                TLGen_User user = UserConfig.getInstance(currentAccount).getCurrentUser();
                 DialogsSearchAdapter.DialogSearchResult dialogSearchResult = new DialogsSearchAdapter.DialogSearchResult();
                 dialogSearchResult.date = Integer.MAX_VALUE;
                 dialogSearchResult.name = savedMessages;
@@ -19485,7 +19851,7 @@ public class MessagesStorage extends BaseController {
             }
 
             if (dialogsType != 4 && (replies).startsWith(search1) || replies2.startsWith(search1)) {
-                TLRPC.User user = getMessagesController().getUser(708513L);
+                TLGen_User user = getMessagesController().getUser(708513L);
                 if (user == null) {
                     user = getMessagesController().getUser(UserObject.REPLY_BOT);
                 }
@@ -19525,7 +19891,7 @@ public class MessagesStorage extends BaseController {
                         if (found != 0) {
                             NativeByteBuffer data = cursor.byteBufferValue(0);
                             if (data != null) {
-                                TLRPC.User user = TLRPC.User.TLdeserialize(data, data.readInt32(false), false);
+                                TLGen_User user = TLGen_User.TLdeserialize(data, data.readInt32(false), false);
                                 data.reuse();
                                 if (dialogsType == DialogsActivity.DIALOGS_TYPE_BOT_REQUEST_PEER && (onlyDialogIds == null || !onlyDialogIds.contains(user.id))) {
                                     continue;
@@ -19571,7 +19937,7 @@ public class MessagesStorage extends BaseController {
                         if (found > 0) {
                             NativeByteBuffer data = cursor.byteBufferValue(0);
                             if (data != null) {
-                                TLRPC.Chat chat = TLRPC.Chat.TLdeserialize(data, data.readInt32(false), false);
+                                TLGen_Chat chat = TLGen_Chat.TLdeserialize(data, data.readInt32(false), false);
                                 data.reuse();
                                 if (dialogsType == DialogsActivity.DIALOGS_TYPE_BOT_REQUEST_PEER && (onlyDialogIds == null || !onlyDialogIds.contains(-chat.id))) {
                                     continue;
@@ -19649,7 +20015,7 @@ public class MessagesStorage extends BaseController {
 
                         if (found != 0) {
                             TLRPC.EncryptedChat chat = null;
-                            TLRPC.User user = null;
+                            TLGen_User user = null;
                             NativeByteBuffer data = cursor.byteBufferValue(0);
                             if (data != null) {
                                 chat = TLRPC.EncryptedChat.TLdeserialize(data, data.readInt32(false), false);
@@ -19657,7 +20023,7 @@ public class MessagesStorage extends BaseController {
                             }
                             data = cursor.byteBufferValue(6);
                             if (data != null) {
-                                user = TLRPC.User.TLdeserialize(data, data.readInt32(false), false);
+                                user = TLGen_User.TLdeserialize(data, data.readInt32(false), false);
                                 data.reuse();
                             }
                             if (chat != null && user != null) {
@@ -19761,7 +20127,7 @@ public class MessagesStorage extends BaseController {
                         if (found != 0) {
                             NativeByteBuffer data = cursor.byteBufferValue(0);
                             if (data != null) {
-                                TLRPC.User user = TLRPC.User.TLdeserialize(data, data.readInt32(false), false);
+                                TLGen_User user = TLGen_User.TLdeserialize(data, data.readInt32(false), false);
                                 data.reuse();
                                 if (user.status != null) {
                                     user.status.expires = cursor.intValue(1);
@@ -20045,21 +20411,21 @@ public class MessagesStorage extends BaseController {
     }
 
 
-    public void putGiftChatTheme(TLRPC.ChatTheme theme) {
+    public void putGiftChatTheme(TLGen_ChatTheme theme) {
         putGiftChatThemes(Collections.singletonList(theme));
     }
 
-    public void putGiftChatThemes(List<TLRPC.ChatTheme> themes) {
+    public void putGiftChatThemes(List<TLGen_ChatTheme> themes) {
         executeInStorageQueue(() -> {
             SQLitePreparedStatement state = null;
             try {
                 state = database.executeFast("REPLACE INTO gift_themes VALUES(?, ?)");
-                for (TLRPC.ChatTheme theme: themes) {
-                    if (!(theme instanceof TLRPC.TL_chatThemeUniqueGift)) {
+                for (TLGen_ChatTheme theme: themes) {
+                    if (!(theme instanceof TLGen_ChatTheme_chatThemeUniqueGift)) {
                         continue;
                     }
 
-                    final TLRPC.TL_chatThemeUniqueGift giftTheme = (TLRPC.TL_chatThemeUniqueGift) theme;
+                    final TLGen_ChatTheme_chatThemeUniqueGift giftTheme = (TLGen_ChatTheme_chatThemeUniqueGift) theme;
 
                     state.requery();
                     state.bindString(1, giftTheme.gift.slug);
@@ -20085,21 +20451,21 @@ public class MessagesStorage extends BaseController {
         });
     }
 
-    public void loadGiftChatTheme(Utilities.Callback<List<TLRPC.TL_chatThemeUniqueGift>> callback) {
+    public void loadGiftChatTheme(Utilities.Callback<List<TLGen_ChatTheme_chatThemeUniqueGift>> callback) {
         executeInStorageQueue(() -> {
             SQLiteCursor cursor = null;
             boolean success = false;
             try {
-                List<TLRPC.TL_chatThemeUniqueGift> gifts = new ArrayList<>();
+                List<TLGen_ChatTheme_chatThemeUniqueGift> gifts = new ArrayList<>();
                 cursor = database.queryFinalized("SELECT data FROM gift_themes");
                 while (cursor.next()) {
                     NativeByteBuffer data = cursor.byteBufferValue(0);
                     if (data != null) {
-                        TLRPC.ChatTheme chatTheme = TLRPC.ChatTheme.TLdeserialize(data, data.readInt32(false), false);
+                        TLGen_ChatTheme chatTheme = TLGen_ChatTheme.TLdeserialize(data, data.readInt32(false), false);
                         data.reuse();
 
-                        if (chatTheme instanceof TLRPC.TL_chatThemeUniqueGift) {
-                            gifts.add((TLRPC.TL_chatThemeUniqueGift) chatTheme);
+                        if (chatTheme instanceof TLGen_ChatTheme_chatThemeUniqueGift) {
+                            gifts.add((TLGen_ChatTheme_chatThemeUniqueGift) chatTheme);
                         }
                     }
                 }
@@ -20153,7 +20519,7 @@ public class MessagesStorage extends BaseController {
                 state.bindInteger(2, album.album_id);
                 state.bindInteger(3, i);
 
-                TL_stories.TL_storyAlbum tl = album.toTl();
+                TLGen_StoryAlbum tl = album.toTl();
                 NativeByteBuffer data = new NativeByteBuffer(tl.getObjectSize());
                 tl.serializeToStream(data);
 
@@ -20180,7 +20546,7 @@ public class MessagesStorage extends BaseController {
                 while (cursor.next()) {
                     final NativeByteBuffer data = cursor.byteBufferValue(0);
                     if (data != null) {
-                        final TL_stories.TL_storyAlbum album = TL_stories.TL_storyAlbum.TLdeserialize(data, data.readInt32(false), false);
+                        final TLGen_StoryAlbum album = TLGen_StoryAlbum.TLdeserialize(data, data.readInt32(false), false);
                         data.reuse();
                         if (album == null) {
                             continue;
@@ -20214,7 +20580,7 @@ public class MessagesStorage extends BaseController {
         if (value == -1) {
             value = 0;
             if (dialogId < 0) {
-                TLRPC.Chat chat = getChat(-dialogId);
+                TLGen_Chat chat = getChat(-dialogId);
                 if (chat != null && chat.forum) {
                     value |= FORUM_TYPE_CHAT;
                     if (chat.forum_tabs) {
@@ -20225,7 +20591,7 @@ public class MessagesStorage extends BaseController {
                     value |= FORUM_TYPE_DIRECT;
                 }
             } else {
-                TLRPC.User user = getUser(dialogId);
+                TLGen_User user = getUser(dialogId);
                 if (user != null && user.bot_forum_view) {
                     value |= FORUM_TYPE_BOT;
                 }
@@ -20235,13 +20601,13 @@ public class MessagesStorage extends BaseController {
         return value;
     }
 
-    private static boolean isMessageActionTypeWithReply(TLRPC.MessageAction action) {
-        return action instanceof TLRPC.TL_messageActionPinMessage
-            || action instanceof TLRPC.TL_messageActionPaymentSent
-            || action instanceof TLRPC.TL_messageActionGameScore
-            || action instanceof TLRPC.TL_messageActionSuggestedPostApproval
-            || action instanceof TLRPC.TL_messageActionPollAppendAnswer
-            || action instanceof TLRPC.TL_messageActionPollDeleteAnswer;
+    private static boolean isMessageActionTypeWithReply(TLGen_MessageAction action) {
+        return action instanceof TLGen_MessageAction_messageActionPinMessage
+            || action instanceof TLGen_MessageAction_messageActionPaymentSent
+            || action instanceof TLGen_MessageAction_messageActionGameScore
+            || action instanceof TLGen_MessageAction_messageActionSuggestedPostApproval
+            || action instanceof TLGen_MessageAction_messageActionPollAppendAnswer
+            || action instanceof TLGen_MessageAction_messageActionPollDeleteAnswer;
     }
 
     private boolean isForum(long dialogId, int type) {

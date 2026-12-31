@@ -86,6 +86,7 @@ import org.telegram.ui.Components.EditTextEmoji;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.SizeNotifierFrameLayout;
+import org.telegram.tlgen.*;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -680,8 +681,8 @@ public class DocumentSelectActivity extends BaseFragment {
             if (chatActivity == null) {
                 return false;
             }
-            TLRPC.Chat chat = chatActivity.getCurrentChat();
-            TLRPC.User user = chatActivity.getCurrentUser();
+            TLGen_Chat chat = chatActivity.getCurrentChat();
+            TLGen_User user = chatActivity.getCurrentUser();
             if (chatActivity.getCurrentEncryptedChat() != null) {
                 return false;
             }

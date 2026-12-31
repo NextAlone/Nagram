@@ -16,7 +16,6 @@ import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
-import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_account;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
@@ -33,6 +32,7 @@ import org.telegram.ui.Components.EditTextBoldCursor;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.SettingsActivity;
+import org.telegram.tlgen.*;
 
 import java.util.ArrayList;
 
@@ -95,14 +95,14 @@ public class NekoAccountSettingsActivity extends BaseNekoXSettingsActivity {
                         progressDialog.show();
 
                         // delete dialogs
-                        ArrayList<TLRPC.Dialog> dialogs = new ArrayList<>(getMessagesController().getAllDialogs());
-                        for (TLRPC.Dialog TLdialog : dialogs) {
-                            if (TLdialog instanceof TLRPC.TL_dialogFolder) {
+                        ArrayList<TLGen_Dialog> dialogs = new ArrayList<>(getMessagesController().getAllDialogs());
+                        for (TLGen_Dialog TLdialog : dialogs) {
+                            if (TLdialog instanceof TLGen_Dialog_dialogFolder) {
                                 continue;
                             }
-                            TLRPC.Peer peer = getMessagesController().getPeer((int) TLdialog.id);
+                            TLGen_Peer peer = getMessagesController().getPeer((int) TLdialog.id);
                             if (peer.channel_id != 0) {
-                                TLRPC.Chat chat = getMessagesController().getChat(peer.channel_id);
+                                TLGen_Chat chat = getMessagesController().getChat(peer.channel_id);
                                 if (!chat.broadcast) {
                                     if (ChatObject.isChannel(chat) && chat.megagroup && ChatObject.canUserDoAction(chat, ChatObject.ACTION_DELETE_MESSAGES)) {
                                         getMessagesController().deleteUserChannelHistory(chat, UserConfig.getInstance(currentAccount).getCurrentUser(), null, 0);
@@ -116,7 +116,7 @@ public class NekoAccountSettingsActivity extends BaseNekoXSettingsActivity {
                             }
                         }
                         // delete account
-                        TL_account.deleteAccount req = new TL_account.deleteAccount();
+                        TLMethod_account_deleteAccount_layer142 req = new TLMethod_account_deleteAccount_layer142();
                         req.reason = "Meow";
                         getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                             try {
@@ -124,7 +124,7 @@ public class NekoAccountSettingsActivity extends BaseNekoXSettingsActivity {
                             } catch (Exception e) {
                                 FileLog.e(e);
                             }
-                            if (response instanceof TLRPC.TL_boolTrue) {
+                            if (TLGen_Bool.boolTrue.is(response)) {
                                 getMessagesController().performLogout(0);
                             } else if (error == null || error.code != -1000) {
                                 String errorText = LocaleController.getString("ErrorOccurred", R.string.ErrorOccurred);

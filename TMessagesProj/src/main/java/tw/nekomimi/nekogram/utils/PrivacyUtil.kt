@@ -8,8 +8,16 @@ import org.telegram.messenger.LocaleController
 import org.telegram.messenger.MessagesController
 import org.telegram.messenger.R
 import org.telegram.tgnet.ConnectionsManager
-import org.telegram.tgnet.TLRPC
-import org.telegram.tgnet.tl.TL_account
+import org.telegram.tlgen.TLGen_InputPrivacyKey
+import org.telegram.tlgen.TLGen_InputPrivacyRule
+import org.telegram.tlgen.TLGen_InputPrivacyRule_inputPrivacyValueAllowContacts
+import org.telegram.tlgen.TLGen_InputPrivacyRule_inputPrivacyValueDisallowAll
+import org.telegram.tlgen.TLGen_PrivacyRule_privacyValueAllowAll
+import org.telegram.tlgen.TLGen_account_Password
+import org.telegram.tlgen.TLGen_account_PrivacyRules
+import org.telegram.tlgen.TLMethod_account_getPassword
+import org.telegram.tlgen.TLMethod_account_getPrivacy
+import org.telegram.tlgen.TLMethod_account_setPrivacy
 import org.telegram.ui.ActionBar.AlertDialog
 import org.telegram.ui.ActionBar.Theme
 import org.telegram.ui.LaunchActivity
@@ -22,13 +30,13 @@ object PrivacyUtil {
     fun postCheckAll(ctx: Context, account: Int) {
         val settings = MessagesController.getMainSettings(account)
         if (!settings.getBoolean("privacy_warning_skip_phone_number", false)) {
-            postCheckPrivacy(account, TLRPC.TL_inputPrivacyKeyPhoneNumber()) { showPrivacyAlert(ctx, account, 0) }
+            postCheckPrivacy(account, TLGen_InputPrivacyKey.inputPrivacyKeyPhoneNumber) { showPrivacyAlert(ctx, account, 0) }
         }
         if (!settings.getBoolean("privacy_warning_skip_add_by_phone", false)) {
-            postCheckPrivacy(account, TLRPC.TL_inputPrivacyKeyAddedByPhone()) { showPrivacyAlert(ctx, account, 1) }
+            postCheckPrivacy(account, TLGen_InputPrivacyKey.inputPrivacyKeyAddedByPhone) { showPrivacyAlert(ctx, account, 1) }
         }
         if (!settings.getBoolean("privacy_warning_skip_p2p", false)) {
-            postCheckPrivacy(account, TLRPC.TL_inputPrivacyKeyPhoneP2P()) { showPrivacyAlert(ctx, account, 2) }
+            postCheckPrivacy(account, TLGen_InputPrivacyKey.inputPrivacyKeyPhoneP2P) { showPrivacyAlert(ctx, account, 2) }
         }
         if (!settings.getBoolean("privacy_warning_skip_2fa", false)) {
             postCheckAllow2fa(ctx, account)
@@ -39,12 +47,12 @@ object PrivacyUtil {
      * 查询一项隐私设置，未设置规则或对所有人开放时在主线程回调 onOpenToAll。
      * 请求回调是在 stageQueue 线程执行的，弹窗必须切回主线程，不能直接在回调里 show。
      */
-    private fun postCheckPrivacy(account: Int, key: TLRPC.InputPrivacyKey, onOpenToAll: Runnable) {
+    private fun postCheckPrivacy(account: Int, privacyKey: TLGen_InputPrivacyKey, onOpenToAll: Runnable) {
         ConnectionsManager.getInstance(account).sendRequest(
-            TL_account.getPrivacy().apply { this.key = key },
+            TLMethod_account_getPrivacy().apply { this.key = privacyKey },
             { response, _ ->
-                val openToAll = response is TL_account.privacyRules &&
-                        (response.rules.isEmpty() || response.rules.any { it is TLRPC.TL_privacyValueAllowAll })
+                val openToAll = response is TLGen_account_PrivacyRules &&
+                        (response.rules.isEmpty() || response.rules.any { it is TLGen_PrivacyRule_privacyValueAllowAll })
                 if (openToAll) {
                     AndroidUtilities.runOnUIThread(onOpenToAll)
                 }
@@ -55,9 +63,9 @@ object PrivacyUtil {
 
     private fun postCheckAllow2fa(ctx: Context, account: Int) {
         ConnectionsManager.getInstance(account).sendRequest(
-            TL_account.getPassword(),
+            TLMethod_account_getPassword(),
             { response, _ ->
-                if (response is TL_account.Password && !response.has_password) {
+                if (response is TLGen_account_Password && !response.has_password) {
                     AndroidUtilities.runOnUIThread { show2faAlert(ctx, account, response) }
                 }
             },
@@ -77,16 +85,16 @@ object PrivacyUtil {
         }))
 
         builder.setPositiveButton(LocaleController.getString(R.string.ApplySuggestion)) { _, _ ->
-            ConnectionsManager.getInstance(account).sendRequest(TL_account.setPrivacy().apply {
+            ConnectionsManager.getInstance(account).sendRequest(TLMethod_account_setPrivacy().apply {
                 key = when (type) {
-                    0 -> TLRPC.TL_inputPrivacyKeyPhoneNumber()
-                    1 -> TLRPC.TL_inputPrivacyKeyAddedByPhone()
-                    else -> TLRPC.TL_inputPrivacyKeyPhoneP2P()
+                    0 -> TLGen_InputPrivacyKey.inputPrivacyKeyPhoneNumber
+                    1 -> TLGen_InputPrivacyKey.inputPrivacyKeyAddedByPhone
+                    else -> TLGen_InputPrivacyKey.inputPrivacyKeyPhoneP2P
                 }
-                rules = arrayListOf(when (type) {
-                    0 -> TLRPC.TL_inputPrivacyValueDisallowAll()
-                    1 -> TLRPC.TL_inputPrivacyValueAllowContacts()
-                    else -> TLRPC.TL_inputPrivacyValueDisallowAll()
+                rules = arrayListOf<TLGen_InputPrivacyRule>(when (type) {
+                    0 -> TLGen_InputPrivacyRule_inputPrivacyValueDisallowAll()
+                    1 -> TLGen_InputPrivacyRule_inputPrivacyValueAllowContacts()
+                    else -> TLGen_InputPrivacyRule_inputPrivacyValueDisallowAll()
                 })
             }) { _, _ -> /* ignored */ }
         }
@@ -113,7 +121,7 @@ object PrivacyUtil {
     }
 
     /** 只能在主线程调用 */
-    private fun show2faAlert(ctx: Context, account: Int, password: TL_account.Password) {
+    private fun show2faAlert(ctx: Context, account: Int, password: TLGen_account_Password) {
         val builder = AlertDialog.Builder(ctx)
 
         builder.setTitle(LocaleController.getString(R.string.PrivacyNotice))

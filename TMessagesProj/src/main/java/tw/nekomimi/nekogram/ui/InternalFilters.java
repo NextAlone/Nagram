@@ -4,28 +4,29 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 
 import java.util.LinkedList;
 
 public class InternalFilters {
 
-    public static LinkedList<TLRPC.TL_dialogFilterSuggested> internalFilters = new LinkedList<>();
+    public static LinkedList<TLGen_DialogFilterSuggested> internalFilters = new LinkedList<>();
 
-    public static final TLRPC.DialogFilter usersFilter;
+    public static final TLGen_DialogFilter usersFilter;
 
-    public static final TLRPC.DialogFilter contactsFilter;
+    public static final TLGen_DialogFilter contactsFilter;
 
-    public static final TLRPC.DialogFilter groupsFilter;
+    public static final TLGen_DialogFilter groupsFilter;
 
-    public static final TLRPC.DialogFilter channelsFilter;
+    public static final TLGen_DialogFilter channelsFilter;
 
-    public static final TLRPC.DialogFilter botsFilter;
+    public static final TLGen_DialogFilter botsFilter;
 
-    public static final TLRPC.DialogFilter unmutedFilter;
+    public static final TLGen_DialogFilter unmutedFilter;
 
-    public static final TLRPC.DialogFilter unreadFilter;
+    public static final TLGen_DialogFilter unreadFilter;
 
-    public static final TLRPC.DialogFilter unmutedAndUnreadFilter;
+    public static final TLGen_DialogFilter unmutedAndUnreadFilter;
 
     static {
 
@@ -156,19 +157,19 @@ public class InternalFilters {
     @FunctionalInterface
     interface FilterBuilder {
 
-        void apply(TLRPC.DialogFilter filter);
+        void apply(TLGen_DialogFilter filter);
 
     }
 
     private static int currId = 10;
 
-    private static TLRPC.DialogFilter mkFilter(String name, String description, int flag, FilterBuilder builder) {
+    private static TLGen_DialogFilter mkFilter(String name, String description, int flag, FilterBuilder builder) {
 
-        TLRPC.TL_dialogFilterSuggested suggestedFilter = new TLRPC.TL_dialogFilterSuggested();
+        TLGen_DialogFilterSuggested suggestedFilter = new TLGen_DialogFilterSuggested();
 
         suggestedFilter.description = description != null ? description : "Nya ~";
 
-        suggestedFilter.filter = new TLRPC.TL_dialogFilter();
+        suggestedFilter.filter = new TLGen_DialogFilter_dialogFilter();
 
         suggestedFilter.filter.id = currId;
 

@@ -9,6 +9,7 @@ import org.telegram.messenger.FileLog;
 import org.telegram.tgnet.AbstractSerializedData;
 import org.telegram.tgnet.SerializedData;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -154,11 +155,11 @@ public class PeerColorHelper extends BaseRemoteHelper {
         return null;
     }
 
-    public Integer getColorId(TLRPC.User user) {
+    public Integer getColorId(TLGen_User user) {
         return getColorId(user.id);
     }
 
-    public Integer getColorId(TLRPC.Chat chat) {
+    public Integer getColorId(TLGen_Chat chat) {
         return getColorId(-chat.id);
     }
 
@@ -173,12 +174,12 @@ public class PeerColorHelper extends BaseRemoteHelper {
         return null;
     }
 
-    public Long getEmojiId(TLRPC.User user) {
+    public Long getEmojiId(TLGen_User user) {
         if (user == null) return null;
         return getEmojiId(user.id);
     }
 
-    public Long getEmojiId(TLRPC.Chat chat) {
+    public Long getEmojiId(TLGen_Chat chat) {
         if (chat == null) return null;
         return getEmojiId(-chat.id);
     }
@@ -194,11 +195,11 @@ public class PeerColorHelper extends BaseRemoteHelper {
         return null;
     }
 
-    public Integer getProfileColorId(TLRPC.User user) {
+    public Integer getProfileColorId(TLGen_User user) {
         return getProfileColorId(user.id);
     }
 
-    public Integer getProfileColorId(TLRPC.Chat chat) {
+    public Integer getProfileColorId(TLGen_Chat chat) {
         return getProfileColorId(-chat.id);
     }
 
@@ -213,12 +214,12 @@ public class PeerColorHelper extends BaseRemoteHelper {
         return null;
     }
 
-    public Long getProfileEmojiId(TLRPC.User user) {
+    public Long getProfileEmojiId(TLGen_User user) {
         if (user == null) return null;
         return getProfileEmojiId(user.id);
     }
 
-    public Long getProfileEmojiId(TLRPC.Chat chat) {
+    public Long getProfileEmojiId(TLGen_Chat chat) {
         if (chat == null) return null;
         return getEmojiId(-chat.id);
     }

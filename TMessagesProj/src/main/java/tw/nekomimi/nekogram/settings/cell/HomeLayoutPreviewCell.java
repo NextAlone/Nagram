@@ -48,6 +48,7 @@ import org.telegram.ui.Components.ProxyDrawable;
 import org.telegram.ui.Components.glass.GlassTabView;
 import org.telegram.ui.DialogsActivity;
 import org.telegram.ui.MainTabsLayout;
+import org.telegram.tlgen.*;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -455,7 +456,7 @@ public class HomeLayoutPreviewCell extends LinearLayout implements NotificationC
         updateStatus(animated);
         String title = NaConfig.INSTANCE.getCustomTitle().String();
         if (NaConfig.INSTANCE.getCustomTitleUserName().Bool()) {
-            TLRPC.User self = UserConfig.getInstance(currentAccount).getCurrentUser();
+            TLGen_User self = UserConfig.getInstance(currentAccount).getCurrentUser();
             if (self != null && self.first_name != null) {
                 title = self.first_name;
             }
@@ -476,7 +477,7 @@ public class HomeLayoutPreviewCell extends LinearLayout implements NotificationC
     }
 
     private void updateStatus(boolean animated) {
-        TLRPC.User currentUser = UserConfig.getInstance(currentAccount).getCurrentUser();
+        TLGen_User currentUser = UserConfig.getInstance(currentAccount).getCurrentUser();
         currentStatusDrawable = null;
         if (currentUser != null) {
             Long emojiStatusDocumentId = UserObject.getEmojiStatusDocumentId(currentUser);

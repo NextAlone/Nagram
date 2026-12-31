@@ -40,6 +40,7 @@ import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.voip.VoIPService;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.SimpleTextView;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
@@ -78,9 +79,9 @@ public class GroupCallUserCell extends FrameLayout implements Theme.Colorable {
     private AvatarDrawable avatarDrawable;
 
     private ChatObject.Call currentCall;
-    private TLRPC.GroupCallParticipant participant;
-    private TLRPC.User currentUser;
-    private TLRPC.Chat currentChat;
+    private TLGen_GroupCallParticipant participant;
+    private TLGen_User currentUser;
+    private TLGen_Chat currentChat;
 
     private Paint dividerPaint;
 
@@ -465,7 +466,7 @@ public class GroupCallUserCell extends FrameLayout implements Theme.Colorable {
         return avatarImageView.getImageReceiver().hasNotThumb();
     }
 
-    public void setData(AccountInstance account, TLRPC.GroupCallParticipant groupCallParticipant, ChatObject.Call call, long self, TLRPC.FileLocation uploadingAvatar, boolean animated) {
+    public void setData(AccountInstance account, TLGen_GroupCallParticipant groupCallParticipant, ChatObject.Call call, long self, TLRPC.FileLocation uploadingAvatar, boolean animated) {
         currentCall = call;
         accountInstance = account;
         selfId = self;
@@ -481,7 +482,7 @@ public class GroupCallUserCell extends FrameLayout implements Theme.Colorable {
 
             nameTextView.setText(UserObject.getUserName(currentUser));
             botVerificationIcon = DialogObject.getBotVerificationIcon(currentUser);
-            if (currentUser != null && currentUser.verifiedExtended()) {
+            if (currentUser != null && TLRPC.verifiedExtended(currentUser)) {
                 rightDrawable.set(verifiedDrawable = (verifiedDrawable == null ? new VerifiedDrawable(getContext()) : verifiedDrawable), animated);
             } else if (currentUser != null && DialogObject.getEmojiStatusDocumentId(currentUser.emoji_status) != 0) {
                 rightDrawable.set(DialogObject.getEmojiStatusDocumentId(currentUser.emoji_status), animated);
@@ -521,7 +522,7 @@ public class GroupCallUserCell extends FrameLayout implements Theme.Colorable {
             botVerificationIcon = DialogObject.getBotVerificationIcon(currentChat);
             if (currentChat != null) {
                 nameTextView.setText(currentChat.title);
-                if (currentChat.verifiedExtended()) {
+                if (TLRPC.verifiedExtended(currentChat)) {
                     rightDrawable.set(verifiedDrawable = (verifiedDrawable == null ? new VerifiedDrawable(getContext()) : verifiedDrawable), animated);
                 } else if (currentChat != null && DialogObject.getEmojiStatusDocumentId(currentChat.emoji_status) != 0) {
                     rightDrawable.set(DialogObject.getEmojiStatusDocumentId(currentChat.emoji_status), animated);
@@ -567,7 +568,7 @@ public class GroupCallUserCell extends FrameLayout implements Theme.Colorable {
         }
     }
 
-    public TLRPC.GroupCallParticipant getParticipant() {
+    public TLGen_GroupCallParticipant getParticipant() {
         return participant;
     }
 
@@ -674,7 +675,7 @@ public class GroupCallUserCell extends FrameLayout implements Theme.Colorable {
             }
         }
 
-        TLRPC.GroupCallParticipant newParticipant = currentCall.participants.get(MessageObject.getPeerId(participant.peer));
+        TLGen_GroupCallParticipant newParticipant = currentCall.participants.get(MessageObject.getPeerId(participant.peer));
         if (newParticipant != null) {
             participant = newParticipant;
         }

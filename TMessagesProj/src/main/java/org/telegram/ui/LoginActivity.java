@@ -8,7 +8,9 @@
 
 package org.telegram.ui;
 
+import org.telegram.messenger.simbinding.SimBindActivity;
 import org.telegram.messenger.simbinding.SimBindController;
+import org.telegram.messenger.SmsReceiver;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.replaceArrows;
 import static org.telegram.messenger.AndroidUtilities.replaceSingleTag;
@@ -51,6 +53,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Looper;
+import android.provider.Settings;
 import android.telephony.PhoneNumberUtils;
 import android.telephony.SignalStrength;
 import android.telephony.SubscriptionInfo;
@@ -106,21 +109,7 @@ import com.android.billingclient.api.BillingFlowParams;
 import com.android.billingclient.api.ProductDetails;
 import com.android.billingclient.api.Purchase;
 import com.android.billingclient.api.QueryProductDetailsParams;
-//import com.google.android.gms.auth.api.signin.GoogleSignIn;
-//import com.google.android.gms.auth.api.signin.GoogleSignInAccount;
-//import com.google.android.gms.auth.api.signin.GoogleSignInClient;
-//import com.google.android.gms.auth.api.signin.GoogleSignInOptions;
-//import com.google.android.gms.common.api.ApiException;
-//import com.google.android.gms.safetynet.SafetyNet;
-//import com.google.android.gms.tasks.CancellationTokenSource;
-//import com.google.android.gms.tasks.Task;
-//import com.google.android.play.core.integrity.IntegrityManager;
-//import com.google.android.play.core.integrity.IntegrityManagerFactory;
-//import com.google.android.play.core.integrity.IntegrityTokenRequest;
-//import com.google.android.play.core.integrity.IntegrityTokenResponse;
-//import com.google.firebase.pnv.VerificationSupportResult;
 
-import org.json.JSONException;
 import org.json.JSONObject;
 import org.telegram.PhoneFormat.PhoneFormat;
 import org.telegram.messenger.AccountInstance;
@@ -134,7 +123,6 @@ import org.telegram.messenger.CallReceiver;
 import org.telegram.messenger.ContactsController;
 import org.telegram.messenger.Emoji;
 import org.telegram.messenger.FileLog;
-import org.telegram.messenger.FirebasePhoneNumberVerificationHelper;
 import org.telegram.messenger.ImageLocation;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MediaDataController;
@@ -143,7 +131,6 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.PasskeysController;
-import org.telegram.messenger.PushListenerController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SRPHelper;
 import org.telegram.messenger.SharedConfig;
@@ -155,8 +142,7 @@ import org.telegram.tgnet.SerializedData;
 import org.telegram.tgnet.TLMethod;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
-import org.telegram.tgnet.tl.TL_account;
-import org.telegram.tgnet.tl.TL_update;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
 import org.telegram.ui.ActionBar.AlertDialog;
@@ -216,10 +202,12 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -227,8 +215,6 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.Timer;
 import java.util.TimerTask;
-import java.util.concurrent.CancellationException;
-import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -265,7 +251,8 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
     private final static int MODE_LOGIN = 0,
             MODE_CANCEL_ACCOUNT_DELETION = 1,
             MODE_CHANGE_PHONE_NUMBER = 2,
-            MODE_CHANGE_LOGIN_EMAIL = 3;
+            MODE_CHANGE_LOGIN_EMAIL = 3,
+            MODE_SIM_BIND = 4;
 
     private final static int VIEW_PHONE_INPUT = 0,
             VIEW_CODE_MESSAGE = 1,
@@ -309,7 +296,8 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             MODE_LOGIN,
             MODE_CANCEL_ACCOUNT_DELETION,
             MODE_CHANGE_PHONE_NUMBER,
-            MODE_CHANGE_LOGIN_EMAIL
+            MODE_CHANGE_LOGIN_EMAIL,
+            MODE_SIM_BIND
     })
     public @interface ActivityMode {}
 
@@ -362,13 +350,14 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
     private boolean newAccount;
     private boolean syncContacts = false;
     private boolean testBackend = false;
+    private static final int REQUEST_CODE_LOGIN_SIM = 241;
 
     @ActivityMode
     private int activityMode = MODE_LOGIN;
 
     private String cancelDeletionPhone;
     private Bundle cancelDeletionParams;
-    private TLRPC.TL_auth_sentCode cancelDeletionCode;
+    private TLGen_auth_SentCode_sentCode cancelDeletionCode;
 
     private int currentDoneType;
     private AnimatorSet[] showDoneAnimation = new AnimatorSet[2];
@@ -409,6 +398,8 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
     private final static int done_button = 1;
 
     private boolean needRequestPermissions;
+    private boolean waitingShowPermissions;
+    private int pendingShowPermissionRequests;
 
     private Runnable emailChangeFinishCallback;
     private @Nullable Runnable emailChangeSkipCallback;
@@ -421,7 +412,6 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
     private Runnable[] editDoneCallback = new Runnable[2];
     private boolean[] postedEditDoneCallback = new boolean[2];
 
-    private boolean forceDisableSafetyNet;
 
     // NekoX Definitions
 
@@ -437,7 +427,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
     private static final int menu_passkey_login = 9;
     private static final int menu_passkey_qr = 10;
 
-    TLRPC.TL_auth_exportLoginToken exportLoginTokenRequest = null;
+    TLMethod_auth_exportLoginToken exportLoginTokenRequest = null;
     AlertDialog exportLoginTokenProgress = null;
     android.app.AlertDialog exportLoginTokenDialog = null;
 
@@ -549,11 +539,20 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         return this;
     }
 
-    public LoginActivity cancelAccountDeletion(String phone, Bundle params, TLRPC.TL_auth_sentCode sentCode) {
+    public LoginActivity cancelAccountDeletion(String phone, Bundle params, TLGen_auth_SentCode_sentCode sentCode) {
         cancelDeletionPhone = phone;
         cancelDeletionParams = params;
         cancelDeletionCode = sentCode;
         activityMode = MODE_CANCEL_ACCOUNT_DELETION;
+        return this;
+    }
+
+    /** Code of account.requestSimBind: confirmed with account.confirmSimBind, the session gets bound to the SIM. */
+    public LoginActivity simBind(String phone, Bundle params, TLGen_auth_SentCode_sentCode sentCode) {
+        cancelDeletionPhone = phone;
+        cancelDeletionParams = params;
+        cancelDeletionCode = sentCode;
+        activityMode = MODE_SIM_BIND;
         return this;
     }
 
@@ -564,6 +563,19 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
     private boolean isInCancelAccountDeletionMode() {
         return activityMode == MODE_CANCEL_ACCOUNT_DELETION;
+    }
+
+    /**
+     * The SIM binding code proves the SIM is in this device only when SMS Retriever read it here, so outside the test
+     * backend the code field and keyboard are hidden and a typed code is never sent.
+     */
+    private boolean isSimBindAutoOnly() {
+        return activityMode == MODE_SIM_BIND && !getConnectionsManager().isTestBackend();
+    }
+
+    /** The screen opens on a code already sent for an action of the logged in account (no phone input). */
+    private boolean isInSentCodeMode() {
+        return activityMode == MODE_CANCEL_ACCOUNT_DELETION || activityMode == MODE_SIM_BIND;
     }
 
     @Override
@@ -595,6 +607,9 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         ApplicationLoader.loadAccount(currentAccount);
         getNotificationCenter().addWeakObserver(this, NotificationCenter.didUpdateConnectionState);
         getNotificationCenter().addWeakObserver(this, NotificationCenter.newSuggestionsAvailable);
+        if (activityMode == MODE_LOGIN) {
+            getMessagesController().loadAppConfigBeforeLogin();
+        }
         return super.onFragmentCreate();
     }
 
@@ -878,16 +893,16 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             } else if (id == menu_passkey_qr) {
                 LoginQrScanner.showScanner(this, (authorization, err) -> {
                     if ("CANCELLED".equals(err)) return;
-                    if (authorization instanceof TLRPC.TL_auth_authorization) {
-                        onAuthSuccess((TLRPC.TL_auth_authorization) authorization);
+                    if (authorization instanceof TLGen_auth_Authorization_authorization) {
+                        onAuthSuccess((TLGen_auth_Authorization_authorization) authorization);
                         return;
                     }
                     if (err != null && err.contains("SESSION_PASSWORD_NEEDED")) {
-                        var req = new TL_account.getPassword();
+                        var req = new TLMethod_account_getPassword();
                         ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                             showDoneButton(false, true);
                             if (error == null) {
-                                var password = (TL_account.Password) response;
+                                var password = (TLGen_account_Password) response;
                                 if (!TwoStepVerificationActivity.canHandleCurrentPassword(password, true)) {
                                     AlertsCreator.showUpdateAppAlert(getParentActivity(), getString(R.string.UpdateAppAlert), true);
                                     return;
@@ -977,7 +992,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
         updateColors();
 
-        if (isInCancelAccountDeletionMode()) {
+        if (isInSentCodeMode()) {
             fillNextCodeParams(cancelDeletionParams, cancelDeletionCode, false);
         }
         if (pendingOpen != null) {
@@ -1117,10 +1132,18 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
     @Override
     public void onRequestPermissionsResultFragment(int requestCode, String[] permissions, int[] grantResults) {
+        if (requestCode == BasePermissionsActivity.REQUEST_CODE_CALLS && (permissions.length == 0 || grantResults.length == 0)) {
+            onShowPermissionsResult();
+            return;
+        }
         if (permissions.length == 0 || grantResults.length == 0) return;
 
         boolean granted = grantResults[0] == PackageManager.PERMISSION_GRANTED;
-        if (requestCode == 6) {
+        if (requestCode == REQUEST_CODE_LOGIN_SIM) {
+            if (currentViewNum == VIEW_PHONE_INPUT) {
+                ((PhoneView) views[currentViewNum]).onSimPermissionResult();
+            }
+        } else if (requestCode == 6) {
             checkPermissions = false;
             if (currentViewNum == VIEW_PHONE_INPUT) {
                 ((PhoneView)views[currentViewNum]).confirmedNumber = true;
@@ -1131,6 +1154,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             if (currentViewNum == VIEW_PHONE_INPUT) {
                 ((PhoneView) views[currentViewNum]).fillNumber();
             }
+            onShowPermissionsResult();
         } else if (requestCode == BasePermissionsActivity.REQUEST_CODE_OPEN_CAMERA) {
             if (granted) {
                 LoginActivityRegisterView registerView = (LoginActivityRegisterView) views[VIEW_REGISTER];
@@ -1142,6 +1166,16 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 registerView.post(() -> registerView.imageUpdater.openGallery());
             }
         }
+    }
+
+    private void onShowPermissionsResult() {
+        if (pendingShowPermissionRequests > 0) {
+            pendingShowPermissionRequests--;
+        }
+        if (pendingShowPermissionRequests > 0 || !waitingShowPermissions) {
+            return;
+        }
+        waitingShowPermissions = false;
     }
 
     public static Bundle loadCurrentState(boolean newAccount, int currentAccount) {
@@ -1229,10 +1263,11 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 }
             } else if (dialog == permissionsShowDialog && !permissionsShowItems.isEmpty() && getParentActivity() != null) {
                 AndroidUtilities.runOnUIThread(() -> needRequestPermissions = false, 200);
+                pendingShowPermissionRequests++;
                 try {
                     getParentActivity().requestPermissions(permissionsShowItems.toArray(new String[0]), 7);
                 } catch (Exception ignore) {
-
+                    onShowPermissionsResult();
                 }
             }
         }
@@ -1620,7 +1655,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
     }
 
     private void needShowProgress(int requestId, boolean animated) {
-        if (isInCancelAccountDeletionMode() && requestId == 0) {
+        if (isInSentCodeMode() && requestId == 0) {
             if (cancelDeleteProgressDialog != null || getParentActivity() == null || getParentActivity().isFinishing()) {
                 return;
             }
@@ -1642,12 +1677,13 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
     private void needHideProgress(boolean cancel, boolean animated) {
         if (progressRequestId != 0) {
             if (cancel) {
+                isRequestingFirebaseSms = false;
                 ConnectionsManager.getInstance(currentAccount).cancelRequest(progressRequestId, true);
             }
             progressRequestId = 0;
         }
 
-        if (isInCancelAccountDeletionMode() && cancelDeleteProgressDialog != null) {
+        if (isInSentCodeMode() && cancelDeleteProgressDialog != null) {
             cancelDeleteProgressDialog.dismiss();
             cancelDeleteProgressDialog = null;
         }
@@ -1796,18 +1832,20 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
     }
 
     private void fakeSuccess() {
-        TLRPC.TL_auth_authorization res = new TLRPC.TL_auth_authorization();
+        TLGen_auth_Authorization_authorization res = new TLGen_auth_Authorization_authorization();
         res.user = UserConfig.getInstance(0).getCurrentUser();
         onAuthSuccess(res);
     }
 
-    private void onAuthSuccess(TLRPC.TL_auth_authorization res) {
+    private void onAuthSuccess(TLGen_auth_Authorization_authorization res) {
         onAuthSuccess(res, false);
     }
 
     private boolean pendingSwitchingAccount;
+    /** The sign up answer asked for a SIM check of the new account. */
+    private boolean simCheckRequired;
 
-    private void onAuthSuccess(TLRPC.TL_auth_authorization res, boolean afterSignup) {
+    private void onAuthSuccess(TLGen_auth_Authorization_authorization res, boolean afterSignup) {
         BackButtonMenuRecent.clearRecentDialogs(currentAccount);
         PasscodeHelper.removePasscodeForAccount(currentAccount);
         MessagesController.getInstance(currentAccount).cleanup();
@@ -1818,14 +1856,14 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         UserConfig.getInstance(currentAccount).setCurrentUser(res.user);
         UserConfig.getInstance(currentAccount).saveConfig(true);
         MessagesStorage.getInstance(currentAccount).cleanup(true);
-        ArrayList<TLRPC.User> users = new ArrayList<>();
+        ArrayList<TLGen_User> users = new ArrayList<>();
         users.add(res.user);
         MessagesStorage.getInstance(currentAccount).putUsersAndChats(users, null, true, true);
         MessagesController.getInstance(currentAccount).putUser(res.user, false);
         ContactsController.getInstance(currentAccount).checkAppAccount();
         MessagesController.getInstance(currentAccount).checkPromoInfo(true);
         ConnectionsManager.getInstance(currentAccount).updateDcSettings();
-        SimBindController.getInstance(currentAccount).onLogin();
+        SimBindController.getInstance(currentAccount).onLogin(afterSignup, simCheckRequired);
         MessagesController.getInstance(currentAccount).loadAppConfig();
         MessagesController.getInstance(currentAccount).loadWebBrowserConfig();
         MessagesController.getInstance(currentAccount).checkPeerColors(false);
@@ -1844,51 +1882,37 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         needFinishActivity(afterSignup, res.setup_password_required, res.otherwise_relogin_days);
     }
 
-    private void fillNextCodeParams(Bundle params, TL_account.sentEmailCode res) {
+    private void fillNextCodeParams(Bundle params, TLGen_account_SentEmailCode res) {
         params.putString("emailPattern", res.email_pattern);
         params.putInt("length", res.length);
         setPage(VIEW_CODE_EMAIL_SETUP, true, params, false);
     }
 
-    private void fillNextCodeParams(Bundle params, TLRPC.auth_SentCode res) {
+    private void fillNextCodeParams(Bundle params, TLGen_auth_SentCode res) {
         fillNextCodeParams(params, res, true);
     }
 
-    private void resendCodeFromSafetyNet(Bundle params, TLRPC.auth_SentCode res, String reason) {
-        if (!isRequestingFirebaseSms) {
-            return;
-        }
-        needHideProgress(false);
-        isRequestingFirebaseSms = false;
-
-        TLRPC.TL_auth_resendCode req = new TLRPC.TL_auth_resendCode();
+    private void requestAlternativeCode(Bundle params, TLGen_auth_SentCode res, boolean animate) {
+        if (isRequestingFirebaseSms) return;
+        isRequestingFirebaseSms = true;
+        TLMethod_auth_resendCode req = new TLMethod_auth_resendCode();
         req.phone_number = params.getString("phoneFormated");
         req.phone_code_hash = res.phone_code_hash;
-        if (reason != null) {
-            req.flags |= 1;
-            req.reason = reason;
-        }
-        ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> {
-            if (response != null && !(((TLRPC.auth_SentCode) response).type instanceof TLRPC.TL_auth_sentCodeTypeFirebaseSms)) {
-                AndroidUtilities.runOnUIThread(() -> fillNextCodeParams(params, (TLRPC.auth_SentCode) response));
+        req.reason = "GOOGLE_PLAY_SERVICES_NOT_AVAILABLE";
+        int requestId = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+            isRequestingFirebaseSms = false;
+            needHideProgress(false);
+            if (getParentActivity() == null || getParentActivity().isFinishing() || getContext() == null) return;
+            // Never loop if the server only offers Firebase verification.
+            if (response instanceof TLGen_auth_SentCode && !(((TLGen_auth_SentCode) response).type instanceof TLGen_auth_SentCodeType_sentCodeTypeFirebaseSms)) {
+                fillNextCodeParams(params, (TLGen_auth_SentCode) response, animate);
+            } else if (error != null) {
+                AlertsCreator.processError(currentAccount, error, LoginActivity.this, req);
             } else {
-                AndroidUtilities.runOnUIThread(() -> {
-                    if (getParentActivity() == null || getParentActivity().isFinishing() || getContext() == null) {
-                        return;
-                    }
-                    new AlertDialog.Builder(getContext())
-                            .setTitle(getString(R.string.RestorePasswordNoEmailTitle))
-                            .setMessage(getString(R.string.SafetyNetErrorOccurred))
-                            .setPositiveButton(getString(R.string.OK), (dialog, which) -> {
-                                forceDisableSafetyNet = true;
-                                if (currentViewNum != VIEW_PHONE_INPUT) {
-                                    setPage(VIEW_PHONE_INPUT, true, null, true);
-                                }
-                            })
-                            .show();
-                });
+                needShowAlert(getString(R.string.RestorePasswordNoEmailTitle), getString(R.string.SafetyNetErrorOccurred));
             }
-        }, ConnectionsManager.RequestFlagFailOnServerErrors | ConnectionsManager.RequestFlagWithoutLogin);
+        }), ConnectionsManager.RequestFlagFailOnServerErrors | ConnectionsManager.RequestFlagWithoutLogin);
+        needShowProgress(requestId);
     }
 
     public static String errorString(Throwable e) {
@@ -1907,7 +1931,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
     private Runnable pendingOpen;
 
-    public void open(String phone, TLRPC.auth_SentCode res) {
+    public void open(String phone, TLGen_auth_SentCode res) {
         if (fragmentView == null) {
             // opened from a purchase callback before the fragment got its views (e.g. it was not presented yet)
             pendingOpen = () -> open(phone, res);
@@ -1922,9 +1946,21 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
     }
 
     private boolean isRequestingFirebaseSms;
-    private void fillNextCodeParams(Bundle params, TLRPC.auth_SentCode res, boolean animate) {
-        if (res instanceof TLRPC.TL_auth_sentCodePaymentRequired) {
-            final TLRPC.TL_auth_sentCodePaymentRequired auth = (TLRPC.TL_auth_sentCodePaymentRequired) res;
+    private void fillNextCodeParams(Bundle params, TLGen_auth_SentCode res, boolean animate) {
+        if (res instanceof TLGen_auth_SentCode_sentCodeSuccess) {
+            final TLGen_auth_Authorization auth = ((TLGen_auth_SentCode_sentCodeSuccess) res).authorization;
+            if (auth instanceof TLGen_auth_Authorization_authorizationSignUpRequired) {
+                final TLGen_auth_Authorization_authorizationSignUpRequired signup = (TLGen_auth_Authorization_authorizationSignUpRequired) auth;
+                simCheckRequired = signup.sim_check_required;
+                if (signup.terms_of_service != null) currentTermsOfService = signup.terms_of_service;
+                setPage(VIEW_REGISTER, true, params, false);
+            } else if (auth instanceof TLGen_auth_Authorization_authorization) {
+                onAuthSuccess((TLGen_auth_Authorization_authorization) auth);
+            }
+            return;
+        }
+        if (res instanceof TLGen_auth_SentCode_sentCodePaymentRequired) {
+            final TLGen_auth_SentCode_sentCodePaymentRequired auth = (TLGen_auth_SentCode_sentCodePaymentRequired) res;
             params.putString("product", auth.store_product);
             params.putString("phoneHash", auth.phone_code_hash);
             params.putString("support_email_address", auth.support_email_address);
@@ -1935,138 +1971,24 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             setPage(VIEW_PAY, true, params, true);
             return;
         }
-        if (res.type instanceof TLRPC.TL_auth_sentCodeTypeFirebaseSms && !res.type.verifiedFirebase && !isRequestingFirebaseSms) {
-            // NekoX: disable SafetyNet
-            /*
-            if (PushListenerController.GooglePushListenerServiceProvider.INSTANCE.hasServices()) {
-                TLRPC.TL_auth_sentCodeTypeFirebaseSms r = (TLRPC.TL_auth_sentCodeTypeFirebaseSms) res.type;
-                needShowProgress(0);
-                isRequestingFirebaseSms = true;
-                final String phone = params.getString("phoneFormated");
-                if (r.play_integrity_nonce != null) {
-                    IntegrityManager integrityManager = IntegrityManagerFactory.create(getContext());
-                    final String nonce = new String(Base64.encode(r.play_integrity_nonce, Base64.URL_SAFE));
-                    FileLog.d("getting classic integrity with nonce = " + nonce);
-                    Task<IntegrityTokenResponse> integrityTokenResponse = integrityManager.requestIntegrityToken(IntegrityTokenRequest.builder().setNonce(nonce).setCloudProjectNumber(r.play_integrity_project_id).build());
-                    integrityTokenResponse
-                        .addOnSuccessListener(result -> {
-                            final String token = result.token();
-
-                            if (token == null) {
-                                FileLog.d("Resend firebase sms because integrity token = null");
-                                resendCodeFromSafetyNet(params, res, "PLAYINTEGRITY_TOKEN_NULL");
-                                return;
-                            }
-
-                            TLRPC.TL_auth_requestFirebaseSms req = new TLRPC.TL_auth_requestFirebaseSms();
-                            req.phone_number = phone;
-                            req.phone_code_hash = res.phone_code_hash;
-                            req.play_integrity_token = token;
-                            req.flags |= 4;
-
-                            ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> {
-                                if (response instanceof TLRPC.TL_boolTrue) {
-                                    needHideProgress(false);
-                                    isRequestingFirebaseSms = false;
-                                    res.type.verifiedFirebase = true;
-                                    AndroidUtilities.runOnUIThread(() -> fillNextCodeParams(params, res, animate));
-                                } else {
-                                    FileLog.d("{PLAYINTEGRITY_REQUESTFIREBASESMS_FALSE} Resend firebase sms because auth.requestFirebaseSms = false");
-                                    resendCodeFromSafetyNet(params, res, "PLAYINTEGRITY_REQUESTFIREBASESMS_FALSE");
-                                }
-                            }, ConnectionsManager.RequestFlagFailOnServerErrors | ConnectionsManager.RequestFlagWithoutLogin);
-                        })
-                        .addOnFailureListener(e -> {
-                            final String reason = "PLAYINTEGRITY_EXCEPTION_" + errorString(e);
-                            FileLog.e("{"+reason+"} Resend firebase sms because integrity threw error", e);
-                            resendCodeFromSafetyNet(params, res, reason);
-                        });
-                } else {
-                    SafetyNet.getClient(ApplicationLoader.applicationContext).attest(res.type.nonce, BuildVars.SAFETYNET_KEY)
-                    .addOnSuccessListener(attestationResponse -> {
-                        String jws = attestationResponse.getJwsResult();
-
-                        if (jws != null) {
-                            TLRPC.TL_auth_requestFirebaseSms req = new TLRPC.TL_auth_requestFirebaseSms();
-                            req.phone_number = phone;
-                            req.phone_code_hash = res.phone_code_hash;
-                            req.safety_net_token = jws;
-                            req.flags |= 1;
-
-                            String[] spl = jws.split("\\.");
-                            if (spl.length > 0) {
-                                try {
-                                    JSONObject obj = new JSONObject(new String(Base64.decode(spl[1].getBytes(StandardCharsets.UTF_8), 0)));
-                                    final boolean basicIntegrity = obj.optBoolean("basicIntegrity");
-                                    final boolean ctsProfileMatch = obj.optBoolean("ctsProfileMatch");
-                                    if (basicIntegrity && ctsProfileMatch) {
-                                        ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> {
-                                            if (response instanceof TLRPC.TL_boolTrue) {
-                                                needHideProgress(false);
-                                                isRequestingFirebaseSms = false;
-                                                res.type.verifiedFirebase = true;
-                                                AndroidUtilities.runOnUIThread(() -> fillNextCodeParams(params, res, animate));
-                                            } else {
-                                                FileLog.d("{SAFETYNET_REQUESTFIREBASESMS_FALSE} Resend firebase sms because auth.requestFirebaseSms = false");
-                                                resendCodeFromSafetyNet(params, res, "SAFETYNET_REQUESTFIREBASESMS_FALSE");
-                                            }
-                                        }, ConnectionsManager.RequestFlagFailOnServerErrors | ConnectionsManager.RequestFlagWithoutLogin);
-                                    } else {
-                                        if (!basicIntegrity && !ctsProfileMatch) {
-                                            FileLog.d("{SAFETYNET_BASICINTEGRITY_CTSPROFILEMATCH_FALSE} Resend firebase sms because ctsProfileMatch = false and basicIntegrity = false");
-                                            resendCodeFromSafetyNet(params, res, "SAFETYNET_BASICINTEGRITY_CTSPROFILEMATCH_FALSE");
-                                        } else if (!basicIntegrity) {
-                                            FileLog.d("{SAFETYNET_BASICINTEGRITY_FALSE} Resend firebase sms because basicIntegrity = false");
-                                            resendCodeFromSafetyNet(params, res, "SAFETYNET_BASICINTEGRITY_FALSE");
-                                        } else if (!ctsProfileMatch) {
-                                            FileLog.d("{SAFETYNET_CTSPROFILEMATCH_FALSE} Resend firebase sms because ctsProfileMatch = false");
-                                            resendCodeFromSafetyNet(params, res, "SAFETYNET_CTSPROFILEMATCH_FALSE");
-                                        }
-                                    }
-                                } catch (JSONException e) {
-                                    FileLog.e(e);
-
-                                    FileLog.d("{SAFETYNET_JSON_EXCEPTION} Resend firebase sms because of exception");
-                                    resendCodeFromSafetyNet(params, res, "SAFETYNET_JSON_EXCEPTION");
-                                }
-                            } else {
-                                FileLog.d("{SAFETYNET_CANT_SPLIT} Resend firebase sms because can't split JWS token");
-                                resendCodeFromSafetyNet(params, res, "SAFETYNET_CANT_SPLIT");
-                            }
-                        } else {
-                            FileLog.d("{SAFETYNET_NULL_JWS} Resend firebase sms because JWS = null");
-                            resendCodeFromSafetyNet(params, res, "SAFETYNET_NULL_JWS");
-                        }
-                    })
-                    .addOnFailureListener(e -> {
-                        FileLog.e(e);
-
-                        final String reason = "SAFETYNET_EXCEPTION_" + errorString(e);
-                        FileLog.d("{"+reason+"} Resend firebase sms because of safetynet exception");
-                        resendCodeFromSafetyNet(params, res, reason);
-                    });
-                }
-            } else {
-                FileLog.d("{GOOGLE_PLAY_SERVICES_NOT_AVAILABLE} Resend firebase sms because firebase is not available");
-                resendCodeFromSafetyNet(params, res, "GOOGLE_PLAY_SERVICES_NOT_AVAILABLE");
-            }
-             */
+        if (res.type instanceof TLGen_auth_SentCodeType_sentCodeTypeFirebaseSms && !res.type.verifiedFirebase) {
+            requestAlternativeCode(params, res, animate);
             return;
         }
 
         params.putString("phoneHash", res.phone_code_hash);
-        if (res.next_type instanceof TLRPC.TL_auth_codeTypeCall) {
+        if (res.next_type == TLGen_auth_CodeType.codeTypeCall) {
             params.putInt("nextType", AUTH_TYPE_CALL);
-        } else if (res.next_type instanceof TLRPC.TL_auth_codeTypeFlashCall) {
+        } else if (res.next_type == TLGen_auth_CodeType.codeTypeFlashCall) {
             params.putInt("nextType", AUTH_TYPE_FLASH_CALL);
-        } else if (res.next_type instanceof TLRPC.TL_auth_codeTypeSms) {
+        } else if (res.next_type == TLGen_auth_CodeType.codeTypeSms) {
             params.putInt("nextType", AUTH_TYPE_SMS);
-        } else if (res.next_type instanceof TLRPC.TL_auth_codeTypeMissedCall) {
+        } else if (res.next_type == TLGen_auth_CodeType.codeTypeMissedCall) {
             params.putInt("nextType", AUTH_TYPE_MISSED_CALL);
-        } else if (res.next_type instanceof TLRPC.TL_auth_codeTypeFragmentSms) {
+        } else if (res.next_type == TLGen_auth_CodeType.codeTypeFragmentSms) {
             params.putInt("nextType", AUTH_TYPE_FRAGMENT_SMS);
         }
-        if (res.type instanceof TLRPC.TL_auth_sentCodeTypeApp) {
+        if (res.type instanceof TLGen_auth_SentCodeType_sentCodeTypeApp) {
             params.putInt("type", AUTH_TYPE_MESSAGE);
             params.putInt("length", res.type.length);
             setPage(VIEW_CODE_MESSAGE, animate, params, false);
@@ -2075,33 +1997,33 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 res.timeout = BuildVars.DEBUG_PRIVATE_VERSION ? 5 : 60;
             }
             params.putInt("timeout", res.timeout * 1000);
-            if (res.type instanceof TLRPC.TL_auth_sentCodeTypeCall) {
+            if (res.type instanceof TLGen_auth_SentCodeType_sentCodeTypeCall) {
                 params.putInt("type", AUTH_TYPE_CALL);
                 params.putInt("length", res.type.length);
                 setPage(VIEW_CODE_CALL, animate, params, false);
-            } else if (res.type instanceof TLRPC.TL_auth_sentCodeTypeFlashCall) {
+            } else if (res.type instanceof TLGen_auth_SentCodeType_sentCodeTypeFlashCall) {
                 params.putInt("type", AUTH_TYPE_FLASH_CALL);
                 params.putString("pattern", res.type.pattern);
                 setPage(VIEW_CODE_FLASH_CALL, animate, params, false);
-            } else if (res.type instanceof TLRPC.TL_auth_sentCodeTypeSms || res.type instanceof TLRPC.TL_auth_sentCodeTypeFirebaseSms) {
+            } else if (res.type instanceof TLGen_auth_SentCodeType_sentCodeTypeSms || res.type instanceof TLGen_auth_SentCodeType_sentCodeTypeFirebaseSms) {
                 params.putInt("type", AUTH_TYPE_SMS);
                 params.putInt("length", res.type.length);
-                params.putBoolean("firebase", res.type instanceof TLRPC.TL_auth_sentCodeTypeFirebaseSms);
+                params.putBoolean("firebase", res.type instanceof TLGen_auth_SentCodeType_sentCodeTypeFirebaseSms);
                 setPage(VIEW_CODE_SMS, animate, params, false);
-            } else if (res.type instanceof TLRPC.TL_auth_sentCodeTypeFragmentSms) {
+            } else if (res.type instanceof TLGen_auth_SentCodeType_sentCodeTypeFragmentSms) {
                 params.putInt("type", AUTH_TYPE_FRAGMENT_SMS);
                 params.putString("url", res.type.url);
                 params.putInt("length", res.type.length);
                 setPage(VIEW_CODE_FRAGMENT_SMS, animate, params, false);
-            } else if (res.type instanceof TLRPC.TL_auth_sentCodeTypeMissedCall) {
+            } else if (res.type instanceof TLGen_auth_SentCodeType_sentCodeTypeMissedCall) {
                 params.putInt("type", AUTH_TYPE_MISSED_CALL);
                 params.putInt("length", res.type.length);
                 params.putString("prefix", res.type.prefix);
                 setPage(VIEW_CODE_MISSED_CALL, animate, params, false);
-            } else if (res.type instanceof TLRPC.TL_auth_sentCodeTypeSetUpEmailRequired) {
+            } else if (res.type instanceof TLGen_auth_SentCodeType_sentCodeTypeSetUpEmailRequired) {
                 params.putBoolean("googleSignInAllowed", res.type.google_signin_allowed);
                 setPage(VIEW_ADD_EMAIL, animate, params, false);
-            } else if (res.type instanceof TLRPC.TL_auth_sentCodeTypeEmailCode) {
+            } else if (res.type instanceof TLGen_auth_SentCodeType_sentCodeTypeEmailCode) {
                 params.putBoolean("googleSignInAllowed", res.type.google_signin_allowed);
                 params.putString("emailPattern", res.type.email_pattern);
                 params.putInt("length", res.type.length);
@@ -2109,12 +2031,12 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 params.putInt("resetAvailablePeriod", res.type.reset_available_period);
                 params.putInt("resetPendingDate", res.type.reset_pending_date);
                 setPage(VIEW_CODE_EMAIL, animate, params, false);
-            } else if (res.type instanceof TLRPC.TL_auth_sentCodeTypeSmsWord) {
+            } else if (res.type instanceof TLGen_auth_SentCodeType_sentCodeTypeSmsWord) {
                 if (res.type.beginning != null) {
                     params.putString("beginning", res.type.beginning);
                 }
                 setPage(VIEW_CODE_WORD, animate, params, false);
-            } else if (res.type instanceof TLRPC.TL_auth_sentCodeTypeSmsPhrase) {
+            } else if (res.type instanceof TLGen_auth_SentCodeType_sentCodeTypeSmsPhrase) {
                 if (res.type.beginning != null) {
                     params.putString("beginning", res.type.beginning);
                 }
@@ -2123,7 +2045,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         }
     }
 
-    private TLRPC.TL_help_termsOfService currentTermsOfService;
+    private TLGen_help_TermsOfService currentTermsOfService;
 
     public class PhoneView extends SlideView implements AdapterView.OnItemSelectedListener, NotificationCenter.NotificationCenterDelegate {
         private AnimatedPhoneNumberEditText codeField;
@@ -2664,6 +2586,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                     boolean testBackend = allowTestBackend && getConnectionsManager().isTestBackend();
                     if (testBackend != LoginActivity.this.testBackend) {
                         getConnectionsManager().switchBackend(false);
+                        getMessagesController().loadAppConfigBeforeLogin();
                     }
                     loadCountries();
                 });
@@ -2729,12 +2652,12 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             if (country != null) {
                 setCountry(languageMap, country.toUpperCase());
             } else {
-                TLRPC.TL_help_getNearestDc req = new TLRPC.TL_help_getNearestDc();
+                TLMethod_help_getNearestDc req = new TLMethod_help_getNearestDc();
                 getAccountInstance().getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                     if (response == null) {
                         return;
                     }
-                    TLRPC.TL_nearestDc res = (TLRPC.TL_nearestDc) response;
+                    TLGen_NearestDc res = (TLGen_NearestDc) response;
                     if (codeField.length() == 0) {
                         setCountry(languageMap, res.country.toUpperCase());
                     }
@@ -2757,7 +2680,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         }
 
         private void loadCountries() {
-            TLRPC.TL_help_getCountriesList req = new TLRPC.TL_help_getCountriesList();
+            TLMethod_help_getCountriesList req = new TLMethod_help_getCountriesList();
             req.lang_code = LocaleController.getInstance().getCurrentLocaleInfo() != null ? LocaleController.getInstance().getCurrentLocaleInfo().getLangCode() : Locale.getDefault().getCountry();
             getConnectionsManager().sendRequest(req, (response, error) -> {
                 AndroidUtilities.runOnUIThread(() -> {
@@ -2766,11 +2689,11 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                         codesMap.clear();
                         phoneFormatMap.clear();
 
-                        TLRPC.TL_help_countriesList help_countriesList = (TLRPC.TL_help_countriesList) response;
+                        TLGen_help_CountriesList_countriesList help_countriesList = (TLGen_help_CountriesList_countriesList) response;
                         for (int i = 0; i < help_countriesList.countries.size(); i++) {
-                            TLRPC.TL_help_country c = help_countriesList.countries.get(i);
+                            TLGen_help_Country c = help_countriesList.countries.get(i);
                             for (int k = 0; k < c.country_codes.size(); k++) {
-                                TLRPC.TL_help_countryCode countryCode = c.country_codes.get(k);
+                                TLGen_help_CountryCode countryCode = c.country_codes.get(k);
                                 if (countryCode != null) {
                                     CountrySelectActivity.Country countryWithCode = new CountrySelectActivity.Country();
                                     countryWithCode.name = c.name;
@@ -3091,7 +3014,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                             boolean allowCancelCall = getParentActivity().checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED;
                             boolean allowReadCallLog = Build.VERSION.SDK_INT < Build.VERSION_CODES.P || getParentActivity().checkSelfPermission(Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED;
                             boolean allowReadPhoneNumbers = Build.VERSION.SDK_INT < Build.VERSION_CODES.O || getParentActivity().checkSelfPermission(Manifest.permission.READ_PHONE_NUMBERS) == PackageManager.PERMISSION_GRANTED;;
-                            if (codeField != null && "888".equals(codeField.getText())) {
+                            if (codeField != null && "888".equals(codeField.getText().toString())) {
                                 allowCall = true;
                                 allowCancelCall = true;
                                 allowReadCallLog = true;
@@ -3174,7 +3097,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     allowReadPhoneNumbers = getParentActivity().checkSelfPermission(Manifest.permission.READ_PHONE_NUMBERS) == PackageManager.PERMISSION_GRANTED;
                 }
-                if (checkPermissions) {
+                if (checkPermissions && !"888".equals(codeField.getText().toString())) {
                     permissionsItems.clear();
                     if (!allowCall) {
                         permissionsItems.add(Manifest.permission.READ_PHONE_STATE);
@@ -3272,16 +3195,12 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 }
             }
 
-            TLRPC.TL_codeSettings settings = new TLRPC.TL_codeSettings();
+            TLGen_CodeSettings settings = new TLGen_CodeSettings();
             settings.allow_flashcall = simcardAvailable && allowCall && allowCancelCall && allowReadCallLog;
             settings.allow_missed_call = simcardAvailable && allowCall;
             settings.allow_app_hash = settings.allow_firebase = false;
-            // NekoX: disable app_hash and firebase login
-            if (forceDisableSafetyNet || TextUtils.isEmpty(BuildVars.SAFETYNET_KEY)) {
-                settings.allow_firebase = false;
-            }
 
-            ArrayList<TLRPC.TL_auth_authorization> loginTokens = AuthTokensHelper.getSavedLogInTokens();
+            ArrayList<TLGen_auth_Authorization_authorization> loginTokens = AuthTokensHelper.getSavedLogInTokens();
             if (loginTokens != null) {
                 for (int i = 0; i < loginTokens.size(); i++) {
                     if (loginTokens.get(i).future_auth_token == null) {
@@ -3299,7 +3218,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                     }
                 }
             }
-            ArrayList<TLRPC.TL_auth_loggedOut> tokens = AuthTokensHelper.getSavedLogOutTokens();
+            ArrayList<TLGen_auth_LoggedOut> tokens = AuthTokensHelper.getSavedLogOutTokens();
             if (tokens != null) {
                 for (int i = 0; i < tokens.size(); i++) {
                     if (settings.logout_tokens == null) {
@@ -3342,19 +3261,23 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 }
             }
 
-            TLObject req;
+            TLMethod<?> req;
             if (activityMode == MODE_CHANGE_PHONE_NUMBER) {
-                TL_account.sendChangePhoneCode changePhoneCode = new TL_account.sendChangePhoneCode();
+                TLMethod_account_sendChangePhoneCode changePhoneCode = new TLMethod_account_sendChangePhoneCode();
                 changePhoneCode.phone_number = phone;
                 changePhoneCode.settings = settings;
                 req = changePhoneCode;
             } else {
                 ConnectionsManager.getInstance(currentAccount).cleanup(false);
 
-                TLRPC.TL_auth_sendCode sendCode = new TLRPC.TL_auth_sendCode();
+                TLMethod_auth_sendCode sendCode = new TLMethod_auth_sendCode();
                 sendCode.api_hash = NekoXConfig.currentAppHash();
                 sendCode.api_id = NekoXConfig.currentAppId();
                 sendCode.phone_number = phone;
+                final SimBindController simBind = SimBindController.getInstance(currentAccount);
+                if (phone.equals(simStatusPhone) || simBind.isLoginStatusNeeded(phone)) {
+                    settings.sim_status = simBind.makeLoginStatus(phone);
+                }
                 sendCode.settings = settings;
                 req = sendCode;
             }
@@ -3379,105 +3302,16 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             int reqId = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                 nextPressed = false;
                 if (error == null) {
-                    if (response instanceof TLRPC.TL_auth_sentCodeSuccess) {
-                        final TLRPC.auth_Authorization auth = ((TLRPC.TL_auth_sentCodeSuccess) response).authorization;
-                        if (auth instanceof TLRPC.TL_auth_authorizationSignUpRequired) {
-                            final TLRPC.TL_auth_authorizationSignUpRequired authorization = (TLRPC.TL_auth_authorizationSignUpRequired) auth;
-                            if (authorization.terms_of_service != null) {
-                                currentTermsOfService = authorization.terms_of_service;
-                            }
-                            setPage(VIEW_REGISTER, true, params, false);
-                        } else {
-                            onAuthSuccess((TLRPC.TL_auth_authorization) auth);
-                        }
-                    } else {
-                        fillNextCodeParams(params, (TLRPC.auth_SentCode) response);
-                        if (phone.startsWith("99966")) {
-                            fillNextCodeParamsSilent(params, (TLRPC.TL_auth_sentCode) response);
-                            String phoneHash = ((TLRPC.TL_auth_sentCode) response).phone_code_hash;
-                            String dcId = phone.substring(5, 6);
-                            final TLRPC.TL_auth_signIn reqI = new TLRPC.TL_auth_signIn();
-                            reqI.phone_number = phone;
-                            reqI.phone_code = dcId + dcId + dcId + dcId + dcId;
-                            reqI.phone_code_hash = phoneHash;
-                            int reqIdI = ConnectionsManager.getInstance(currentAccount).sendRequest(reqI, (responseI, errorI) -> AndroidUtilities.runOnUIThread(() -> {
-                                boolean ok = false;
-                                if (errorI == null) {
-                                    nextPressed = false;
-                                    ok = true;
-                                    showDoneButton(false, true);
-                                    if (responseI instanceof TLRPC.TL_auth_authorizationSignUpRequired) {
-                                        TLRPC.TL_auth_authorizationSignUpRequired authorization = (TLRPC.TL_auth_authorizationSignUpRequired) responseI;
-                                        if (authorization.terms_of_service != null) {
-                                            currentTermsOfService = authorization.terms_of_service;
-                                        }
-                                        Bundle paramsI = new Bundle();
-                                        paramsI.putString("phoneFormated", phone);
-                                        paramsI.putString("phoneHash", phoneHash);
-                                        paramsI.putString("code", reqI.phone_code);
-                                        setPage(VIEW_REGISTER, true, params, false);
-                                    } else {
-                                        onAuthSuccess((TLRPC.TL_auth_authorization) responseI);
-                                    }
-                                } else {
-                                    if (errorI.text.contains("SESSION_PASSWORD_NEEDED")) {
-                                        ok = true;
-                                        TL_account.getPassword req2 = new TL_account.getPassword();
-                                        ConnectionsManager.getInstance(currentAccount).sendRequest(req2, (response1, error1) -> AndroidUtilities.runOnUIThread(() -> {
-                                            nextPressed = false;
-                                            showDoneButton(false, true);
-                                            if (error1 == null) {
-                                                TL_account.Password password = (TL_account.Password) response1;
-                                                if (!TwoStepVerificationActivity.canHandleCurrentPassword(password, true)) {
-                                                    AlertsCreator.showUpdateAppAlert(getParentActivity(), LocaleController.getString("UpdateAppAlert", R.string.UpdateAppAlert), true);
-                                                    return;
-                                                }
-                                                Bundle bundle = new Bundle();
-                                                SerializedData data = new SerializedData(password.getObjectSize());
-                                                password.serializeToStream(data);
-                                                bundle.putString("password", Utilities.bytesToHex(data.toByteArray()));
-                                                bundle.putString("phoneFormated", phone);
-                                                bundle.putString("phoneHash", phoneHash);
-                                                bundle.putString("code", reqI.phone_code);
-                                                setPage(LoginActivity.VIEW_PASSWORD, true, bundle, false);
-                                            } else {
-                                                needShowAlert(LocaleController.getString("NekoX", R.string.NekoX), error1.text);
-                                            }
-                                        }), ConnectionsManager.RequestFlagFailOnServerErrors | ConnectionsManager.RequestFlagWithoutLogin);
-                                    } else {
-                                        nextPressed = false;
-                                        showDoneButton(false, true);
-
-                                        if (errorI.text.contains("PHONE_NUMBER_INVALID")) {
-                                            needShowAlert(LocaleController.getString("NekoX", R.string.NekoX), LocaleController.getString("InvalidPhoneNumber", R.string.InvalidPhoneNumber));
-                                        } else if (errorI.text.contains("PHONE_CODE_EMPTY") || errorI.text.contains("PHONE_CODE_INVALID")) {
-                                            needShowAlert(LocaleController.getString("NekoX", R.string.NekoX), LocaleController.getString("InvalidCode", R.string.InvalidCode));
-                                        } else if (errorI.text.contains("PHONE_CODE_EXPIRED")) {
-                                            onBackPressed(true);
-                                            setPage(VIEW_PHONE_INPUT, true, null, true);
-                                            needShowAlert(LocaleController.getString("NekoX", R.string.NekoX), LocaleController.getString("CodeExpired", R.string.CodeExpired));
-                                        } else if (errorI.text.startsWith("FLOOD_WAIT")) {
-                                            needShowAlert(LocaleController.getString("NekoX", R.string.NekoX), LocaleController.getString("FloodWait", R.string.FloodWait));
-                                        } else {
-                                            needShowAlert(LocaleController.getString("NekoX", R.string.NekoX), LocaleController.getString("ErrorOccurred", R.string.ErrorOccurred) + "\n" + errorI.text);
-                                        }
-                                    }
-                                }
-                            }), ConnectionsManager.RequestFlagFailOnServerErrors | ConnectionsManager.RequestFlagWithoutLogin);
-                            needShowProgress(reqIdI, false);
-                            showDoneButton(true, true);
-                            return;
-                        }
-                    }
+                    fillNextCodeParams(params, (TLGen_auth_SentCode) response);
                 } else {
                     if (error.text != null) {
                         if (error.text.contains("SESSION_PASSWORD_NEEDED")) {
-                            TL_account.getPassword req2 = new TL_account.getPassword();
+                            TLMethod_account_getPassword req2 = new TLMethod_account_getPassword();
                             ConnectionsManager.getInstance(currentAccount).sendRequest(req2, (response1, error1) -> AndroidUtilities.runOnUIThread(() -> {
                                 nextPressed = false;
                                 showDoneButton(false, true);
                                 if (error1 == null) {
-                                    TL_account.Password password = (TL_account.Password) response1;
+                                    TLGen_account_Password password = (TLGen_account_Password) response1;
                                     if (!TwoStepVerificationActivity.canHandleCurrentPassword(password, true)) {
                                         AlertsCreator.showUpdateAppAlert(getParentActivity(), getString("UpdateAppAlert", R.string.UpdateAppAlert), true);
                                         return;
@@ -3508,6 +3342,15 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                             needShowAlert(getString(R.string.RestorePasswordNoEmailTitle), getString("CodeExpired", R.string.CodeExpired));
                         } else if (error.text.startsWith("FLOOD_WAIT")) {
                             needShowAlert(getString(R.string.RestorePasswordNoEmailTitle), getString("FloodWait", R.string.FloodWait));
+                        } else if ("SIM_STATUS_REQUIRED".equals(error.text) && settings.sim_status == null && activityMode == MODE_LOGIN) {
+                            // the prefixes haven't come yet or changed: the same request once more, with the snapshot
+                            simStatusPhone = phone;
+                            AndroidUtilities.runOnUIThread(() -> {
+                                confirmedNumber = true;
+                                onNextPressed(null);
+                            });
+                        } else if (error.text.startsWith("SIM_") && showSimError(error.text, phone)) {
+                            FileLog.d("sendCode refused by the SIM: " + error.text);
                         } else if (error.code != -1000) {
                             AlertsCreator.processError(currentAccount, error, LoginActivity.this, req, phoneInputData.phoneNumber);
                         }
@@ -3518,6 +3361,76 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 }
             }), ConnectionsManager.RequestFlagFailOnServerErrors | ConnectionsManager.RequestFlagWithoutLogin | ConnectionsManager.RequestFlagTryDifferentDc | ConnectionsManager.RequestFlagEnableUnauthorized);
             needShowProgress(reqId);
+        }
+
+        /** The number whose auth.sendCode was refused without a SIM snapshot. */
+        private String simStatusPhone;
+
+        /** The server refused to send a code to a new number because of the SIM snapshot. */
+        private boolean showSimError(String error, String phone) {
+            final String number = PhoneFormat.getInstance().format("+" + phone);
+            final int text;
+            switch (error) {
+                case "SIM_PERMISSION_REQUIRED":
+                    showSimPermissionAlert(number);
+                    return true;
+                case "SIM_NUMBER_MISMATCH":
+                    text = R.string.SimLoginNumberMismatch;
+                    break;
+                case "SIM_NOT_PRESENT":
+                    text = R.string.SimLoginNotPresent;
+                    break;
+                case "SIM_UNSUPPORTED":
+                    text = R.string.SimLoginUnsupported;
+                    break;
+                default:
+                    return false;
+            }
+            if (getParentActivity() != null) {
+                showDialog(new AlertDialog.Builder(getParentActivity())
+                    .setTitle(getString(R.string.SimBindPermissionTitle))
+                    .setMessage(AndroidUtilities.replaceTags(LocaleController.formatString(text, number)))
+                    .setPositiveButton(getString(R.string.OK), null)
+                    .create());
+            }
+            return true;
+        }
+
+        private void showSimPermissionAlert(String number) {
+            final Activity activity = getParentActivity();
+            if (activity == null) {
+                return;
+            }
+            showDialog(new AlertDialog.Builder(activity)
+                .setTitle(getString(R.string.SimBindPermissionTitle))
+                .setMessage(AndroidUtilities.replaceTags(LocaleController.formatString(R.string.SimLoginPermission, number)))
+                .setPositiveButton(getString(R.string.SimBindPermissionAllow), (d, w) -> {
+                    simPermissionCouldAsk = activity.shouldShowRequestPermissionRationale(SimBindController.numberPermission());
+                    final LinkedHashSet<String> permissions = new LinkedHashSet<>(Arrays.asList(Manifest.permission.READ_PHONE_STATE, SimBindController.numberPermission()));
+                    activity.requestPermissions(permissions.toArray(new String[0]), REQUEST_CODE_LOGIN_SIM);
+                })
+                .setNegativeButton(getString(R.string.Cancel), null)
+                .create());
+        }
+
+        private boolean simPermissionCouldAsk;
+
+        private void onSimPermissionResult() {
+            final Activity activity = getParentActivity();
+            if (activity == null) {
+                return;
+            }
+            if (SimBindController.hasNumberPermission()) {
+                confirmedNumber = true;
+                onNextPressed(null);
+            } else if (!simPermissionCouldAsk && !activity.shouldShowRequestPermissionRationale(SimBindController.numberPermission())) {
+                // denied for good: the system doesn't ask again
+                try {
+                    activity.startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ApplicationLoader.applicationContext.getPackageName())));
+                } catch (Exception e) {
+                    FileLog.e(e);
+                }
+            }
         }
 
         private boolean numberFilled;
@@ -3544,6 +3457,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                                 permissionsShowItems.add(Manifest.permission.READ_PHONE_NUMBERS);
                             }
                             if (!permissionsShowItems.isEmpty()) {
+                                waitingShowPermissions = true;
                                 List<String> callbackPermissionItems = new ArrayList<>(permissionsShowItems);
                                 Runnable r = () -> {
                                     SharedPreferences preferences = MessagesController.getGlobalMainSettings();
@@ -3557,7 +3471,13 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                                         permissionsShowDialog = showDialog(builder.create(), true, null);
                                         needRequestPermissions = true;
                                     } else {
-                                        getParentActivity().requestPermissions(callbackPermissionItems.toArray(new String[0]), BasePermissionsActivity.REQUEST_CODE_CALLS);
+                                        pendingShowPermissionRequests++;
+                                        try {
+                                            getParentActivity().requestPermissions(callbackPermissionItems.toArray(new String[0]), BasePermissionsActivity.REQUEST_CODE_CALLS);
+                                        } catch (Exception e) {
+                                            FileLog.e(e);
+                                            onShowPermissionsResult();
+                                        }
                                     }
                                 };
                                 if (isAnimatingIntro) {
@@ -3665,9 +3585,6 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                         }
                     }
                 }
-                if (activityMode == MODE_LOGIN) {
-                    requestFpnv();
-                }
             }, SHOW_DELAY);
         }
 
@@ -3678,50 +3595,6 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 cancelRequestingPasskey.run();
                 cancelRequestingPasskey = null;
             }
-            fpnvDestroyed = true;
-            if (waitingConfigForFpnv) {
-                waitingConfigForFpnv = false;
-                NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.configLoaded);
-            }
-//            if (fpnvCancellationTokenSource != null) {
-//                fpnvCancellationTokenSource.cancel();
-//                fpnvCancellationTokenSource = null;
-//            }
-            if (fpnvProgressDialog != null) {
-                fpnvProgressDialog.dismiss();
-                fpnvProgressDialog = null;
-            }
-            if (fpnvConsentDialog != null) {
-                fpnvConsentDialog.dismiss();
-                fpnvConsentDialog = null;
-            }
-        }
-
-        private boolean requestedFpnv;
-        private boolean waitingConfigForFpnv;
-        private boolean fpnvDestroyed;
-//        private CancellationTokenSource fpnvCancellationTokenSource;
-        private AlertDialog fpnvProgressDialog;
-        private AlertDialog fpnvConsentDialog;
-
-        // Automatic sign-in on the phone page: Firebase PNV when the server allows it,
-        // the SIM supports it and the user agrees; otherwise (or when it fails) a passkey.
-        private void requestFpnv() {
-
-        }
-
-        // The system sheet opens only after the user agrees here; declining falls back to a passkey.
-//        private void showFpnvConsent(VerificationSupportResult verificationSupportResult) {
-
-//        }
-
-        private boolean canStartAutoLogin() {
-            final Activity activity = getParentActivity();
-            return !fpnvDestroyed && !nextPressed && currentViewNum == VIEW_PHONE_INPUT && activity != null && !activity.isFinishing();
-        }
-
-        private void requestLoginViaFirebasePhoneNumberVerification() {
-
         }
 
         private boolean requestedPasskey = false;
@@ -3776,19 +3649,19 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                         BulletinFactory.of(LoginActivity.this).showForError(err);
                     return;
                 }
-                if (authObject instanceof TLRPC.TL_auth_authorization) {
-                    onAuthSuccess((TLRPC.TL_auth_authorization) authObject);
+                if (authObject instanceof TLGen_auth_Authorization_authorization) {
+                    onAuthSuccess((TLGen_auth_Authorization_authorization) authObject);
                 }
             });
         }
 
         private void requestPassword() {
-            final TL_account.getPassword req2 = new TL_account.getPassword();
+            final TLMethod_account_getPassword req2 = new TLMethod_account_getPassword();
             ConnectionsManager.getInstance(currentAccount).sendRequest(req2, (response1, error1) -> AndroidUtilities.runOnUIThread(() -> {
                 nextPressed = false;
                 showDoneButton(false, true);
                 if (error1 == null) {
-                    final TL_account.Password password = (TL_account.Password) response1;
+                    final TLGen_account_Password password = (TLGen_account_Password) response1;
                     if (!TwoStepVerificationActivity.canHandleCurrentPassword(password, true)) {
                         AlertsCreator.showUpdateAppAlert(getParentActivity(), getString("UpdateAppAlert", R.string.UpdateAppAlert), true);
                         return;
@@ -3838,14 +3711,6 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         public void didReceivedNotification(int id, int account, Object... args) {
             if (id == NotificationCenter.emojiLoaded) {
                 countryButton.getCurrentView().invalidate();
-            } else if (id == NotificationCenter.configLoaded && account == currentAccount) {
-                if (waitingConfigForFpnv) {
-                    waitingConfigForFpnv = false;
-                    NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.configLoaded);
-                    if (canStartAutoLogin()) {
-                        requestFpnv();
-                    }
-                }
             }
         }
     }
@@ -3956,7 +3821,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         private String url;
 
         private Bundle nextCodeParams;
-        private TLRPC.TL_auth_sentCode nextCodeAuth;
+        private TLGen_auth_SentCode_sentCode nextCodeAuth;
 
         private boolean postedErrorColorTimeout;
         private Runnable errorColorTimeout = () -> {
@@ -3996,6 +3861,9 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                     break;
                 case MODE_CANCEL_ACCOUNT_DELETION:
                     overrideTitle = getString(R.string.CancelAccountReset);
+                    break;
+                case MODE_SIM_BIND:
+                    overrideTitle = getString(R.string.SimBindCodeTitle);
                     break;
             }
             FrameLayout centerContainer = null;
@@ -4110,7 +3978,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
                 addView(codeFieldContainer, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 42, Gravity.CENTER_HORIZONTAL, 0, 32, 0, 0));
             }
-            if (currentType == AUTH_TYPE_FLASH_CALL) {
+            if (currentType == AUTH_TYPE_FLASH_CALL || isSimBindAutoOnly()) {
                 codeFieldContainer.setVisibility(GONE);
             }
 
@@ -4166,17 +4034,17 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                     params.putInt("prevType", currentType);
 
                     createCodeTimer();
-                    TLRPC.TL_auth_resendCode req = new TLRPC.TL_auth_resendCode();
+                    TLMethod_auth_resendCode req = new TLMethod_auth_resendCode();
                     req.phone_number = requestPhone;
                     req.phone_code_hash = phoneHash;
                     ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> {
                         if (response != null) {
                             AndroidUtilities.runOnUIThread(() -> {
                                 nextCodeParams = params;
-                                nextCodeAuth = (TLRPC.TL_auth_sentCode) response;
-                                if (nextCodeAuth.type instanceof TLRPC.TL_auth_sentCodeTypeSmsPhrase) {
+                                nextCodeAuth = (TLGen_auth_SentCode_sentCode) response;
+                                if (nextCodeAuth.type instanceof TLGen_auth_SentCodeType_sentCodeTypeSmsPhrase) {
                                     nextType = AUTH_TYPE_PHRASE;
-                                } else if (nextCodeAuth.type instanceof TLRPC.TL_auth_sentCodeTypeSmsWord) {
+                                } else if (nextCodeAuth.type instanceof TLGen_auth_SentCodeType_sentCodeTypeSmsWord) {
                                     nextType = AUTH_TYPE_WORD;
                                 }
                                 fillNextCodeParams(nextCodeParams, nextCodeAuth);
@@ -4283,6 +4151,12 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
             if (currentType != AUTH_TYPE_FRAGMENT_SMS) {
                 problemText.setOnClickListener(v -> {
+                    if (activityMode == MODE_SIM_BIND) {
+                        if (!nextPressed) {
+                            SimBindActivity.requestNewCode(LoginActivity.this);
+                        }
+                        return;
+                    }
                     if (nextCodeParams != null && nextCodeAuth != null) {
                         fillNextCodeParams(nextCodeParams, nextCodeAuth);
                         return;
@@ -4297,7 +4171,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                         }
                         resendCode();
                     } else {
-                        TLRPC.TL_auth_reportMissingCode req = new TLRPC.TL_auth_reportMissingCode();
+                        TLMethod_auth_reportMissingCode req = new TLMethod_auth_reportMissingCode();
                         req.phone_number = requestPhone;
                         req.phone_code_hash = phoneHash;
                         req.mnc = "";
@@ -4488,7 +4362,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
         @Override
         public boolean hasCustomKeyboard() {
-            return currentType != AUTH_TYPE_FLASH_CALL;
+            return currentType != AUTH_TYPE_FLASH_CALL && !isSimBindAutoOnly();
         }
 
         @Override
@@ -4513,23 +4387,23 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
             nextPressed = true;
 
-            TLRPC.TL_auth_resendCode req = new TLRPC.TL_auth_resendCode();
+            TLMethod_auth_resendCode req = new TLMethod_auth_resendCode();
             req.phone_number = requestPhone;
             req.phone_code_hash = phoneHash;
             int reqId = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                 nextPressed = false;
                 if (error == null) {
                     nextCodeParams = params;
-                    if (response instanceof TLRPC.TL_auth_sentCode) {
-                        nextCodeAuth = (TLRPC.TL_auth_sentCode) response;
-                        if (nextCodeAuth.type instanceof TLRPC.TL_auth_sentCodeTypeSmsPhrase) {
+                    if (response instanceof TLGen_auth_SentCode_sentCode) {
+                        nextCodeAuth = (TLGen_auth_SentCode_sentCode) response;
+                        if (nextCodeAuth.type instanceof TLGen_auth_SentCodeType_sentCodeTypeSmsPhrase) {
                             nextType = AUTH_TYPE_PHRASE;
-                        } else if (nextCodeAuth.type instanceof TLRPC.TL_auth_sentCodeTypeSmsWord) {
+                        } else if (nextCodeAuth.type instanceof TLGen_auth_SentCodeType_sentCodeTypeSmsWord) {
                             nextType = AUTH_TYPE_WORD;
                         }
                         fillNextCodeParams(nextCodeParams, nextCodeAuth);
-                    } else if (response instanceof TLRPC.TL_auth_sentCodePaymentRequired) {
-                        final TLRPC.TL_auth_sentCodePaymentRequired auth = (TLRPC.TL_auth_sentCodePaymentRequired) response;
+                    } else if (response instanceof TLGen_auth_SentCode_sentCodePaymentRequired) {
+                        final TLGen_auth_SentCode_sentCodePaymentRequired auth = (TLGen_auth_SentCode_sentCodePaymentRequired) response;
                         params.putString("product", auth.store_product);
                         params.putString("phoneHash", auth.phone_code_hash);
                         params.putString("support_email_address", auth.support_email_address);
@@ -4704,8 +4578,12 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             nextCodeAuth = null;
 
             codeFieldContainer.setNumbersCount(length, currentType);
+            final boolean autoOnly = isSimBindAutoOnly();
             for (CodeNumberField f : codeFieldContainer.codeField) {
-                f.setShowSoftInputOnFocusCompat(!(hasCustomKeyboard() && !isCustomKeyboardForceDisabled()));
+                f.setShowSoftInputOnFocusCompat(!autoOnly && !(hasCustomKeyboard() && !isCustomKeyboardForceDisabled()));
+                if (autoOnly) {
+                    f.setFocusable(false);
+                }
                 f.addTextChangedListener(new TextWatcher() {
                     @Override
                     public void beforeTextChanged(CharSequence s, int start, int count, int after) {
@@ -4762,6 +4640,8 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                     spanned.setSpan(new URLSpanNoUnderline("tg://settings/change_number"), startIndex, lastIndex - 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 }
                 str = spanned;
+            } else if (isSimBindAutoOnly() && currentType == AUTH_TYPE_SMS) {
+                str = AndroidUtilities.replaceTags(LocaleController.formatString(R.string.SimBindWaitingSms, LocaleController.addNbsp(number)));
             } else {
                 if (currentType == AUTH_TYPE_MESSAGE) {
                     str = AndroidUtilities.replaceTags(LocaleController.formatString("SentAppCodeWithPhone", R.string.SentAppCodeWithPhone, LocaleController.addNbsp(number)));
@@ -4791,9 +4671,14 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 } else {
                     problemText.setText(getString(R.string.DidNotGetTheCode));
                 }
+                if (activityMode == MODE_SIM_BIND) {
+                    problemText.setText(getString(R.string.SimBindResendSms));
+                }
             }
 
-            if (currentType != AUTH_TYPE_FLASH_CALL) {
+            if (isSimBindAutoOnly()) {
+                AndroidUtilities.hideKeyboard(codeFieldContainer.codeField[0]);
+            } else if (currentType != AUTH_TYPE_FLASH_CALL) {
                 showKeyboard(codeFieldContainer.codeField[0]);
                 codeFieldContainer.codeField[0].requestFocus();
             } else {
@@ -5058,6 +4943,9 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             if (currentViewNum >= VIEW_CODE_MESSAGE && currentViewNum <= VIEW_CODE_CALL && codeFieldContainer.isFocusSuppressed) {
                 return;
             }
+            if (isSimBindAutoOnly() && !code.equals(SmsReceiver.lastRetrievedCode)) {
+                return;
+            }
 
             nextPressed = true;
             if (currentType == AUTH_TYPE_FRAGMENT_SMS) {
@@ -5072,7 +4960,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
             switch (activityMode) {
                 case MODE_CHANGE_PHONE_NUMBER: {
-                    TL_account.changePhone req = new TL_account.changePhone();
+                    TLMethod_account_changePhone req = new TLMethod_account_changePhone();
                     req.phone_number = requestPhone;
                     req.phone_code = code;
                     req.phone_code_hash = phoneHash;
@@ -5087,12 +4975,12 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                         tryHideProgress(false, true);
                         nextPressed = false;
                         if (error == null) {
-                            TLRPC.User user = (TLRPC.User) response;
+                            TLGen_User user = (TLGen_User) response;
                             destroyTimer();
                             destroyCodeTimer();
                             UserConfig.getInstance(currentAccount).setCurrentUser(user);
                             UserConfig.getInstance(currentAccount).saveConfig(true);
-                            ArrayList<TLRPC.User> users = new ArrayList<>();
+                            ArrayList<TLGen_User> users = new ArrayList<>();
                             users.add(user);
                             MessagesStorage.getInstance(currentAccount).putUsersAndChats(users, null, true, true);
                             MessagesController.getInstance(currentAccount).putUser(user, false);
@@ -5164,9 +5052,24 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                     showDoneButton(true, true);
                     break;
                 }
+                case MODE_SIM_BIND: {
+                    requestPhone = cancelDeletionPhone;
+                    destroyTimer();
+
+                    codeFieldContainer.isFocusSuppressed = true;
+                    for (CodeNumberField f : codeFieldContainer.codeField) {
+                        f.animateFocusedProgress(0);
+                    }
+
+                    final String codeEntry = code.equals(SmsReceiver.lastRetrievedCode) ? "auto" : "manual";
+                    final int smsSubId = SmsReceiver.lastSubscriptionId;
+                    final String bindCode = code;
+                    SimBindController.getInstance(currentAccount).prepareFlowA(phoneHash, bindCode, smsSubId, (sim, status) -> sendSimBindCode(bindCode, sim, status, codeEntry, true));
+                    break;
+                }
                 case MODE_CANCEL_ACCOUNT_DELETION: {
                     requestPhone = cancelDeletionPhone;
-                    TL_account.confirmPhone req = new TL_account.confirmPhone();
+                    TLMethod_account_confirmPhone req = new TLMethod_account_confirmPhone();
                     req.phone_code = code;
                     req.phone_code_hash = phoneHash;
                     destroyTimer();
@@ -5221,11 +5124,12 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                     break;
                 }
                 default: {
-                    TLRPC.TL_auth_signIn req = new TLRPC.TL_auth_signIn();
+                    TLMethod_auth_signIn req = new TLMethod_auth_signIn();
                     req.phone_number = requestPhone;
                     req.phone_code = code;
                     req.phone_code_hash = phoneHash;
-                    req.flags |= 1;
+                    // only a code the SMS Retriever has read; the Retriever forgets the last one when it starts
+                    req.auto_code_entry = currentType == AUTH_TYPE_SMS && code.equals(SmsReceiver.lastRetrievedCode);
                     destroyTimer();
 
                     codeFieldContainer.isFocusSuppressed = true;
@@ -5244,8 +5148,9 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                             showDoneButton(false, true);
                             destroyTimer();
                             destroyCodeTimer();
-                            if (response instanceof TLRPC.TL_auth_authorizationSignUpRequired) {
-                                TLRPC.TL_auth_authorizationSignUpRequired authorization = (TLRPC.TL_auth_authorizationSignUpRequired) response;
+                            if (response instanceof TLGen_auth_Authorization_authorizationSignUpRequired) {
+                                TLGen_auth_Authorization_authorizationSignUpRequired authorization = (TLGen_auth_Authorization_authorizationSignUpRequired) response;
+                                simCheckRequired = authorization.sim_check_required;
                                 if (authorization.terms_of_service != null) {
                                     currentTermsOfService = authorization.terms_of_service;
                                 }
@@ -5253,21 +5158,22 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                                 params.putString("phoneFormated", requestPhone);
                                 params.putString("phoneHash", phoneHash);
                                 params.putString("code", req.phone_code);
+                                params.putBoolean("autoCodeEntry", req.auto_code_entry);
 
                                 animateSuccess(() -> setPage(VIEW_REGISTER, true, params, false));
                             } else {
-                                animateSuccess(() -> onAuthSuccess((TLRPC.TL_auth_authorization) response));
+                                animateSuccess(() -> onAuthSuccess((TLGen_auth_Authorization_authorization) response));
                             }
                         } else {
                             lastError = error.text;
                             if (error.text.contains("SESSION_PASSWORD_NEEDED")) {
                                 ok = true;
-                                TL_account.getPassword req2 = new TL_account.getPassword();
+                                TLMethod_account_getPassword req2 = new TLMethod_account_getPassword();
                                 ConnectionsManager.getInstance(currentAccount).sendRequest(req2, (response1, error1) -> AndroidUtilities.runOnUIThread(() -> {
                                     nextPressed = false;
                                     showDoneButton(false, true);
                                     if (error1 == null) {
-                                        TL_account.Password password = (TL_account.Password) response1;
+                                        TLGen_account_Password password = (TLGen_account_Password) response1;
                                         if (!TwoStepVerificationActivity.canHandleCurrentPassword(password, true)) {
                                             AlertsCreator.showUpdateAppAlert(getParentActivity(), getString("UpdateAppAlert", R.string.UpdateAppAlert), true);
                                             return;
@@ -5366,6 +5272,59 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             }, codeFieldContainer.codeField.length * 75L + 400L);
         }
 
+        private void sendSimBindCode(String code, TLGen_InputSimInfo sim, TLGen_InputSimStatus status, String codeEntry, boolean mayRetry) {
+            final TLMethod_account_confirmSimBind req = new TLMethod_account_confirmSimBind();
+            req.phone_code = code;
+            req.phone_code_hash = phoneHash;
+            req.sim = sim;
+            req.status = status;
+            final int reqId = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> {
+                if (response instanceof TLGen_Updates) {
+                    SimBindController.getInstance(currentAccount).onBound((TLGen_Updates) response, status != null && (status.flags & TLObject.FLAG_1) != 0 ? status.matched_subscription_id : sim != null && (sim.flags & TLObject.FLAG_0) != 0 ? sim.subscription_id : -1, codeEntry);
+                } else if (error != null) {
+                    SimBindController.getInstance(currentAccount).onBindFailed(error, codeEntry);
+                }
+                if (mayRetry && error != null && "SIM_BIND_STORE_FAILED".equals(error.text)) {
+                    // the outcome is unknown: read the state, then repeat exactly the same transaction once
+                    SimBindController.getInstance(currentAccount).loadState();
+                    AndroidUtilities.runOnUIThread(() -> sendSimBindCode(code, sim, status, codeEntry, false), 2_000);
+                    return;
+                }
+                AndroidUtilities.runOnUIThread(() -> {
+                    tryHideProgress(false);
+                    nextPressed = false;
+                    if (error == null) {
+                        animateSuccess(LoginActivity.this::finishFragment);
+                    } else if (getParentActivity() != null) {
+                        lastError = error.text;
+                        if (currentType == AUTH_TYPE_SMS) {
+                            AndroidUtilities.setWaitingForSms(true);
+                            NotificationCenter.getGlobalInstance().addObserver(LoginActivitySmsView.this, NotificationCenter.didReceiveSmsCode);
+                        }
+                        waitingForEvent = true;
+                        if (error.text.contains("PHONE_CODE_EMPTY") || error.text.contains("PHONE_CODE_INVALID")) {
+                            shakeWrongCode();
+                        } else if (error.text.contains("PHONE_CODE_EXPIRED") || "SIM_BIND_STATUS_INVALID".equals(error.text)) {
+                            showDialog(new AlertDialog.Builder(getParentActivity())
+                                .setTitle(getString(R.string.SimBindCodeTitle))
+                                .setMessage(getString(R.string.SimBindCodeExpired))
+                                .setPositiveButton(getString(R.string.OK), null)
+                                .create(), d -> finishFragment());
+                        } else if (SimBindController.ERROR_STRONG_PRIMARY.equals(error.text)) {
+                            showDialog(new AlertDialog.Builder(getParentActivity())
+                                .setTitle(getString(R.string.SimBindSecondaryTitle))
+                                .setMessage(getString(R.string.SimBindStrongPrimary))
+                                .setPositiveButton(getString(R.string.OK), null)
+                                .create(), d -> finishFragment());
+                        } else {
+                            AlertsCreator.processError(currentAccount, error, LoginActivity.this, req);
+                        }
+                    }
+                });
+            }, ConnectionsManager.RequestFlagFailOnServerErrors);
+            tryShowProgress(reqId);
+        }
+
         private void shakeWrongCode() {
             try {
                 if (!NekoConfig.disableVibration.Bool())
@@ -5427,7 +5386,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             }
             nextPressed = false;
             tryHideProgress(true);
-            TLRPC.TL_auth_cancelCode req = new TLRPC.TL_auth_cancelCode();
+            TLMethod_auth_cancelCode req = new TLMethod_auth_cancelCode();
             req.phone_number = requestPhone;
             req.phone_code_hash = phoneHash;
             ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> {
@@ -5474,7 +5433,9 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 hintDrawable.setCurrentFrame(0);
             }
             AndroidUtilities.runOnUIThread(() -> {
-                if (currentType != AUTH_TYPE_FLASH_CALL && codeFieldContainer.codeField != null) {
+                if (isSimBindAutoOnly()) {
+                    AndroidUtilities.hideKeyboard(LoginActivitySmsView.this);
+                } else if (currentType != AUTH_TYPE_FLASH_CALL && codeFieldContainer.codeField != null) {
                     for (int a = codeFieldContainer.codeField.length - 1; a >= 0; a--) {
                         if (a == 0 || codeFieldContainer.codeField[a].length() != 0) {
                             codeFieldContainer.codeField[a].requestFocus();
@@ -5715,7 +5676,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
         private Bundle currentParams;
         private boolean nextPressed;
-        private TL_account.Password currentPassword;
+        private TLGen_account_Password currentPassword;
         private String passwordString;
         private String requestPhone;
         private String phoneHash;
@@ -5796,11 +5757,11 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 }
                 if (currentPassword.has_recovery) {
                     needShowProgress(0);
-                    TLRPC.TL_auth_requestPasswordRecovery req = new TLRPC.TL_auth_requestPasswordRecovery();
+                    TLMethod_auth_requestPasswordRecovery req = new TLMethod_auth_requestPasswordRecovery();
                     ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                         needHideProgress(false);
                         if (error == null) {
-                            final TLRPC.TL_auth_passwordRecovery res = (TLRPC.TL_auth_passwordRecovery) response;
+                            final TLGen_auth_PasswordRecovery res = (TLGen_auth_PasswordRecovery) response;
                             if (getParentActivity() == null) {
                                 return;
                             }
@@ -5894,7 +5855,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             passwordString = currentParams.getString("password");
             if (passwordString != null) {
                 SerializedData data = new SerializedData(Utilities.hexToBytes(passwordString));
-                currentPassword = TL_account.Password.TLdeserialize(data, data.readInt32(false), false);
+                currentPassword = TLGen_account_Password.TLdeserialize(data, data.readInt32(false), false);
             }
 
             requestPhone = params.getString("phoneFormated");
@@ -5939,10 +5900,10 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             Utilities.globalQueue.postRunnable(() -> {
                 final byte[] x_bytes;
 
-                TLRPC.PasswordKdfAlgo current_algo = currentPassword.current_algo;
-                if (current_algo instanceof TLRPC.TL_passwordKdfAlgoSHA256SHA256PBKDF2HMACSHA512iter100000SHA256ModPow) {
+                TLGen_PasswordKdfAlgo current_algo = currentPassword.current_algo;
+                if (current_algo instanceof TLGen_PasswordKdfAlgo_passwordKdfAlgoSHA256SHA256PBKDF2HMACSHA512iter100000SHA256ModPow) {
                     byte[] passwordBytes = AndroidUtilities.getStringBytes(oldPassword);
-                    TLRPC.TL_passwordKdfAlgoSHA256SHA256PBKDF2HMACSHA512iter100000SHA256ModPow algo = (TLRPC.TL_passwordKdfAlgoSHA256SHA256PBKDF2HMACSHA512iter100000SHA256ModPow) current_algo;
+                    TLGen_PasswordKdfAlgo_passwordKdfAlgoSHA256SHA256PBKDF2HMACSHA512iter100000SHA256ModPow algo = (TLGen_PasswordKdfAlgo_passwordKdfAlgoSHA256SHA256PBKDF2HMACSHA512iter100000SHA256ModPow) current_algo;
                     x_bytes = SRPHelper.getX(passwordBytes, algo);
                 } else {
                     x_bytes = null;
@@ -5952,22 +5913,22 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 RequestDelegate requestDelegate = (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                     nextPressed = false;
                     if (error != null && "SRP_ID_INVALID".equals(error.text)) {
-                        TL_account.getPassword getPasswordReq = new TL_account.getPassword();
+                        TLMethod_account_getPassword getPasswordReq = new TLMethod_account_getPassword();
                         ConnectionsManager.getInstance(currentAccount).sendRequest(getPasswordReq, (response2, error2) -> AndroidUtilities.runOnUIThread(() -> {
                             if (error2 == null) {
-                                currentPassword = (TL_account.Password) response2;
+                                currentPassword = (TLGen_account_Password) response2;
                                 onNextPressed(null);
                             }
                         }), ConnectionsManager.RequestFlagWithoutLogin);
                         return;
                     }
 
-                    if (response instanceof TLRPC.TL_auth_authorization) {
+                    if (response instanceof TLGen_auth_Authorization_authorization) {
                         showDoneButton(false, true);
                         postDelayed(() -> {
                             needHideProgress(false, false);
                             AndroidUtilities.hideKeyboard(codeField);
-                            onAuthSuccess((TLRPC.TL_auth_authorization) response);
+                            onAuthSuccess((TLGen_auth_Authorization_authorization) response);
                         }, 150);
                     } else {
                         needHideProgress(false);
@@ -5988,15 +5949,15 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                     }
                 });
 
-                if (current_algo instanceof TLRPC.TL_passwordKdfAlgoSHA256SHA256PBKDF2HMACSHA512iter100000SHA256ModPow) {
-                    TLRPC.TL_inputCheckPasswordSRP password = SRPHelper.startCheck(x_bytes, currentPassword.srp_id, currentPassword.srp_B, (TLRPC.TL_passwordKdfAlgoSHA256SHA256PBKDF2HMACSHA512iter100000SHA256ModPow) current_algo);
+                if (current_algo instanceof TLGen_PasswordKdfAlgo_passwordKdfAlgoSHA256SHA256PBKDF2HMACSHA512iter100000SHA256ModPow) {
+                    TLGen_InputCheckPasswordSRP_inputCheckPasswordSRP password = SRPHelper.startCheck(x_bytes, currentPassword.srp_id, currentPassword.srp_B, (TLGen_PasswordKdfAlgo_passwordKdfAlgoSHA256SHA256PBKDF2HMACSHA512iter100000SHA256ModPow) current_algo);
                     if (password == null) {
                         TLRPC.TL_error error = new TLRPC.TL_error();
                         error.text = "PASSWORD_HASH_INVALID";
                         requestDelegate.run(null, error);
                         return;
                     }
-                    final TLRPC.TL_auth_checkPassword req = new TLRPC.TL_auth_checkPassword();
+                    final TLMethod_auth_checkPassword req = new TLMethod_auth_checkPassword();
                     req.password = password;
                     ConnectionsManager.getInstance(currentAccount).sendRequest(req, requestDelegate, ConnectionsManager.RequestFlagFailOnServerErrors | ConnectionsManager.RequestFlagWithoutLogin);
                 }
@@ -6138,7 +6099,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                         .setMessage(getString("ResetMyAccountWarningText", R.string.ResetMyAccountWarningText))
                         .setPositiveButton(getString("ResetMyAccountWarningReset", R.string.ResetMyAccountWarningReset), (dialogInterface, i) -> {
                             needShowProgress(0);
-                            TL_account.deleteAccount req = new TL_account.deleteAccount();
+                            TLMethod_account_deleteAccount_layer142 req = new TLMethod_account_deleteAccount_layer142();
                             req.reason = "Forgot password";
                             ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                                 needHideProgress(false);
@@ -6437,11 +6398,11 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             }
             nextPressed = true;
             needShowProgress(0);
-            TL_account.sendVerifyEmailCode req = new TL_account.sendVerifyEmailCode();
+            TLMethod_account_sendVerifyEmailCode req = new TLMethod_account_sendVerifyEmailCode();
             if (activityMode == MODE_CHANGE_LOGIN_EMAIL) {
-                req.purpose = new TLRPC.TL_emailVerifyPurposeLoginChange();
+                req.purpose = new TLGen_EmailVerifyPurpose_emailVerifyPurposeLoginChange();
             } else {
-                TLRPC.TL_emailVerifyPurposeLoginSetup purpose = new TLRPC.TL_emailVerifyPurposeLoginSetup();
+                TLGen_EmailVerifyPurpose_emailVerifyPurposeLoginSetup purpose = new TLGen_EmailVerifyPurpose_emailVerifyPurposeLoginSetup();
                 purpose.phone_number = requestPhone;
                 purpose.phone_code_hash = phoneHash;
                 req.purpose = purpose;
@@ -6451,8 +6412,8 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 needHideProgress(false);
                 nextPressed = false;
 
-                if (response instanceof TL_account.sentEmailCode) {
-                    TL_account.sentEmailCode emailCode = (TL_account.sentEmailCode) response;
+                if (response instanceof TLGen_account_SentEmailCode) {
+                    TLGen_account_SentEmailCode emailCode = (TLGen_account_SentEmailCode) response;
                     fillNextCodeParams(params, emailCode);
                 } else if (error.text != null) {
                     if (error.text.contains("EMAIL_INVALID")) {
@@ -6635,13 +6596,13 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                             params.putString("ephone", emailPhone);
                             params.putString("phoneFormated", requestPhone);
 
-                            TLRPC.TL_auth_resetLoginEmail req = new TLRPC.TL_auth_resetLoginEmail();
+                            TLMethod_auth_resetLoginEmail req = new TLMethod_auth_resetLoginEmail();
                             req.phone_number = requestPhone;
                             req.phone_code_hash = phoneHash;
                             getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
-                                if (response instanceof TLRPC.TL_auth_sentCode) {
-                                    TLRPC.TL_auth_sentCode sentCode = (TLRPC.TL_auth_sentCode) response;
-                                    if (sentCode.type instanceof TLRPC.TL_auth_sentCodeTypeEmailCode) {
+                                if (response instanceof TLGen_auth_SentCode_sentCode) {
+                                    TLGen_auth_SentCode_sentCode sentCode = (TLGen_auth_SentCode_sentCode) response;
+                                    if (sentCode.type instanceof TLGen_auth_SentCodeType_sentCodeTypeEmailCode) {
                                         sentCode.type.email_pattern = currentParams.getString("emailPattern");
                                         resetRequestPending = true;
                                     }
@@ -6691,7 +6652,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
                 showResendCodeView(false);
 
-                TLRPC.TL_auth_resendCode req = new TLRPC.TL_auth_resendCode();
+                TLMethod_auth_resendCode req = new TLMethod_auth_resendCode();
                 req.phone_number = requestPhone;
                 req.phone_code_hash = phoneHash;
 
@@ -6702,8 +6663,8 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
                 ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> {
                     AndroidUtilities.runOnUIThread(() -> {
-                        if (response instanceof TLRPC.TL_auth_sentCode) {
-                            TLRPC.TL_auth_sentCode sentCode = (TLRPC.TL_auth_sentCode) response;
+                        if (response instanceof TLGen_auth_SentCode_sentCode) {
+                            TLGen_auth_SentCode_sentCode sentCode = (TLGen_auth_SentCode_sentCode) response;
                             fillNextCodeParams(params, sentCode);
                         } else if (error != null && error.text != null) {
                             AlertsCreator.processError(currentAccount, error, LoginActivity.this, req);
@@ -6766,7 +6727,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             params.putString("ephone", emailPhone);
             params.putString("phoneFormated", requestPhone);
 
-            TLRPC.TL_auth_resetLoginEmail req = new TLRPC.TL_auth_resetLoginEmail();
+            TLMethod_auth_resetLoginEmail req = new TLMethod_auth_resetLoginEmail();
             req.phone_number = requestPhone;
             req.phone_code_hash = phoneHash;
             getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
@@ -6774,8 +6735,8 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                     return;
                 }
                 requestingEmailReset = false;
-                if (response instanceof TLRPC.TL_auth_sentCode) {
-                    TLRPC.TL_auth_sentCode sentCode = (TLRPC.TL_auth_sentCode) response;
+                if (response instanceof TLGen_auth_SentCode_sentCode) {
+                    TLGen_auth_SentCode_sentCode sentCode = (TLGen_auth_SentCode_sentCode) response;
                     fillNextCodeParams(params, sentCode);
                 } else if (error != null && error.text != null) {
                     if (error.text.contains("TASK_ALREADY_EXISTS")) {
@@ -7062,39 +7023,31 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             nextPressed = true;
             needShowProgress(0);
 
-            TLObject req;
+            TLMethod<?> req;
             if (activityMode == MODE_CHANGE_LOGIN_EMAIL) {
-                TL_account.verifyEmail request = new TL_account.verifyEmail();
-                request.purpose = new TLRPC.TL_emailVerifyPurposeLoginChange();
-                TLRPC.TL_emailVerificationCode verification = new TLRPC.TL_emailVerificationCode();
+                TLMethod_account_verifyEmail request = new TLMethod_account_verifyEmail();
+                request.purpose = new TLGen_EmailVerifyPurpose_emailVerifyPurposeLoginChange();
+                TLGen_EmailVerification_emailVerificationCode verification = new TLGen_EmailVerification_emailVerificationCode();
                 verification.code = code;
                 request.verification = verification;
                 req = request;
             } else if (isFromSetup) {
-                TL_account.verifyEmail request = new TL_account.verifyEmail();
-                TLRPC.TL_emailVerifyPurposeLoginSetup setup = new TLRPC.TL_emailVerifyPurposeLoginSetup();
+                TLMethod_account_verifyEmail request = new TLMethod_account_verifyEmail();
+                TLGen_EmailVerifyPurpose_emailVerifyPurposeLoginSetup setup = new TLGen_EmailVerifyPurpose_emailVerifyPurposeLoginSetup();
                 setup.phone_number = requestPhone;
                 setup.phone_code_hash = phoneHash;
                 request.purpose = setup;
-                TLRPC.TL_emailVerificationCode verificationCode = new TLRPC.TL_emailVerificationCode();
+                TLGen_EmailVerification_emailVerificationCode verificationCode = new TLGen_EmailVerification_emailVerificationCode();
                 verificationCode.code = code;
                 request.verification = verificationCode;
                 req = request;
             } else {
-                TLRPC.TL_auth_signIn request = new TLRPC.TL_auth_signIn();
+                TLMethod_auth_signIn request = new TLMethod_auth_signIn();
                 request.phone_number = requestPhone;
                 request.phone_code_hash = phoneHash;
-//                if (googleAccount != null) {
-                if (false) {
-//                    TLRPC.TL_emailVerificationGoogle verification = new TLRPC.TL_emailVerificationGoogle();
-//                    verification.token = googleAccount.getIdToken();
-//                    request.email_verification = verification;
-                } else {
-                    TLRPC.TL_emailVerificationCode verification = new TLRPC.TL_emailVerificationCode();
-                    verification.code = code;
-                    request.email_verification = verification;
-                }
-                request.flags |= 2;
+                TLGen_EmailVerification_emailVerificationCode verification = new TLGen_EmailVerification_emailVerificationCode();
+                verification.code = code;
+                request.email_verification = verification;
                 req = request;
             }
 
@@ -7120,32 +7073,33 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                     params.putString("code", finalCode);
 
 
-                    if (response instanceof TLRPC.TL_auth_authorizationSignUpRequired) {
-                        TLRPC.TL_auth_authorizationSignUpRequired authorization = (TLRPC.TL_auth_authorizationSignUpRequired) response;
+                    if (response instanceof TLGen_auth_Authorization_authorizationSignUpRequired) {
+                        TLGen_auth_Authorization_authorizationSignUpRequired authorization = (TLGen_auth_Authorization_authorizationSignUpRequired) response;
+                        simCheckRequired = authorization.sim_check_required;
                         if (authorization.terms_of_service != null) {
                             currentTermsOfService = authorization.terms_of_service;
                         }
                         animateSuccess(() -> setPage(VIEW_REGISTER, true, params, false));
                     } else {
                         animateSuccess(() -> {
-                            if (response instanceof TL_account.TL_emailVerified && activityMode == MODE_CHANGE_LOGIN_EMAIL) {
+                            if (response instanceof TLGen_account_EmailVerified_emailVerified && activityMode == MODE_CHANGE_LOGIN_EMAIL) {
                                 finishFragment();
                                 emailChangeFinishCallback.run();
-                            } else if (response instanceof TL_account.TL_emailVerifiedLogin) {
-                                fillNextCodeParams(params, ((TL_account.TL_emailVerifiedLogin) response).sent_code);
-                            } else if (response instanceof TLRPC.TL_auth_authorization) {
-                                onAuthSuccess((TLRPC.TL_auth_authorization) response);
+                            } else if (response instanceof TLGen_account_EmailVerified_emailVerifiedLogin) {
+                                fillNextCodeParams(params, ((TLGen_account_EmailVerified_emailVerifiedLogin) response).sent_code);
+                            } else if (response instanceof TLGen_auth_Authorization_authorization) {
+                                onAuthSuccess((TLGen_auth_Authorization_authorization) response);
                             }
                         });
                     }
                 } else {
                     if (error.text.contains("SESSION_PASSWORD_NEEDED")) {
-                        TL_account.getPassword req2 = new TL_account.getPassword();
+                        TLMethod_account_getPassword req2 = new TLMethod_account_getPassword();
                         ConnectionsManager.getInstance(currentAccount).sendRequest(req2, (response1, error1) -> AndroidUtilities.runOnUIThread(() -> {
                             nextPressed = false;
                             showDoneButton(false, true);
                             if (error1 == null) {
-                                TL_account.Password password = (TL_account.Password) response1;
+                                TLGen_account_Password password = (TLGen_account_Password) response1;
                                 if (!TwoStepVerificationActivity.canHandleCurrentPassword(password, true)) {
                                     AlertsCreator.showUpdateAppAlert(getParentActivity(), getString("UpdateAppAlert", R.string.UpdateAppAlert), true);
                                     return;
@@ -7518,13 +7472,13 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             }
             nextPressed = true;
             needShowProgress(0);
-            TLRPC.TL_auth_checkRecoveryPassword req = new TLRPC.TL_auth_checkRecoveryPassword();
+            TLMethod_auth_checkRecoveryPassword req = new TLMethod_auth_checkRecoveryPassword();
             req.code = code;
             String finalCode = code;
             ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                 needHideProgress(false);
                 nextPressed = false;
-                if (response instanceof TLRPC.TL_boolTrue) {
+                if (TLGen_Bool.boolTrue.is(response)) {
                     Bundle params = new Bundle();
                     params.putString("emailCode", finalCode);
                     params.putString("password", passwordString);
@@ -7604,7 +7558,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         private String emailCode;
         private String newPassword;
         private String passwordString;
-        private TL_account.Password currentPassword;
+        private TLGen_account_Password currentPassword;
         private Bundle currentParams;
         private boolean nextPressed;
         private int currentStage;
@@ -7798,7 +7752,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             passwordString = currentParams.getString("password");
             if (passwordString != null) {
                 SerializedData data = new SerializedData(Utilities.hexToBytes(passwordString));
-                currentPassword = TL_account.Password.TLdeserialize(data, data.readInt32(false), false);
+                currentPassword = TLGen_account_Password.TLdeserialize(data, data.readInt32(false), false);
                 TwoStepVerificationActivity.initPasswordNewAlgo(currentPassword);
             }
             newPassword = currentParams.getString("new_password");
@@ -7847,11 +7801,10 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         }
 
         private void recoverPassword(String password, String hint) {
-            TLRPC.TL_auth_recoverPassword req = new TLRPC.TL_auth_recoverPassword();
+            TLMethod_auth_recoverPassword req = new TLMethod_auth_recoverPassword();
             req.code = emailCode;
             if (!TextUtils.isEmpty(password)) {
-                req.flags |= 1;
-                req.new_settings = new TL_account.passwordInputSettings();
+                req.new_settings = new TLGen_account_PasswordInputSettings();
                 req.new_settings.flags |= 1;
                 req.new_settings.hint = hint != null ? hint : "";
                 req.new_settings.new_algo = currentPassword.new_algo;
@@ -7866,10 +7819,10 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
                 RequestDelegate requestDelegate = (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                     if (error != null && ("SRP_ID_INVALID".equals(error.text) || "NEW_SALT_INVALID".equals(error.text))) {
-                        TL_account.getPassword getPasswordReq = new TL_account.getPassword();
+                        TLMethod_account_getPassword getPasswordReq = new TLMethod_account_getPassword();
                         ConnectionsManager.getInstance(currentAccount).sendRequest(getPasswordReq, (response2, error2) -> AndroidUtilities.runOnUIThread(() -> {
                             if (error2 == null) {
-                                currentPassword = (TL_account.Password) response2;
+                                currentPassword = (TLGen_account_Password) response2;
                                 TwoStepVerificationActivity.initPasswordNewAlgo(currentPassword);
                                 recoverPassword(password, hint);
                             }
@@ -7877,9 +7830,9 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                         return;
                     }
                     needHideProgress(false);
-                    if (response instanceof TLRPC.auth_Authorization) {
+                    if (response instanceof TLGen_auth_Authorization) {
                         AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
-                        builder.setPositiveButton(getString(R.string.Continue), (dialogInterface, i) -> onAuthSuccess((TLRPC.TL_auth_authorization) response));
+                        builder.setPositiveButton(getString(R.string.Continue), (dialogInterface, i) -> onAuthSuccess((TLGen_auth_Authorization_authorization) response));
                         if (TextUtils.isEmpty(password)) {
                             builder.setMessage(getString(R.string.YourPasswordReset));
                         } else {
@@ -7908,9 +7861,9 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                     }
                 });
 
-                if (currentPassword.new_algo instanceof TLRPC.TL_passwordKdfAlgoSHA256SHA256PBKDF2HMACSHA512iter100000SHA256ModPow) {
+                if (currentPassword.new_algo instanceof TLGen_PasswordKdfAlgo_passwordKdfAlgoSHA256SHA256PBKDF2HMACSHA512iter100000SHA256ModPow) {
                     if (password != null) {
-                        TLRPC.TL_passwordKdfAlgoSHA256SHA256PBKDF2HMACSHA512iter100000SHA256ModPow algo = (TLRPC.TL_passwordKdfAlgoSHA256SHA256PBKDF2HMACSHA512iter100000SHA256ModPow) currentPassword.new_algo;
+                        TLGen_PasswordKdfAlgo_passwordKdfAlgoSHA256SHA256PBKDF2HMACSHA512iter100000SHA256ModPow algo = (TLGen_PasswordKdfAlgo_passwordKdfAlgoSHA256SHA256PBKDF2HMACSHA512iter100000SHA256ModPow) currentPassword.new_algo;
                         req.new_settings.new_password_hash = SRPHelper.getVBytes(newPasswordBytes, algo);
                         if (req.new_settings.new_password_hash == null) {
                             TLRPC.TL_error error = new TLRPC.TL_error();
@@ -7982,6 +7935,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         private String requestPhone;
         private String phoneHash;
         private boolean fromFirebasePhoneNumberVerification;
+        private boolean autoCodeEntry;
         private Bundle currentParams;
         private boolean nextPressed = false;
 
@@ -8352,7 +8306,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         }
 
         @Override
-        public void didUploadPhoto(final TLRPC.InputFile photo, final TLRPC.InputFile video, double videoStartTimestamp, String videoPath, final TLRPC.PhotoSize bigSize, final TLRPC.PhotoSize smallSize, boolean isVideo, TLRPC.VideoSize emojiMarkup) {
+        public void didUploadPhoto(final TLGen_InputFile photo, final TLGen_InputFile video, double videoStartTimestamp, String videoPath, final TLRPC.PhotoSize bigSize, final TLRPC.PhotoSize smallSize, boolean isVideo, TLRPC.VideoSize emojiMarkup) {
             AndroidUtilities.runOnUIThread(() -> {
                 avatar = smallSize.location;
                 avatarBig = bigSize.location;
@@ -8488,6 +8442,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             requestPhone = params.getString("phoneFormated");
             phoneHash = params.getString("phoneHash");
             fromFirebasePhoneNumberVerification = params.getBoolean("fromFirebasePhoneNumberVerification");
+            autoCodeEntry = params.getBoolean("autoCodeEntry");
             currentParams = params;
         }
 
@@ -8506,14 +8461,15 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             }
             nextPressed = true;
 
-            final TLMethod<TLRPC.auth_Authorization> request;
+            final TLMethod<TLGen_auth_Authorization> request;
             if (fromFirebasePhoneNumberVerification) {
-                TLRPC.TL_auth_firebasePnvSignUp req = new TLRPC.TL_auth_firebasePnvSignUp();
+                TLMethod_auth_firebasePnvSignUp req = new TLMethod_auth_firebasePnvSignUp();
                 req.first_name = firstNameField.getText().toString();
                 req.last_name = lastNameField.getText().toString();
                 request = req;
             } else {
-                TLRPC.TL_auth_signUp req = new TLRPC.TL_auth_signUp();
+                TLMethod_auth_signUp req = new TLMethod_auth_signUp();
+                req.auto_code_entry = autoCodeEntry;
                 req.phone_code_hash = phoneHash;
                 req.phone_number = requestPhone;
                 req.first_name = firstNameField.getText().toString();
@@ -8523,13 +8479,13 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             needShowProgress(0);
             ConnectionsManager.getInstance(currentAccount).sendRequestTyped(request, AndroidUtilities::runOnUIThread, (response, error) -> {
                 nextPressed = false;
-                if (response instanceof TLRPC.TL_auth_authorization) {
+                if (response instanceof TLGen_auth_Authorization_authorization) {
                     hidePrivacyView();
                     showDoneButton(false, true);
                     postDelayed(() -> {
                         needHideProgress(false, false);
                         AndroidUtilities.hideKeyboard(fragmentView.findFocus());
-                        onAuthSuccess((TLRPC.TL_auth_authorization) response, true);
+                        onAuthSuccess((TLGen_auth_Authorization_authorization) response, true);
                         if (avatarBig != null) {
                             TLRPC.FileLocation avatar = avatarBig;
                             Utilities.cacheClearQueue.postRunnable(()-> MessagesController.getInstance(currentAccount).uploadAndApplyUserAvatar(avatar));
@@ -8591,7 +8547,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                     byte[] arr = Base64.decode(terms, Base64.DEFAULT);
                     if (arr != null) {
                         SerializedData data = new SerializedData(arr);
-                        currentTermsOfService = TLRPC.TL_help_termsOfService.TLdeserialize(data, data.readInt32(false), false);
+                        currentTermsOfService = TLGen_help_TermsOfService.TLdeserialize(data, data.readInt32(false), false);
                         data.cleanup();
                     }
                 }
@@ -8810,7 +8766,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         builder.setTitle(getString("ResetMyAccountWarning", R.string.ResetMyAccountWarning));
         builder.setPositiveButton(getString("ResetMyAccountWarningReset", R.string.ResetMyAccountWarningReset), (dialogInterface, i) -> {
             needShowProgress(0);
-            TL_account.deleteAccount req = new TL_account.deleteAccount();
+            TLMethod_account_deleteAccount_layer142 req = new TLMethod_account_deleteAccount_layer142();
             req.reason = "Forgot password";
             ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                 needHideProgress(false);
@@ -9089,36 +9045,6 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         }
     }
 
-    private void fillNextCodeParamsSilent(Bundle params, TLRPC.TL_auth_sentCode res) {
-        params.putString("phoneHash", res.phone_code_hash);
-        if (res.next_type instanceof TLRPC.TL_auth_codeTypeCall) {
-            params.putInt("nextType", 4);
-        } else if (res.next_type instanceof TLRPC.TL_auth_codeTypeFlashCall) {
-            params.putInt("nextType", 3);
-        } else if (res.next_type instanceof TLRPC.TL_auth_codeTypeSms) {
-            params.putInt("nextType", 2);
-        }
-        if (res.type instanceof TLRPC.TL_auth_sentCodeTypeApp) {
-            params.putInt("type", 1);
-            params.putInt("length", res.type.length);
-        } else {
-            if (res.timeout == 0) {
-                res.timeout = 60;
-            }
-            params.putInt("timeout", res.timeout * 1000);
-            if (res.type instanceof TLRPC.TL_auth_sentCodeTypeCall) {
-                params.putInt("type", 4);
-                params.putInt("length", res.type.length);
-            } else if (res.type instanceof TLRPC.TL_auth_sentCodeTypeFlashCall) {
-                params.putInt("type", 3);
-                params.putString("pattern", res.type.pattern);
-            } else if (res.type instanceof TLRPC.TL_auth_sentCodeTypeSms) {
-                params.putInt("type", 2);
-                params.putInt("length", res.type.length);
-            }
-        }
-    }
-
     private void doBotLogin(Context context) {
         AlertDialog.Builder builder = new AlertDialog.Builder(context);
         builder.setTitle(LocaleController.getString("BotLogin", R.string.BotLogin));
@@ -9166,7 +9092,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             }
 
             ConnectionsManager.getInstance(currentAccount).cleanup(false);
-            final TLRPC.TL_auth_importBotAuthorization req = new TLRPC.TL_auth_importBotAuthorization();
+            final TLMethod_auth_importBotAuthorization req = new TLMethod_auth_importBotAuthorization();
 
             req.api_hash = NekoXConfig.currentAppHash();
             req.api_id = NekoXConfig.currentAppId();
@@ -9174,7 +9100,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             req.flags = 0;
             int reqId = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                 if (error == null) {
-                    TLRPC.TL_auth_authorization res = (TLRPC.TL_auth_authorization) response;
+                    TLGen_auth_Authorization_authorization res = (TLGen_auth_Authorization_authorization) response;
                     onAuthSuccess(res);
                 } else {
                     if (error.code == 401) {
@@ -9243,7 +9169,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         private String lastError = "";
 
         private Bundle nextCodeParams;
-        private TLRPC.TL_auth_sentCode nextCodeAuth;
+        private TLGen_auth_SentCode_sentCode nextCodeAuth;
 
         public LoginActivityPhraseView(Context context, @AuthType int type) {
             super(context);
@@ -9473,7 +9399,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                     params.putInt("prevType", currentType);
 
 //                    createCodeTimer();
-                    TLRPC.TL_auth_resendCode req = new TLRPC.TL_auth_resendCode();
+                    TLMethod_auth_resendCode req = new TLMethod_auth_resendCode();
                     req.phone_number = requestPhone;
                     req.phone_code_hash = phoneHash;
                     ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
@@ -9481,7 +9407,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                         timeText.invalidate();
                         if (response != null) {
                             nextCodeParams = params;
-                            nextCodeAuth = (TLRPC.TL_auth_sentCode) response;
+                            nextCodeAuth = (TLGen_auth_SentCode_sentCode) response;
                             fillNextCodeParams(nextCodeParams, nextCodeAuth);
                         } else if (error != null && error.text != null) {
                             if (error.text.contains("PHONE_NUMBER_INVALID")) {
@@ -9735,11 +9661,10 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
             nextPressed = true;
 
-            TLRPC.TL_auth_signIn req = new TLRPC.TL_auth_signIn();
+            TLMethod_auth_signIn req = new TLMethod_auth_signIn();
             req.phone_number = requestPhone;
             req.phone_code = code;
             req.phone_code_hash = phoneHash;
-            req.flags |= 1;
             int reqId = getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                 needHideProgress(false, true);
 
@@ -9751,8 +9676,9 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                     showDoneButton(false, true);
                     destroyTimer();
 //                    destroyCodeTimer();
-                    if (response instanceof TLRPC.TL_auth_authorizationSignUpRequired) {
-                        TLRPC.TL_auth_authorizationSignUpRequired authorization = (TLRPC.TL_auth_authorizationSignUpRequired) response;
+                    if (response instanceof TLGen_auth_Authorization_authorizationSignUpRequired) {
+                        TLGen_auth_Authorization_authorizationSignUpRequired authorization = (TLGen_auth_Authorization_authorizationSignUpRequired) response;
+                        simCheckRequired = authorization.sim_check_required;
                         if (authorization.terms_of_service != null) {
                             currentTermsOfService = authorization.terms_of_service;
                         }
@@ -9763,18 +9689,18 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
                         setPage(VIEW_REGISTER, true, params, false);
                     } else {
-                        onAuthSuccess((TLRPC.TL_auth_authorization) response);
+                        onAuthSuccess((TLGen_auth_Authorization_authorization) response);
                     }
                 } else {
                     lastError = error.text;
                     if (error.text.contains("SESSION_PASSWORD_NEEDED")) {
                         ok = true;
-                        TL_account.getPassword req2 = new TL_account.getPassword();
+                        TLMethod_account_getPassword req2 = new TLMethod_account_getPassword();
                         ConnectionsManager.getInstance(currentAccount).sendRequest(req2, (response1, error1) -> AndroidUtilities.runOnUIThread(() -> {
                             nextPressed = false;
                             showDoneButton(false, true);
                             if (error1 == null) {
-                                TL_account.Password password = (TL_account.Password) response1;
+                                TLGen_account_Password password = (TLGen_account_Password) response1;
                                 if (!TwoStepVerificationActivity.canHandleCurrentPassword(password, true)) {
                                     AlertsCreator.showUpdateAppAlert(getParentActivity(), getString("UpdateAppAlert", R.string.UpdateAppAlert), true);
                                     return;
@@ -9865,13 +9791,13 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
             nextPressed = true;
 
-            TLRPC.TL_auth_resendCode req = new TLRPC.TL_auth_resendCode();
+            TLMethod_auth_resendCode req = new TLMethod_auth_resendCode();
             req.phone_number = requestPhone;
             req.phone_code_hash = phoneHash;
             int reqId = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                 nextPressed = false;
                 if (error == null) {
-                    fillNextCodeParams(params, (TLRPC.TL_auth_sentCode) response);
+                    fillNextCodeParams(params, (TLGen_auth_SentCode_sentCode) response);
                 } else {
                     if (error.text != null) {
                         if (error.text.contains("PHONE_NUMBER_INVALID")) {
@@ -10383,28 +10309,27 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                             return;
                         button.setLoading(true);
 
-                        final TLRPC.TL_inputStorePaymentAuthCode purpose = new TLRPC.TL_inputStorePaymentAuthCode();
+                        final TLGen_InputStorePaymentPurpose_inputStorePaymentAuthCode purpose = new TLGen_InputStorePaymentPurpose_inputStorePaymentAuthCode();
                         purpose.currency = currency;
                         purpose.amount = amount;
                         purpose.phone_code_hash = TextUtils.isEmpty(phoneHash) ? "" : phoneHash;
                         purpose.phone_number = phone;
                         purpose.premium_days = premium_days;
 
-                        final TLRPC.TL_inputInvoicePremiumAuthCode invoice = new TLRPC.TL_inputInvoicePremiumAuthCode();
+                        final TLGen_InputInvoice_inputInvoicePremiumAuthCode invoice = new TLGen_InputInvoice_inputInvoicePremiumAuthCode();
                         invoice.purpose = purpose;
 
-                        final TLRPC.TL_payments_getPaymentForm req = new TLRPC.TL_payments_getPaymentForm();
+                        final TLMethod_payments_getPaymentForm req = new TLMethod_payments_getPaymentForm();
                         req.invoice = invoice;
                         final JSONObject themeParams = BotWebViewSheet.makeThemeParams(null);
                         if (themeParams != null) {
-                            req.theme_params = new TLRPC.TL_dataJSON();
+                            req.theme_params = new TLGen_DataJSON();
                             req.theme_params.data = themeParams.toString();
-                            req.flags |= 1;
                         }
                         getConnectionsManager().sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
                             button.setLoading(false);
-                            if (res instanceof TLRPC.PaymentForm) {
-                                final TLRPC.PaymentForm form = (TLRPC.PaymentForm) res;
+                            if (res instanceof TLGen_payments_PaymentForm) {
+                                final TLGen_payments_PaymentForm form = (TLGen_payments_PaymentForm) res;
                                 getMessagesController().putUsers(form.users, false);
                                 final PaymentFormActivity fragment = new PaymentFormActivity(form, invoice, true, LoginActivity.this);
                                 fragment.setCustomResultReceiver(result -> {
@@ -10478,7 +10403,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
                             final ProductDetails.OneTimePurchaseOfferDetails offer = productDetails.getOneTimePurchaseOfferDetails();
 
-                            final TLRPC.TL_inputStorePaymentAuthCode purpose = new TLRPC.TL_inputStorePaymentAuthCode();
+                            final TLGen_InputStorePaymentPurpose_inputStorePaymentAuthCode purpose = new TLGen_InputStorePaymentPurpose_inputStorePaymentAuthCode();
                             purpose.currency = offer.getPriceCurrencyCode();
                             purpose.amount = (long) ((offer.getPriceAmountMicros() / Math.pow(10, 6)) * Math.pow(10, BillingController.getInstance().getCurrencyExp(purpose.currency)));
                             purpose.phone_code_hash = TextUtils.isEmpty(phoneHash) ? "" : phoneHash;
@@ -10487,11 +10412,11 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
                             FileLog.d("LoginBilling found \"" + product + "\" product, with currency=" + purpose.currency + " amount=" + purpose.amount + "; phone=" + phone + ", phone_code_hash=" + phoneHash);
 
-                            final TLRPC.TL_payments_canPurchaseStore req = new TLRPC.TL_payments_canPurchaseStore();
+                            final TLMethod_payments_canPurchaseStore req = new TLMethod_payments_canPurchaseStore();
                             req.purpose = purpose;
                             ConnectionsManager.getInstance(currentAccount).sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
                                 FileLog.d("LoginBilling canPurchaseStore returned " + res + " " + err);
-                                if (res instanceof TLRPC.TL_boolTrue) {
+                                if (TLGen_Bool.boolTrue.is(res)) {
                                     button.setText(formatString(R.string.SMSFeePurchaseTitle, offer.getFormattedPrice()), false);
                                     button.setSubText(premium_days == 7 ? getString(R.string.SMSFeePurchaseText) : formatPluralStringComma("SMSFeePurchaseTextDays", premium_days), false);
                                     button.setLoading(false);
@@ -10533,14 +10458,14 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                                                 if (paidList != null && !paidList.isEmpty()) {
                                                     for (Purchase purchase : paidList) {
                                                         if (purchase.getProducts().contains(product)) {
-                                                            final TLRPC.TL_payments_assignPlayMarketTransaction req2 = new TLRPC.TL_payments_assignPlayMarketTransaction();
-                                                            req2.receipt = new TLRPC.TL_dataJSON();
+                                                            final TLMethod_payments_assignPlayMarketTransaction req2 = new TLMethod_payments_assignPlayMarketTransaction();
+                                                            req2.receipt = new TLGen_DataJSON();
                                                             req2.receipt.data = purchase.getOriginalJson();
                                                             purpose.restore = true;
                                                             req2.purpose = purpose;
                                                             getConnectionsManager().sendRequest(req2, (response, error) -> {
-                                                                if (response instanceof TLRPC.Updates) {
-                                                                    for (TL_update.TL_updateSentPhoneCode u : findUpdatesAndRemove((TLRPC.Updates) response, TL_update.TL_updateSentPhoneCode.class)) {
+                                                                if (response instanceof TLGen_Updates) {
+                                                                    for (TLGen_Update_updateSentPhoneCode u : findUpdatesAndRemove((TLGen_Updates) response, TLGen_Update_updateSentPhoneCode.class)) {
                                                                         AndroidUtilities.runOnUIThread(() -> {
                                                                             paid = true;
                                                                             LoginActivity fragment = LaunchActivity.findFragment(LoginActivity.class);
@@ -10555,7 +10480,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                                                                         });
                                                                     }
 
-                                                                    getMessagesController().processUpdates((TLRPC.Updates) response, false);
+                                                                    getMessagesController().processUpdates((TLGen_Updates) response, false);
 
                                                                     BillingController.getInstance().consumeGiftPurchase(purchase, req.purpose, null);
                                                                     AndroidUtilities.runOnUIThread(() -> {
@@ -10575,7 +10500,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                                             buy.run();
                                         }));
                                     });
-                                } else if (res instanceof TLRPC.TL_boolFalse) {
+                                } else if (TLGen_Bool.boolFalse.is(res)) {
                                     lastError = "RESPONSE_FALSE";
                                     BulletinFactory.of(slideViewsContainer, null).createSimpleBulletin(R.raw.error, formatString(R.string.UnknownErrorCode, "RESPONSE_FALSE"));
                                 } else if (err != null) {
@@ -10635,7 +10560,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         private void poll() {
             if (!polling) return;
 
-            final TLRPC.TL_checkPaidAuth req = new TLRPC.TL_checkPaidAuth();
+            final TLMethod_auth_checkPaidAuth req = new TLMethod_auth_checkPaidAuth();
 
             req.form_id = pollingFormId;
             req.phone_number = pollingPhoneNumber;
@@ -10643,11 +10568,11 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
             pollingRequestId = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
                 pollingRequestId = -1;
-                if (res instanceof TLRPC.auth_SentCode) {
+                if (res instanceof TLGen_auth_SentCode) {
                     polling = false;
                     button.setLoading(false);
                     closeAllPaymentFormActivities();
-                    fillNextCodeParams(params, (TLRPC.auth_SentCode) res);
+                    fillNextCodeParams(params, (TLGen_auth_SentCode) res);
                 } else if (err != null) {
                     if (err.text != null && err.text.startsWith("FLOOD_WAIT_")) {
                         final int seconds = Integer.parseInt(err.text.substring("FLOOD_WAIT_".length()));
@@ -10724,7 +10649,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         exportLoginTokenProgress.setCanCancel(false);
         exportLoginTokenProgress.show();
         if (exportLoginTokenRequest == null) {
-            exportLoginTokenRequest = new TLRPC.TL_auth_exportLoginToken();
+            exportLoginTokenRequest = new TLMethod_auth_exportLoginToken();
             exportLoginTokenRequest.api_id = NekoXConfig.currentAppId();
             exportLoginTokenRequest.api_hash = NekoXConfig.currentAppHash();
             for (int a : SharedConfig.activeAccounts) {
@@ -10742,36 +10667,36 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 exportLoginTokenProgress.dismiss();
             } catch (Exception ignore) {
             }
-            if (response instanceof TLRPC.TL_auth_loginToken) {
-                exportLoginTokenDialog = ProxyUtil.showQrDialog(getParentActivity(), "tg://login?token=" + cn.hutool.core.codec.Base64.encodeUrlSafe(((TLRPC.TL_auth_loginToken) response).token));
-                int delay = (int) (((TLRPC.TL_auth_loginToken) response).expires - System.currentTimeMillis() / 1000);
+            if (response instanceof TLGen_auth_LoginToken_loginToken) {
+                exportLoginTokenDialog = ProxyUtil.showQrDialog(getParentActivity(), "tg://login?token=" + cn.hutool.core.codec.Base64.encodeUrlSafe(((TLGen_auth_LoginToken_loginToken) response).token));
+                int delay = (int) (((TLGen_auth_LoginToken_loginToken) response).expires - System.currentTimeMillis() / 1000);
                 if (delay < 0 || delay > 20) delay = 20;
                 if (BuildVars.DEBUG_VERSION) {
                     AlertUtil.showToast("Refresh after " + delay + "s");
                 }
                 AndroidUtilities.runOnUIThread(() -> regenerateLoginToken(true), delay * 1000L);
-            } else if (response instanceof TLRPC.TL_auth_loginTokenMigrateTo) {
-                checkMigrateTo((TLRPC.TL_auth_loginTokenMigrateTo) response);
-            } else if (response instanceof TLRPC.TL_auth_loginTokenSuccess) {
-                processLoginByTokenFinish((TLRPC.TL_auth_loginTokenSuccess) response);
+            } else if (response instanceof TLGen_auth_LoginToken_loginTokenMigrateTo) {
+                checkMigrateTo((TLGen_auth_LoginToken_loginTokenMigrateTo) response);
+            } else if (response instanceof TLGen_auth_LoginToken_loginTokenSuccess) {
+                processLoginByTokenFinish((TLGen_auth_LoginToken_loginTokenSuccess) response);
             } else {
                 processError(error);
             }
         }), ConnectionsManager.RequestFlagFailOnServerErrors | ConnectionsManager.RequestFlagWithoutLogin | ConnectionsManager.RequestFlagTryDifferentDc | ConnectionsManager.RequestFlagEnableUnauthorized);
     }
 
-    private void checkMigrateTo(TLRPC.TL_auth_loginTokenMigrateTo response) {
+    private void checkMigrateTo(TLGen_auth_LoginToken_loginTokenMigrateTo response) {
         getNotificationCenter().removeObserver(this, NotificationCenter.updateLoginToken);
         ConnectionsManager.getInstance(currentAccount).setDefaultDatacenterId(response.dc_id);
         exportLoginTokenProgress.show();
-        TLRPC.TL_auth_importLoginToken request = new TLRPC.TL_auth_importLoginToken();
+        TLMethod_auth_importLoginToken request = new TLMethod_auth_importLoginToken();
         request.token = response.token;
         getConnectionsManager().sendRequest(request, (response1, error1) -> AndroidUtilities.runOnUIThread(() -> {
             exportLoginTokenProgress.dismiss();
             if (error1 != null) {
                 processError(error1);
-            } else if (response1 instanceof TLRPC.TL_auth_loginTokenSuccess) {
-                processLoginByTokenFinish((TLRPC.TL_auth_loginTokenSuccess) response1);
+            } else if (response1 instanceof TLGen_auth_LoginToken_loginTokenSuccess) {
+                processLoginByTokenFinish((TLGen_auth_LoginToken_loginTokenSuccess) response1);
             }
         }), ConnectionsManager.RequestFlagFailOnServerErrors | ConnectionsManager.RequestFlagWithoutLogin | ConnectionsManager.RequestFlagTryDifferentDc | ConnectionsManager.RequestFlagEnableUnauthorized);
     }
@@ -10779,12 +10704,12 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
     private void processError(TLRPC.TL_error error) {
         if (error.text.contains("SESSION_PASSWORD_NEEDED")) {
             exportLoginTokenProgress.show();
-            TL_account.getPassword req2 = new TL_account.getPassword();
+            TLMethod_account_getPassword req2 = new TLMethod_account_getPassword();
             ConnectionsManager.getInstance(currentAccount).sendRequest(req2, (response1, error1) -> AndroidUtilities.runOnUIThread(() -> {
                 exportLoginTokenProgress.dismiss();
                 showDoneButton(false, true);
                 if (error1 == null) {
-                    TL_account.Password password = (TL_account.Password) response1;
+                    TLGen_account_Password password = (TLGen_account_Password) response1;
                     if (!TwoStepVerificationActivity.canHandleCurrentPassword(password, true)) {
                         AlertsCreator.showUpdateAppAlert(getParentActivity(), LocaleController.getString("UpdateAppAlert", R.string.UpdateAppAlert), true);
                         return;
@@ -10806,17 +10731,17 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         }
     }
 
-    private void processLoginByTokenFinish(TLRPC.TL_auth_loginTokenSuccess authLoginTokenSuccess) {
+    private void processLoginByTokenFinish(TLGen_auth_LoginToken_loginTokenSuccess authLoginTokenSuccess) {
         getNotificationCenter().removeObserver(this, NotificationCenter.updateLoginToken);
-        TLRPC.auth_Authorization authorization = authLoginTokenSuccess.authorization;
-        if (authorization instanceof TLRPC.TL_auth_authorizationSignUpRequired) {
-            TLRPC.TL_auth_authorizationSignUpRequired authorizationI = (TLRPC.TL_auth_authorizationSignUpRequired) authorization;
+        TLGen_auth_Authorization authorization = authLoginTokenSuccess.authorization;
+        if (authorization instanceof TLGen_auth_Authorization_authorizationSignUpRequired) {
+            TLGen_auth_Authorization_authorizationSignUpRequired authorizationI = (TLGen_auth_Authorization_authorizationSignUpRequired) authorization;
             if (authorizationI.terms_of_service != null) {
                 currentTermsOfService = authorizationI.terms_of_service;
             }
             setPage(VIEW_REGISTER, true, new Bundle(), false);
         } else {
-            onAuthSuccess((TLRPC.TL_auth_authorization) authorization);
+            onAuthSuccess((TLGen_auth_Authorization_authorization) authorization);
         }
     }
 

@@ -12,8 +12,8 @@ import org.telegram.tgnet.ConnectionsManager
 import org.telegram.tgnet.TLObject
 import org.telegram.tgnet.TLRPC
 import org.telegram.tgnet.TLRPC.TL_error
-import org.telegram.tgnet.TLRPC.TL_messages_translateResult
-import org.telegram.tgnet.TLRPC.TL_messages_translateText
+import org.telegram.tlgen.TLGen_messages_TranslatedText
+import org.telegram.tlgen.TLMethod_messages_translateText
 import tw.nekomimi.nekogram.transtale.Translator
 import java.util.*
 import kotlin.coroutines.resume
@@ -28,9 +28,9 @@ object TelegramAPITranslator : Translator {
     override suspend fun doTranslate(from: String, to: String, query: String): String {
 
         return suspendCoroutine {
-            val req = TL_messages_translateText()
+            val req = TLMethod_messages_translateText()
             req.peer = null
-            req.flags = req.flags or 2
+            req.flags = TLObject.setFlag(req.flags, TLObject.FLAG_1, true)
             req.text.add(TLRPC.TL_textWithEntities().apply {
                 text = query
             })
@@ -38,7 +38,7 @@ object TelegramAPITranslator : Translator {
 
             try {
                 ConnectionsManager.getInstance(UserConfig.selectedAccount).sendRequest(req) { res: TLObject?, err: TL_error? ->
-                    if (res is TL_messages_translateResult && res.result.isNotEmpty()) {
+                    if (res is TLGen_messages_TranslatedText && res.result.isNotEmpty()) {
                         it.resume(res.result[0].text)
                     } else {
                         if (err?.text != null && err.text!!.isNotEmpty()) {

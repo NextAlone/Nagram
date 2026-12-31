@@ -8,7 +8,7 @@ import org.telegram.messenger.AccountInstance;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLRPC;
-import org.telegram.tgnet.tl.TL_bots;
+import org.telegram.tlgen.*;
 
 import java.util.HashMap;
 
@@ -42,7 +42,7 @@ public class CloudStorageHelper extends AccountInstance {
     }
 
     private void invokeWebViewCustomMethod(String method, String data, boolean searchUser, Utilities.Callback2<String, String> callback) {
-        TLRPC.User user = getMessagesController().getUser(WEBVIEW_BOT_ID);
+        TLGen_User user = getMessagesController().getUser(WEBVIEW_BOT_ID);
         if (user == null) {
             if (searchUser) {
                 getUserHelper().resolveUser(WEBVIEW_BOT, WEBVIEW_BOT_ID, arg -> invokeWebViewCustomMethod(method, data, false, callback));
@@ -51,17 +51,17 @@ public class CloudStorageHelper extends AccountInstance {
             }
             return;
         }
-        TL_bots.invokeWebViewCustomMethod req = new TL_bots.invokeWebViewCustomMethod();
+        TLMethod_bots_invokeWebViewCustomMethod req = new TLMethod_bots_invokeWebViewCustomMethod();
         req.bot = getMessagesController().getInputUser(user);
         req.custom_method = method;
-        req.params = new TLRPC.TL_dataJSON();
+        req.params = new TLGen_DataJSON();
         req.params.data = data;
         getConnectionsManager().sendRequest(req, (res, error) -> AndroidUtilities.runOnUIThread(() -> {
             if (callback != null) {
                 if (error != null) {
                     callback.run(null, error.text);
-                } else if (res instanceof TLRPC.TL_dataJSON) {
-                    callback.run(((TLRPC.TL_dataJSON) res).data, null);
+                } else if (res instanceof TLGen_DataJSON) {
+                    callback.run(((TLGen_DataJSON) res).data, null);
                 } else {
                     callback.run(null, null);
                 }
