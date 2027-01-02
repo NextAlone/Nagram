@@ -1426,6 +1426,12 @@ object NaConfig {
             ConfigItem.configTypeBool,
             false
         )
+    val sortMentionsByRecentActivity =
+        addConfig(
+            "SortMentionsByRecentActivity",
+            ConfigItem.configTypeBool,
+            false
+        )
     val useSystemFontInTitle =
         addConfig(
             "UseSystemFontInTitle",

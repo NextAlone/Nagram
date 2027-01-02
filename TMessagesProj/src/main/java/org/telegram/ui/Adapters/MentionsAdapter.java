@@ -53,6 +53,7 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
+import xyz.nextalone.nagram.NaConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.RequestDelegate;
@@ -1274,9 +1275,11 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
         if (foundType == 0) {
             contextMedia = false;
             searchResultBotContext = null;
+            final boolean sortByRecentActivity = NaConfig.INSTANCE.getSortMentionsByRecentActivity().Bool();
             final ArrayList<Long> users = new ArrayList<>();
             if (messageObjects != null) {
-                for (int a = 0; a < Math.min(100, messageObjects.size()); a++) {
+                int limit = sortByRecentActivity ? 200 : 100;
+                for (int a = 0; a < Math.min(limit, messageObjects.size()); a++) {
                     long from_id = messageObjects.get(a).getFromChatId();
                     if (from_id > 0 && !users.contains(from_id)) {
                         users.add(from_id);
@@ -1288,6 +1291,7 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
             ArrayList<TLObject> newResult = new ArrayList<>();
             final LongSparseArray<TLGen_User> newResultsHashMap = new LongSparseArray<>();
             final LongSparseArray<TLObject> newMap = new LongSparseArray<>();
+            final LongSparseArray<TLObject> inlineBotMap = new LongSparseArray<>();
 
             final ArrayList<TLGen_TopPeer> bots = new ArrayList<>();
             bots.addAll(MediaDataController.getInstance(currentAccount).inlineBots);
@@ -1309,6 +1313,7 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
                         newResult.add(user);
                         newResultsHashMap.put(user.id, user);
                         newMap.put(user.id, user);
+                        inlineBotMap.put(user.id, user);
                         count++;
                     }
                     if (count == 5) {
@@ -1388,6 +1393,41 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
                     }
                 }
             }
+            if (sortByRecentActivity && chat != null && (!ChatObject.isChannel(chat) || chat.megagroup)) {
+                final LongSparseArray<Boolean> addedUserIds = new LongSparseArray<>();
+                for (int a = 0; a < newResult.size(); a++) {
+                    TLObject obj = newResult.get(a);
+                    if (obj instanceof TLGen_User) {
+                        addedUserIds.put(((TLGen_User) obj).id, Boolean.TRUE);
+                    }
+                }
+                for (int a = 0; a < users.size(); a++) {
+                    long uid = users.get(a);
+                    if (addedUserIds.indexOfKey(uid) >= 0 || newResultsHashMap.indexOfKey(uid) >= 0) {
+                        continue;
+                    }
+                    TLGen_User user = messagesController.getUser(uid);
+                    if (user == null || user.deleted || (!usernameOnly && UserObject.isUserSelf(user))) {
+                        continue;
+                    }
+                    if (usernameString.length() == 0) {
+                        newResult.add(user);
+                        addedUserIds.put(uid, Boolean.TRUE);
+                        continue;
+                    }
+                    String firstName = user.first_name;
+                    String lastName = user.last_name;
+                    String username = UserObject.getPublicUsername(user);
+                    if (!TextUtils.isEmpty(username) && username.toLowerCase().startsWith(usernameString) ||
+                            !TextUtils.isEmpty(firstName) && firstName.toLowerCase().startsWith(usernameString) ||
+                            !TextUtils.isEmpty(lastName) && lastName.toLowerCase().startsWith(usernameString) ||
+                            hasSpace && ContactsController.formatName(firstName, lastName).toLowerCase().startsWith(usernameString)) {
+                        newResult.add(user);
+                        newMap.put(uid, user);
+                        addedUserIds.put(uid, Boolean.TRUE);
+                    }
+                }
+            }
             if (searchInDialogs) {
                 ArrayList<TLGen_Dialog> dialogs = MessagesController.getInstance(currentAccount).getAllDialogs();
                // ArrayList<TLGen_Contact> contacts = ContactsController.getInstance(currentAccount).contacts;
@@ -1441,7 +1481,7 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
                     }
                 }
             }
-            Collections.sort(newResult, new Comparator<TLObject>() {
+            final Comparator<TLObject> mentionComparator = new Comparator<TLObject>() {
 
                 private long getId(TLObject object) {
                     if (object instanceof TLGen_User) {
@@ -1455,12 +1495,24 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
                 public int compare(TLObject lhs, TLObject rhs) {
                     long id1 = getId(lhs);
                     long id2 = getId(rhs);
-                    if (newMap.indexOfKey(id1) >= 0 && newMap.indexOfKey(id2) >= 0) {
-                        return 0;
-                    } else if (newMap.indexOfKey(id1) >= 0) {
-                        return -1;
-                    } else if (newMap.indexOfKey(id2) >= 0) {
-                        return 1;
+                    if (sortByRecentActivity) {
+                        boolean b1 = inlineBotMap.indexOfKey(id1) >= 0;
+                        boolean b2 = inlineBotMap.indexOfKey(id2) >= 0;
+                        if (b1 && b2) {
+                            return 0;
+                        } else if (b1) {
+                            return -1;
+                        } else if (b2) {
+                            return 1;
+                        }
+                    } else {
+                        if (newMap.indexOfKey(id1) >= 0 && newMap.indexOfKey(id2) >= 0) {
+                            return 0;
+                        } else if (newMap.indexOfKey(id1) >= 0) {
+                            return -1;
+                        } else if (newMap.indexOfKey(id2) >= 0) {
+                            return 1;
+                        }
                     }
                     int lhsNum = users.indexOf(id1);
                     int rhsNum = users.indexOf(id2);
@@ -1473,7 +1525,8 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
                     }
                     return 0;
                 }
-            });
+            };
+            Collections.sort(newResult, mentionComparator);
             searchResultHashtags = null;
             stickers = null;
             quickReplies = null;
@@ -1540,6 +1593,9 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
                                                 }
                                                 searchResultUsernames.add(chat);
                                             }
+                                        }
+                                        if (sortByRecentActivity && !users.isEmpty()) {
+                                            Collections.sort(searchResultUsernames, mentionComparator);
                                         }
                                     }
                                 }

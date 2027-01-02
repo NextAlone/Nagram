@@ -503,4 +503,5 @@
     <string name="StarsReactionPremiumRequired">Requires Telegram Premium</string>
     <string name="ConfirmSendStarsReactionOne">Send 1 Star reaction?</string>
     <string name="ConfirmSendStarsReactionMany">Send %1$d Stars reaction?</string>
+    <string name="SortMentionsByRecentActivity">Sort mentions by recent activity</string>
 </resources>

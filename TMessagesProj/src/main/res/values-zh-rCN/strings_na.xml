@@ -502,4 +502,5 @@
     <string name="StarsReactionPremiumRequired">需要 Telegram Premium</string>
     <string name="ConfirmSendStarsReactionOne">确定发送 1 个 Star 表情回应吗？</string>
     <string name="ConfirmSendStarsReactionMany">确定发送 %1$d 个 Star 表情回应吗？</string>
+    <string name="SortMentionsByRecentActivity">按近期活跃排序提及</string>
 </resources>
