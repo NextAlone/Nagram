@@ -51,7 +51,8 @@ public class NekoLLMSettingsActivity extends BaseNekoXSettingsActivity {
                     LocaleController.getString("LLMProviderQwen", R.string.LLMProviderQwen),
                     LocaleController.getString("LLMProviderMoonshot", R.string.LLMProviderMoonshot),
                     LocaleController.getString("LLMProviderSiliconFlow", R.string.LLMProviderSiliconFlow),
-                    LocaleController.getString("LLMProviderCustom", R.string.LLMProviderCustom)
+                    LocaleController.getString("LLMProviderCustom", R.string.LLMProviderCustom),
+                    LocaleController.getString("LLMProviderAiApi", R.string.LLMProviderAiApi)
             }, null));
     private final AbstractConfigCell llmApiFormatRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NaConfig.INSTANCE.getLlmApiFormat(),
             new String[]{
@@ -360,6 +361,7 @@ public class NekoLLMSettingsActivity extends BaseNekoXSettingsActivity {
             case 9: return NaConfig.INSTANCE.getLlmMoonshotModel();
             case 10: return NaConfig.INSTANCE.getLlmSiliconFlowModel();
             case 11: return NaConfig.INSTANCE.getLlmCustomModel();
+            case 12: return NaConfig.INSTANCE.getLlmAiApiModel();
             default: return NaConfig.INSTANCE.getLlmCustomModel();
         }
     }

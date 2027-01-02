@@ -20,7 +20,7 @@ import kotlin.random.Random
 
 object LLMTranslator : Translator {
 
-    // Provider constants: 0-10 presets, 11 custom
+    // Provider constants: 0-10 and 12 presets, 11 custom
     const val PROVIDER_OPENAI = 0
     const val PROVIDER_GEMINI = 1
     const val PROVIDER_GROQ = 2
@@ -33,6 +33,7 @@ object LLMTranslator : Translator {
     const val PROVIDER_MOONSHOT = 9
     const val PROVIDER_SILICONFLOW = 10
     const val PROVIDER_CUSTOM = 11
+    const val PROVIDER_AIAPI = 12
 
     // API format constants
     const val API_FORMAT_OPENAI_CHAT = 0
@@ -56,6 +57,7 @@ object LLMTranslator : Translator {
         PROVIDER_QWEN to "https://dashscope.aliyuncs.com/compatible-mode/v1",
         PROVIDER_MOONSHOT to "https://api.moonshot.cn/v1",
         PROVIDER_SILICONFLOW to "https://api.siliconflow.cn/v1",
+        PROVIDER_AIAPI to "https://api.aiapi.network/v1",
     )
 
     private val providerModels = mapOf(
@@ -70,6 +72,7 @@ object LLMTranslator : Translator {
         PROVIDER_QWEN to "qwen-turbo-latest",
         PROVIDER_MOONSHOT to "moonshot-v1-8k",
         PROVIDER_SILICONFLOW to "Qwen/Qwen2.5-7B-Instruct",
+        PROVIDER_AIAPI to "glm-5.3-flash",
     )
 
     private var apiKeys: List<String> = emptyList()
@@ -183,6 +186,7 @@ object LLMTranslator : Translator {
             PROVIDER_MOONSHOT -> NaConfig.llmMoonshotModel
             PROVIDER_SILICONFLOW -> NaConfig.llmSiliconFlowModel
             PROVIDER_CUSTOM -> NaConfig.llmCustomModel
+            PROVIDER_AIAPI -> NaConfig.llmAiApiModel
             else -> null
         }
         val value = config?.String()

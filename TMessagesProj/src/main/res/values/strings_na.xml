@@ -276,6 +276,7 @@
     <string name="LLMProviderQwen">Alibaba Qwen</string>
     <string name="LLMProviderMoonshot">Moonshot / Kimi</string>
     <string name="LLMProviderSiliconFlow">SiliconFlow</string>
+    <string name="LLMProviderAiApi">AI API (aiapi.network)</string>
     <string name="LLMApiUrl">API URL</string>
     <string name="LLMApiKey">API Key</string>
     <string name="LLMApiKeys">LLM API Keys</string>

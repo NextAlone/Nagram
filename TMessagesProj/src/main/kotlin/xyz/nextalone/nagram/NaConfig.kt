@@ -1211,6 +1211,12 @@ object NaConfig {
             ConfigItem.configTypeString,
             "Qwen/Qwen2.5-7B-Instruct"
         )
+    val llmAiApiModel =
+        addConfig(
+            "LLMAiApiModel",
+            ConfigItem.configTypeString,
+            "glm-5.3-flash"
+        )
     val llmCustomModel =
         addConfig(
             "LLMCustomModel",
