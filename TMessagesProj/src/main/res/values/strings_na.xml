@@ -495,6 +495,9 @@
     <string name="VoipAdminVolumeHint">Changes may affect other members</string>
     <string name="VoipSyncedVolumeHint">Changes are sent to Telegram</string>
     <string name="VoipResetVolume">Reset volume</string>
+    <!-- The global scale applies to the slider and the speaking status. -->
+    <string name="VoipVolumeInDb">Use decibels</string>
+    <string name="VoipSpeakingWithGain">Speaking at %1$s</string>
     <string name="HideChannelStarsReaction">Hide channel Star reaction sending</string>
     <string name="ConfirmStarsReaction">Confirm before sending Star reactions</string>
     <string name="StarsReactionPremiumRequired">Requires Telegram Premium</string>

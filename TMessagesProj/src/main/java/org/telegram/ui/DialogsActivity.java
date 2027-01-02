@@ -821,6 +821,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         private int startedTrackingPointerId;
         private int startedTrackingX;
         private int startedTrackingY;
+        private boolean canArchiveSwipeAtDown;
         private VelocityTracker velocityTracker;
         private boolean globalIgnoreLayout;
         private int[] pos = new int[2];
@@ -1354,6 +1355,41 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             super.requestDisallowInterceptTouchEvent(disallowIntercept);
         }
 
+        private boolean canArchiveDialogAt(MotionEvent ev) {
+            if (ev == null || onlySelect || slidingView != null || communityId != 0) {
+                return false;
+            }
+            if (SharedConfig.getChatSwipeAction(currentAccount) != SwipeGestureSettingsView.SWIPE_GESTURE_ARCHIVE) {
+                return false;
+            }
+            if (NaConfig.INSTANCE.getDisableChatListSwipeGesture().Bool()) {
+                return false;
+            }
+            if (viewPages == null || viewPages.length == 0 || viewPages[0] == null || viewPages[0].listView == null || viewPages[0].dialogsAdapter == null) {
+                return false;
+            }
+            if (viewPages[0].dialogsAdapter.getDialogsType() != DIALOGS_TYPE_DEFAULT) {
+                return false;
+            }
+            if (waitingForDialogsAnimationEnd(viewPages[0]) || actionBar.isActionModeShowed(null)) {
+                return false;
+            }
+            float listX = ev.getX() - viewPages[0].getX() - viewPages[0].listView.getX();
+            float listY = ev.getY() - viewPages[0].getY() - viewPages[0].listView.getY();
+            View child = viewPages[0].listView.findChildViewUnder(listX, listY);
+            if (!(child instanceof DialogCell)) {
+                return false;
+            }
+            long dialogId = ((DialogCell) child).getDialogId();
+            if (dialogId == getUserConfig().clientUserId || dialogId == 777000) {
+                return false;
+            }
+            if (getMessagesController().isPromoDialog(dialogId, false) && getMessagesController().promoDialogType != MessagesController.PROMO_TYPE_PSA) {
+                return false;
+            }
+            return true;
+        }
+
         @Override
         public boolean onTouchEvent(MotionEvent ev) {
             if (
@@ -1368,9 +1404,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                                             ev.getY() > getActionBarTop() + getActionBarFullHeight() && (chatInputViewsContainer == null || chatInputViewsContainer.getVisibility() != VISIBLE || ev.getY() < chatInputViewsContainer.getY())
                             ) && (
                             initialDialogsType == DIALOGS_TYPE_FORWARD ||
+                                    NaConfig.INSTANCE.getDisableChatListSwipeGesture().Bool() ||
                                     SharedConfig.getChatSwipeAction(currentAccount) == SwipeGestureSettingsView.SWIPE_GESTURE_FOLDERS ||
                                     SharedConfig.getChatSwipeAction(currentAccount) == SwipeGestureSettingsView.SWIPE_GESTURE_ARCHIVE &&
-                                            viewPages[0] != null && (viewPages[0].dialogsAdapter.getDialogsType() == 7 || viewPages[0].dialogsAdapter.getDialogsType() == 8))
+                                            viewPages[0] != null && (viewPages[0].dialogsAdapter.getDialogsType() == 7 || viewPages[0].dialogsAdapter.getDialogsType() == 8 || viewPages[0].dialogsAdapter.getDialogsType() == DIALOGS_TYPE_DEFAULT))
             ) {
                 if (ev != null) {
                     if (velocityTracker == null) {
@@ -1379,6 +1416,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     velocityTracker.addMovement(ev);
                 }
                 if (ev != null && ev.getAction() == MotionEvent.ACTION_DOWN && checkTabsAnimationInProgress()) {
+                    canArchiveSwipeAtDown = false;
                     startedTracking = true;
                     startedTrackingPointerId = ev.getPointerId(0);
                     startedTrackingX = (int) ev.getX();
@@ -1420,6 +1458,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     additionalOffset = 0;
                 }
                 if (ev != null && ev.getAction() == MotionEvent.ACTION_DOWN && !startedTracking && !maybeStartTracking && filterTabsView.getVisibility() == VISIBLE) {
+                    canArchiveSwipeAtDown = canArchiveDialogAt(ev);
                     startedTrackingPointerId = ev.getPointerId(0);
                     maybeStartTracking = true;
                     startedTrackingX = (int) ev.getX();
@@ -1429,7 +1468,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     int dx = (int) (ev.getX() - startedTrackingX + additionalOffset);
                     int dy = Math.abs((int) ev.getY() - startedTrackingY);
                     if (startedTracking && (animatingForward && dx > 0 || !animatingForward && dx < 0)) {
-                        if (!prepareForMoving(ev, dx < 0)) {
+                        boolean forward = dx < 0;
+                        if ((canArchiveSwipeAtDown && forward) || !prepareForMoving(ev, forward)) {
                             maybeStartTracking = true;
                             startedTracking = false;
                             viewPages[0].setTranslationX(0);
@@ -1441,7 +1481,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         float touchSlop = AndroidUtilities.getPixelsInCM(0.3f, true);
                         int dxLocal = (int) (ev.getX() - startedTrackingX);
                         if (Math.abs(dxLocal) >= touchSlop && Math.abs(dxLocal) > dy) {
-                            prepareForMoving(ev, dx < 0);
+                            boolean forward = dx < 0;
+                            if (!canArchiveSwipeAtDown || !forward) {
+                                prepareForMoving(ev, forward);
+                            }
                         }
                     } else if (startedTracking) {
                         viewPages[0].setTranslationX(dx);
@@ -1471,13 +1514,17 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         velY = velocityTracker.getYVelocity();
                         if (!startedTracking) {
                             if (Math.abs(velX) >= 3000 && Math.abs(velX) > Math.abs(velY)) {
-                                prepareForMoving(ev, velX < 0);
+                                boolean forward = velX < 0;
+                                if (!canArchiveSwipeAtDown || !forward) {
+                                    prepareForMoving(ev, forward);
+                                }
                             }
                         }
                     } else {
                         velX = 0;
                         velY = 0;
                     }
+                    canArchiveSwipeAtDown = false;
                     if (startedTracking) {
                         float x = viewPages[0].getX();
                         tabsAnimation = new AnimatorSet();
