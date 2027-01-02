@@ -38,6 +38,8 @@ import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
+import org.telegram.messenger.voip.GroupCallVolume;
+import org.telegram.messenger.voip.GroupCallVolumeScale;
 import org.telegram.messenger.voip.VoIPService;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tlgen.*;
@@ -804,13 +806,19 @@ public class GroupCallUserCell extends FrameLayout implements Theme.Colorable {
             }
         }
         if (newStatus == 1) {
-            // Match the volume in the participant popup, including a personal override.
+            // Match the active slider without changing the percentage strings for other calls.
             VoIPService service = VoIPService.getSharedInstance();
-            int vol = service != null && service.groupCall == currentCall ? service.getPlaybackVolume(participant) : ChatObject.getParticipantVolume(participant);
-            int volume = vol / 100;
-            if (volume != 100) {
+            GroupCallVolume session = service != null && service.groupCall == currentCall ? service.getGroupCallVolume() : null;
+            GroupCallVolumeScale scale = session != null ? session.scale : GroupCallVolumeScale.PERCENT;
+            double gain = session != null ? service.getPlaybackGain(participant) :
+                    GroupCallVolumeScale.fromServerVolume(ChatObject.getParticipantVolume(participant));
+            if (scale != GroupCallVolumeScale.PERCENT && gain != 1) {
+                // Isolate the signed readout from the surrounding translated text.
                 statusTextView[1].setLeftDrawable(speakingDrawable);
-                statusTextView[1].setText(LocaleController.formatString("SpeakingWithVolume", R.string.SpeakingWithVolume, vol < 100 ? 1 : volume));
+                statusTextView[1].setText(LocaleController.formatString(R.string.VoipSpeakingWithGain, "\u2066" + scale.format(gain) + "\u2069"));
+            } else if (scale == GroupCallVolumeScale.PERCENT && GroupCallVolumeScale.percent(gain) != 100) {
+                statusTextView[1].setLeftDrawable(speakingDrawable);
+                statusTextView[1].setText(LocaleController.formatString("SpeakingWithVolume", R.string.SpeakingWithVolume, GroupCallVolumeScale.percent(gain)));
             } else {
                 statusTextView[1].setLeftDrawable(null);
                 statusTextView[1].setText(LocaleController.getString(R.string.Speaking));

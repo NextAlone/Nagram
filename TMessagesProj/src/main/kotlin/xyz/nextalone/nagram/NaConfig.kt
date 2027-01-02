@@ -926,6 +926,13 @@ object NaConfig {
             ConfigItem.configTypeBool,
             false
         )
+    // Only the group call slider scale is shared across accounts and calls.
+    val groupCallVolumeInDb =
+        addConfig(
+            "GroupCallVolumeInDb",
+            ConfigItem.configTypeBool,
+            false
+        )
 
     @JvmStatic
     fun isRealPremium(currentAccount: Int): Boolean {
